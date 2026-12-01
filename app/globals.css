@@ -1007,3 +1007,4 @@ button.goal-compact:hover { background: var(--soft); }
 }
 .wiki-project-links { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 18px; }
 .sheet-edit { margin-bottom: 8px; }
+.sheet-head small.muted { display: block; margin-bottom: 3px; }

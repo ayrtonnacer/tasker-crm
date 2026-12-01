@@ -5,8 +5,10 @@ import { ArrowLeft, Eye, FileUp, Link2, Pencil, Pin, PinOff, Plus, Search, Trash
 import { resourceLinks, type Client, type Project } from '@/lib/game'
 import { LinkChip } from './link-chip'
 import { parseMarkdown, type Block, type Inline } from '@/lib/markdown'
-import { backlinks, buildNote, filterNotes, findByTitle, importMarkdown, noteTitle, parseNoteTags, snippet, tagCounts, wikiLinks, type WikiNote } from '@/lib/wiki'
+import { backlinks, buildNote, filterNotes, findByTitle, noteTitle, parseNoteTags, snippet, tagCounts, wikiLinks, type WikiNote } from '@/lib/wiki'
 import { AutoTextarea } from './memo'
+import { parseImport, type RawFile } from '@/lib/import'
+import { readZip } from '@/lib/zip'
 
 type Props = { notes: WikiNote[]; setNotes: Dispatch<SetStateAction<WikiNote[]>>; projects: Project[]; clients: Client[] }
 
@@ -75,18 +77,34 @@ export function WikiView({ notes, setNotes, projects, clients }: Props) {
 
   async function importFiles(files: FileList | null) {
     if (!files?.length) return
-    const added: WikiNote[] = []
-    for (const f of Array.from(files)) {
-      if (f.size > 2_000_000) continue
-      const { title, body, tags: t } = importMarkdown(await f.text(), f.name)
-      if (title || body) added.push(buildNote({ title, body, tags: t, projectId: projectId ?? null, source: f.name }, new Date(Date.now() + added.length)))
+    setMessage('Importando…')
+    try {
+      const raw: RawFile[] = []
+      for (const f of Array.from(files)) {
+        if (/\.zip$/i.test(f.name)) {
+          if (f.size > 200_000_000) continue
+          const dec = new TextDecoder()
+          for (const e of await readZip(await f.arrayBuffer())) if (/\.(md|markdown|txt)$/i.test(e.path) && e.data.length < 2_000_000) raw.push({ path: e.path, text: dec.decode(e.data) })
+        } else if (f.size < 2_000_000) raw.push({ path: f.name, text: await f.text() })
+      }
+      const { notes: added, skipped } = parseImport(raw, notes.map(noteTitle))
+      // Las notas importadas quedan en el ámbito elegido (proyecto o general), salvo que se esté viendo toda la wiki.
+      const placed = added.map((n) => ({ ...n, projectId: projectId ?? null, source: n.source ?? (files.length === 1 ? files[0].name : undefined) }))
+      if (placed.length) {
+        setNotes((cur) => [...placed, ...cur])
+        setSelected(placed.length === 1 ? placed[0].id : null)
+        setEditing(false)
+      }
+      const sk = skipped.filter((x) => x.why !== 'ya existe en la wiki')
+      const dup = skipped.length - sk.length
+      setMessage([
+        placed.length ? `Importé ${placed.length} nota${placed.length === 1 ? '' : 's'}.` : 'No encontré notas nuevas para importar.',
+        dup ? `${dup} ya estaban.` : '',
+        sk.length ? `Omití ${sk.length} que parecen tener claves o códigos: ${sk.slice(0, 4).map((x) => x.title).join(', ')}${sk.length > 4 ? '…' : ''}.` : '',
+      ].filter(Boolean).join(' '))
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'No pude leer el archivo.')
     }
-    if (added.length) {
-      setNotes((cur) => [...added, ...cur])
-      setSelected(added[0].id)
-      setEditing(false)
-    }
-    setMessage(added.length ? `Importé ${added.length} nota${added.length === 1 ? '' : 's'}.` : 'No encontré nada para importar.')
     if (fileRef.current) fileRef.current.value = ''
   }
 
@@ -105,8 +123,8 @@ export function WikiView({ notes, setNotes, projects, clients }: Props) {
         <div className="wiki-actions">
           <label className="wiki-search"><Search /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar en la wiki" aria-label="Buscar en la wiki" /></label>
           <button className="primary-button" onClick={() => create()}><Plus /> Nota</button>
-          <button className="icon-button" onClick={() => fileRef.current?.click()} title="Importar archivos .md (de Claude, Notion, Obsidian…)" aria-label="Importar archivos .md"><FileUp /></button>
-          <input ref={fileRef} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" multiple hidden onChange={(e) => void importFiles(e.target.files)} />
+          <button className="icon-button" onClick={() => fileRef.current?.click()} title="Importar: el .zip del export de Notion (Markdown y CSV) o archivos .md" aria-label="Importar notas"><FileUp /></button>
+          <input ref={fileRef} type="file" accept=".zip,.md,.markdown,.txt,text/markdown,text/plain,application/zip" multiple hidden onChange={(e) => void importFiles(e.target.files)} />
         </div>
         {(projects.length > 0) && <select className="wiki-scope" value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Ámbito">
           <option value="all">Toda la wiki</option>
@@ -116,7 +134,7 @@ export function WikiView({ notes, setNotes, projects, clients }: Props) {
         {tags.length > 0 && <div className="wiki-tags">{tags.slice(0, 24).map(([t, n]) => <button key={t} className={`chip ${tag === t ? 'chip-on' : ''}`} onClick={() => setTag(tag === t ? null : t)}>{t} <small>{n}</small></button>)}</div>}
         {message && <p className="wiki-msg" role="status">{message}</p>}
         <div className="wiki-list">
-          {list.length === 0 && <p className="empty-list">{notes.length === 0 ? 'Todavía no hay notas. Creá una, importá archivos .md o pegá un artículo en una nota nueva.' : 'Nada coincide con ese filtro.'}</p>}
+          {list.length === 0 && <p className="empty-list">{notes.length === 0 ? 'Todavía no hay notas. Creá una, pegá un artículo en una nota nueva o importá tu Notion con el botón de arriba (Export → Markdown y CSV, con subpáginas, y subí el .zip).' : 'Nada coincide con ese filtro.'}</p>}
           {list.map((n) => (
             <button key={n.id} className={`wiki-item ${n.id === selected ? 'wiki-item-on' : ''}`} onClick={() => { setSelected(n.id); setEditing(false) }}>
               <strong>{n.pinned && <Pin />}{noteTitle(n)}</strong>

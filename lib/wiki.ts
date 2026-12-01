@@ -32,7 +32,7 @@ export function buildNote(input: { title?: string; body?: string; tags?: string[
   return migrateNote({ id: `w${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title: input.title ?? '', body: input.body ?? '', tags: input.tags ?? [], projectId: input.projectId ?? null, source: input.source, created: iso.slice(0, 10), updated: iso })
 }
 
-const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+export const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
 export const noteTitle = (n: WikiNote) => n.title.trim() || firstLine(n.body) || 'Sin título'
 function firstLine(body: string) {
