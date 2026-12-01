@@ -71,7 +71,7 @@ const TABS: { id: string; icon: typeof Home }[] = [
 
 type Active = { base: number; startedAt: number | null; startTime?: string; startDate?: string; target?: number } // target: segundos de la cuenta regresiva
 type Mode = { down: boolean; minutes: number }
-type Draft = { name: string; projectId: string | null; billable: boolean; tags: string; note: string; ref?: string; planId?: string; routineId?: string } // planId: viene del backlog; routineId: de una rutina
+type Draft = { name: string; projectId: string | null; billable: boolean; tags: string; note: string; ref?: string; planId?: string; routineId?: string; toWiki?: boolean } // planId: viene del backlog; routineId: de una rutina
 type Toast = { id: number; title: string; text: string }
 type Manual = { id?: number; rate?: number; routineId?: string; ref: string; name: string; projectId: string | null; billable: boolean; tags: string; note: string; date: string; from: string; to: string }
 type Piece = { id: number; x: number; y: number; r: number; d: number; s: number; round: boolean }
@@ -298,7 +298,7 @@ export default function Page() {
     else if (c.type === 'discard' && running) {
       // El popup ya pidió confirmación.
       setActive({ base: 0, startedAt: null })
-      setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined }))
+      setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined }))
     }
   }
   useEffect(() => {
@@ -423,7 +423,7 @@ export default function Page() {
     const text = draft.name.trim() || (draft.ref ? `Task ${draft.ref}` : '')
     if (!text) return
     if (!draft.planId) setPlan((cur) => [...cur, { id: uid(), date: '', text, projectId: draft.projectId, hours: 0, done: false, ...(draft.note.trim() ? { note: draft.note.trim() } : {}) }])
-    setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined }))
+    setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined }))
     setNoteOpen(false)
     toast('Guardada en el backlog', text)
   }
@@ -442,21 +442,23 @@ export default function Page() {
   function discardTask() {
     if (elapsed > 0 && !window.confirm('¿Descartar la tarea en curso sin registrar el tiempo?')) return
     setActive({ base: 0, startedAt: null })
-    setDraft((d) => ({ ...d, name: '', note: '', ref: undefined, planId: undefined, routineId: undefined }))
+    setDraft((d) => ({ ...d, name: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined }))
     setNoteOpen(false)
   }
 
   function stopTask() {
     if (elapsed < 1) return discardTask()
     const { name, ref } = splitRef(draft.name, draft.ref)
+    // Con el check "Pasar a la wiki", el memo se guarda como nota y en la tarea queda sólo el enlace (un dato, un lugar).
+    const note = draft.toWiki && draft.note.trim() && !isMemoLink(draft.note) ? memoToWiki(name || (ref ? `Task ${ref}` : ''), draft.note, draft.projectId) : draft.note
     record(buildTask({
       name, ref, seconds: elapsed, projectId: draft.projectId, billable: draft.billable,
-      tags: parseTags(draft.tags), date: startDateOf(active), start: active.startTime, note: draft.note, routineId: draft.routineId, projects, clients,
+      tags: parseTags(draft.tags), date: startDateOf(active), start: active.startTime, note, routineId: draft.routineId, projects, clients,
     }))
     // Si venía del backlog, ya está hecha: sale de "por hacer".
     if (draft.planId) removePlan(draft.planId)
     setActive({ base: 0, startedAt: null })
-    setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined }))
+    setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined }))
     setNoteOpen(false)
   }
 
@@ -666,12 +668,11 @@ export default function Page() {
               {elapsed > 0 && <button className="icon-button" onClick={discardTask} aria-label="Descartar" title="Descartar sin registrar"><X /></button>}
             </div>
           </section>
-          {(noteOpen || draft.note || draft.ref) && <div className="memo-panel">
+          {(noteOpen || draft.note) && <div className="memo-panel">
             <div className="memo-head">
               <span><StickyNote /> Memo</span>
-              <label className="ref-input">Task ID<input className="mono" value={draft.ref ?? ''} onChange={(e) => setDraft({ ...draft, ref: e.target.value || undefined })} placeholder="Pegalo acá" /></label>
+              <label className="wiki-check" title="Si lo vas a volver a leer o usar en otras tareas, que viva en la wiki: al terminar, el memo se guarda como nota y en la tarea queda el enlace"><input type="checkbox" checked={!!draft.toWiki} onChange={(e) => setDraft({ ...draft, toWiki: e.target.checked || undefined })} /> Pasar a la wiki al terminar</label>
               {draft.note && <small>{draft.note.length.toLocaleString('es-AR')} caracteres</small>}
-              {draft.note.trim() && !isMemoLink(draft.note) && <button className="text-button" onClick={() => setDraft((d) => ({ ...d, note: memoToWiki(d.name, d.note, d.projectId) }))} title="Si lo vas a volver a leer o usar en otras tareas, que viva en la wiki: el memo queda con el enlace"><BookOpen /> Pasar a la wiki</button>}
             </div>
             <AutoTextarea className="memo-text" autoFocus={noteOpen && !draft.note} rows={4} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') setNoteOpen(false) }} maxLength={20000} placeholder="Pegá las indicaciones de la tarea o anotá qué hiciste, decisiones, lo que falta…" aria-label="Memo de la tarea" />
             <p className="memo-warning">Solo notas propias: las plataformas prohíben compartir el contenido de las tareas, así que no pegues texto confidencial. Los memos no van en reportes ni en la evidencia de pagos.</p>

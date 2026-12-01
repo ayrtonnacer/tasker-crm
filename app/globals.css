@@ -1011,3 +1011,5 @@ button.goal-compact:hover { background: var(--soft); }
 .wiki-chip { border-style: dashed; cursor: pointer; }
 .sheet-note { padding: 0; color: var(--text); font-size: calc(14px * var(--fs)); text-align: left; }
 .sheet-note:hover { color: var(--strong); background: none; text-decoration: underline; }
+.wiki-check { display: inline-flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; }
+.wiki-check input { margin: 0; }
