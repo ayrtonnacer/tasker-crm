@@ -750,7 +750,6 @@ button.goal-compact:hover { background: var(--soft); }
 .diff-ok { color: var(--muted); }
 .diff-good { color: #448361; font-weight: 600; }
 .diff-bad { color: #d44c47; font-weight: 600; }
-.memo-warning { margin: 0; color: var(--faint); font-size: calc(12px * var(--fs)); line-height: 1.4; }
 .backup-box { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
 .backup-box h3 { margin: 0; color: var(--strong); font-size: calc(13px * var(--fs)); font-weight: 600; }
 .backup-box p { margin: 0; color: var(--muted); font-size: calc(13px * var(--fs)); line-height: 1.5; }

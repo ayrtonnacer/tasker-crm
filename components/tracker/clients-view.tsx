@@ -456,7 +456,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                     <i className="client-avatar" style={{ color: client.color }}>{client.name.slice(0, 1).toUpperCase()}</i>
                     <div className="client-title">
                       <strong>{client.name}<span className={`status-pill status-${status}`}>{STATUSES.find((s) => s.id === status)!.label}</span></strong>
-                      <span>{items.length} proyecto{items.length === 1 ? '' : 's'}{projectStatus ? ` ${PROJECT_STATUSES.find((x) => x.id === projectStatus)!.label.toLowerCase()}${items.length === 1 ? '' : 's'}` : ''} · {fmtHours(tot.seconds)} · US$ {fmtMoney(tot.amount)}{rateRange(items)}{status === 'activo' && (() => { const d = idleDays(tot.tasks); return d >= IDLE_DAYS ? <> · <span className="idle-hint" title="¿Pasarla a En pausa?">sin taskear hace {d} días</span></> : null })()}</span>
+                      <span>{items.length} proyecto{items.length === 1 ? '' : 's'}{projectStatus ? ` ${PROJECT_STATUSES.find((x) => x.id === projectStatus)!.label.toLowerCase()}${items.length === 1 ? '' : 's'}` : ''} · {fmtHours(tot.seconds)} · US$ {fmtMoney(tot.amount)}{rateRange(items)}{status === 'activo' && (() => { const d = idleDays(tot.tasks); return d >= IDLE_DAYS ? <> · <span className="idle-hint" title="¿Pasarla a En pausa?">{Number.isFinite(d) ? `sin taskear hace ${d} días` : 'sin tareas registradas'}</span></> : null })()}</span>
                     </div>
                   </button>
                 ) : <>
@@ -467,7 +467,6 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 {client && <div className="row-actions">
                   <button className="icon-button" onClick={() => setSheetId(client.id)} aria-label={`Ficha de ${client.name}`} title="Ver ficha"><IdCard /></button>
                   <button className="icon-button" onClick={() => newProject(client.id, client.color)} aria-label={`Agregar proyecto a ${client.name}`} title="Agregar proyecto"><FolderPlus /></button>
-                  <button className="icon-button hide-mobile" onClick={() => { editClient(client); setSheetId(client.id) }} aria-label={`Editar ${client.name}`} title="Editar la ficha"><Pencil /></button>
                 </div>}
               </div>
               {!collapsed[key] && (
