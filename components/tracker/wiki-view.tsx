@@ -1,0 +1,163 @@
+'use client'
+
+import { Fragment, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { ArrowLeft, Eye, FileUp, Link2, Pencil, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react'
+import type { Client, Project } from '@/lib/game'
+import { parseMarkdown, type Block, type Inline } from '@/lib/markdown'
+import { backlinks, buildNote, filterNotes, findByTitle, importMarkdown, noteTitle, parseNoteTags, snippet, tagCounts, wikiLinks, type WikiNote } from '@/lib/wiki'
+import { AutoTextarea } from './memo'
+
+type Props = { notes: WikiNote[]; setNotes: Dispatch<SetStateAction<WikiNote[]>>; projects: Project[]; clients: Client[] }
+
+function Inlines({ items, onWiki, exists }: { items: Inline[]; onWiki: (title: string) => void; exists: (title: string) => boolean }) {
+  return <>{items.map((x, i) => {
+    switch (x.t) {
+      case 'b': return <strong key={i}>{x.v}</strong>
+      case 'i': return <em key={i}>{x.v}</em>
+      case 'code': return <code key={i}>{x.v}</code>
+      case 'link': return <a key={i} href={x.href} target="_blank" rel="noreferrer noopener">{x.v}</a>
+      case 'wiki': return <button key={i} type="button" className={`wiki-link ${exists(x.v) ? '' : 'wiki-missing'}`} onClick={() => onWiki(x.v)} title={exists(x.v) ? 'Abrir nota' : 'No existe: tocá para crearla'}>{x.alias}</button>
+      default: return <Fragment key={i}>{x.v}</Fragment>
+    }
+  })}</>
+}
+
+function Markdown({ blocks, onWiki, exists }: { blocks: Block[]; onWiki: (title: string) => void; exists: (title: string) => boolean }) {
+  const inl = (items: Inline[]) => <Inlines items={items} onWiki={onWiki} exists={exists} />
+  return <div className="wiki-md">{blocks.map((b, i) => {
+    switch (b.t) {
+      case 'h': { const H = `h${Math.min(6, b.level + 1)}` as 'h2'; return <H key={i}>{inl(b.inline)}</H> }
+      case 'p': return <p key={i}>{inl(b.inline)}</p>
+      case 'quote': return <blockquote key={i}>{inl(b.inline)}</blockquote>
+      case 'hr': return <hr key={i} />
+      case 'code': return <pre key={i}><code>{b.v}</code></pre>
+      case 'ul':
+      case 'ol': { const L = b.t; return <L key={i}>{b.items.map((it, j) => <li key={j} className={it.check !== undefined ? 'wiki-task' : ''}>{it.check !== undefined && <input type="checkbox" checked={it.check} readOnly aria-label={it.check ? 'Hecha' : 'Pendiente'} />}{inl(it.inline)}</li>)}</L> }
+      case 'table': return <div key={i} className="wiki-table"><table><thead><tr>{b.head.map((c, j) => <th key={j}>{inl(c)}</th>)}</tr></thead><tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{inl(c)}</td>)}</tr>)}</tbody></table></div>
+    }
+  })}</div>
+}
+
+export function WikiView({ notes, setNotes, projects, clients }: Props) {
+  const [selected, setSelected] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [query, setQuery] = useState('')
+  const [tag, setTag] = useState<string | null>(null)
+  const [scope, setScope] = useState<string>('all') // all | general | id de proyecto
+  const [tagsText, setTagsText] = useState<{ id: string; text: string } | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [message, setMessage] = useState('')
+
+  const projectId = scope === 'all' ? undefined : scope === 'general' ? null : scope
+  const list = useMemo(() => filterNotes(notes, { query, tag, projectId }), [notes, query, tag, projectId])
+  const tags = useMemo(() => tagCounts(notes), [notes])
+  const note = notes.find((n) => n.id === selected) ?? null
+  const blocks = useMemo(() => (note ? parseMarkdown(note.body) : []), [note])
+  const exists = (t: string) => !!findByTitle(notes, t)
+  const projectName = (id: string | null) => (id ? projects.find((p) => p.id === id)?.name : undefined)
+  const clientOf = (p: Project) => clients.find((c) => c.id === p.clientId)?.name
+
+  const patch = (id: string, change: Partial<WikiNote>) => setNotes((cur) => cur.map((n) => (n.id === id ? { ...n, ...change, updated: new Date().toISOString() } : n)))
+
+  function create(init: { title?: string; body?: string; tags?: string[]; source?: string } = {}) {
+    const n = buildNote({ ...init, projectId: projectId ?? null })
+    setNotes((cur) => [n, ...cur])
+    setSelected(n.id)
+    setEditing(true)
+    return n
+  }
+
+  function openWiki(title: string) {
+    const target = findByTitle(notes, title)
+    if (target) { setSelected(target.id); setEditing(false) } else create({ title })
+  }
+
+  async function importFiles(files: FileList | null) {
+    if (!files?.length) return
+    const added: WikiNote[] = []
+    for (const f of Array.from(files)) {
+      if (f.size > 2_000_000) continue
+      const { title, body, tags: t } = importMarkdown(await f.text(), f.name)
+      if (title || body) added.push(buildNote({ title, body, tags: t, projectId: projectId ?? null, source: f.name }, new Date(Date.now() + added.length)))
+    }
+    if (added.length) {
+      setNotes((cur) => [...added, ...cur])
+      setSelected(added[0].id)
+      setEditing(false)
+    }
+    setMessage(added.length ? `Importé ${added.length} nota${added.length === 1 ? '' : 's'}.` : 'No encontré nada para importar.')
+    if (fileRef.current) fileRef.current.value = ''
+  }
+
+  function remove(n: WikiNote) {
+    if (!window.confirm(`¿Borrar “${noteTitle(n)}”?`)) return
+    setNotes((cur) => cur.filter((x) => x.id !== n.id))
+    setSelected(null)
+  }
+
+  const back = note ? backlinks(notes, note) : []
+  const out = note ? wikiLinks(note.body) : []
+
+  return (
+    <section className={`view wiki ${note ? 'wiki-open' : ''}`}>
+      <aside className="wiki-side">
+        <div className="wiki-actions">
+          <label className="wiki-search"><Search /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar en la wiki" aria-label="Buscar en la wiki" /></label>
+          <button className="primary-button" onClick={() => create()}><Plus /> Nota</button>
+          <button className="icon-button" onClick={() => fileRef.current?.click()} title="Importar archivos .md (de Claude, Notion, Obsidian…)" aria-label="Importar archivos .md"><FileUp /></button>
+          <input ref={fileRef} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" multiple hidden onChange={(e) => void importFiles(e.target.files)} />
+        </div>
+        {(projects.length > 0) && <select className="wiki-scope" value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Ámbito">
+          <option value="all">Toda la wiki</option>
+          <option value="general">General (sin proyecto)</option>
+          {projects.map((p) => <option key={p.id} value={p.id}>{clientOf(p) ? `${clientOf(p)} · ` : ''}{p.name}</option>)}
+        </select>}
+        {tags.length > 0 && <div className="wiki-tags">{tags.slice(0, 24).map(([t, n]) => <button key={t} className={`chip ${tag === t ? 'chip-on' : ''}`} onClick={() => setTag(tag === t ? null : t)}>{t} <small>{n}</small></button>)}</div>}
+        {message && <p className="wiki-msg" role="status">{message}</p>}
+        <div className="wiki-list">
+          {list.length === 0 && <p className="empty-list">{notes.length === 0 ? 'Todavía no hay notas. Creá una, importá archivos .md o pegá un artículo en una nota nueva.' : 'Nada coincide con ese filtro.'}</p>}
+          {list.map((n) => (
+            <button key={n.id} className={`wiki-item ${n.id === selected ? 'wiki-item-on' : ''}`} onClick={() => { setSelected(n.id); setEditing(false) }}>
+              <strong>{n.pinned && <Pin />}{noteTitle(n)}</strong>
+              <span>{snippet(n.body, query)}</span>
+              {(n.tags.length > 0 || projectName(n.projectId)) && <small>{[projectName(n.projectId), ...n.tags].filter(Boolean).join(' · ')}</small>}
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      <article className="wiki-main">
+        {!note && <div className="wiki-empty"><p>Elegí una nota o creá una nueva.</p><p className="muted">Tip: escribí <code>[[Título de otra nota]]</code> para enlazar notas entre sí; después aparecen los backlinks.</p></div>}
+        {note && <>
+          <div className="wiki-bar">
+            <button className="text-button wiki-back" onClick={() => setSelected(null)}><ArrowLeft /> Wiki</button>
+            <span className="wiki-bar-spacer" />
+            <button className="icon-button" onClick={() => patch(note.id, { pinned: !note.pinned })} title={note.pinned ? 'Desfijar' : 'Fijar arriba'} aria-label={note.pinned ? 'Desfijar' : 'Fijar'}>{note.pinned ? <PinOff /> : <Pin />}</button>
+            <button className="ghost-button" onClick={() => setEditing((e) => !e)}>{editing ? <><Eye /> Ver</> : <><Pencil /> Editar</>}</button>
+            <button className="icon-button danger" onClick={() => remove(note)} title="Borrar nota" aria-label="Borrar nota"><Trash2 /></button>
+          </div>
+          {editing ? <div className="wiki-edit">
+            <input className="wiki-title-input" autoFocus={!note.title && !note.body} value={note.title} onChange={(e) => patch(note.id, { title: e.target.value })} placeholder="Título" aria-label="Título" maxLength={140} />
+            <div className="wiki-meta-edit">
+              <label>Etiquetas<input value={tagsText?.id === note.id ? tagsText.text : note.tags.join(', ')} onChange={(e) => { setTagsText({ id: note.id, text: e.target.value }); patch(note.id, { tags: parseNoteTags(e.target.value) }) }} onBlur={() => setTagsText(null)} placeholder="claude, prompts, webdev" /></label>
+              <label>Proyecto<select value={note.projectId ?? ''} onChange={(e) => patch(note.id, { projectId: e.target.value || null })}>
+                <option value="">General</option>
+                {projects.map((p) => <option key={p.id} value={p.id}>{clientOf(p) ? `${clientOf(p)} · ` : ''}{p.name}</option>)}
+              </select></label>
+              <label>Fuente<input value={note.source ?? ''} onChange={(e) => patch(note.id, { source: e.target.value || undefined })} placeholder="Link o de dónde salió" /></label>
+            </div>
+            <AutoTextarea className="wiki-body-input" max={900} value={note.body} onChange={(e) => patch(note.id, { body: e.target.value })} placeholder="Escribí o pegá en markdown: # títulos, listas, `código`, [[enlaces a otras notas]]…" aria-label="Contenido" />
+          </div> : <div className="wiki-read">
+            <h1>{noteTitle(note)}</h1>
+            <p className="wiki-meta">{[projectName(note.projectId), ...note.tags.map((t) => `#${t}`), note.updated && `editada ${note.updated.slice(0, 10)}`].filter(Boolean).join(' · ')}{note.source && <> · {/^https?:\/\//.test(note.source) ? <a href={note.source} target="_blank" rel="noreferrer noopener">fuente</a> : `fuente: ${note.source}`}</>}</p>
+            {note.body.trim() ? <Markdown blocks={blocks} onWiki={openWiki} exists={exists} /> : <p className="muted">Nota vacía. Tocá Editar para escribir.</p>}
+          </div>}
+          {(back.length > 0 || out.length > 0) && !editing && <div className="wiki-links">
+            {out.length > 0 && <div><h4><Link2 /> Enlaza a</h4>{out.map((t) => <button key={t} className={`wiki-link ${exists(t) ? '' : 'wiki-missing'}`} onClick={() => openWiki(t)}>{t}</button>)}</div>}
+            {back.length > 0 && <div><h4><Link2 /> Mencionada en</h4>{back.map((n) => <button key={n.id} className="wiki-link" onClick={() => setSelected(n.id)}>{noteTitle(n)}</button>)}</div>}
+          </div>}
+        </>}
+      </article>
+    </section>
+  )
+}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, Carrot, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, ListPlus, ListTodo, Pickaxe, Play, Plus, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, Carrot, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, ListPlus, ListTodo, Pickaxe, Play, Plus, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -42,6 +42,8 @@ import { PaymentsView } from '@/components/tracker/payments-view'
 import { LinkChip } from '@/components/tracker/link-chip'
 import { AutoTextarea } from '@/components/tracker/memo'
 import { ProjectPicker } from '@/components/tracker/project-picker'
+import { WikiView } from '@/components/tracker/wiki-view'
+import { migrateNote, type WikiNote } from '@/lib/wiki'
 import { StatsView } from '@/components/tracker/stats-view'
 import { TaskRow } from '@/components/tracker/task-row'
 import { TasksView, dayLabel } from '@/components/tracker/tasks-view'
@@ -61,6 +63,7 @@ const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes
 const TABS: { id: string; icon: typeof Home }[] = [
   { id: 'Inicio', icon: Home },
   { id: 'Tareas', icon: ListChecks },
+  { id: 'Wiki', icon: BookOpen },
   { id: 'Plataformas', icon: Users },
   { id: 'Pagos', icon: Landmark },
   { id: 'Estadísticas', icon: BarChart3 },
@@ -111,6 +114,7 @@ export default function Page() {
   const [goal, setGoal] = useState<Goal | null>(null)
   const [plan, setPlan] = useState<PlanItem[]>([])
   const [routines, setRoutines] = useState<Routine[]>([])
+  const [wiki, setWiki] = useState<WikiNote[]>([])
   const [mode, setMode] = useState<Mode>(DEFAULT_MODE)
   const [loaded, setLoaded] = useState(false)
   const [today, setToday] = useState('')
@@ -134,7 +138,7 @@ export default function Page() {
   const running = active.startedAt !== null
 
   // Los datos que se guardan como .md en GitHub (el timer en curso queda sólo en este navegador).
-  const data = useMemo(() => ({ tasks, clients, projects, payments, goal, plan, routines }), [tasks, clients, projects, payments, goal, plan, routines])
+  const data = useMemo(() => ({ tasks, clients, projects, payments, goal, plan, routines, wiki }), [tasks, clients, projects, payments, goal, plan, routines, wiki])
   const applyData = (d: AppData) => {
     setTasks(d.tasks.map(migrateTask))
     setClients(d.clients)
@@ -143,6 +147,7 @@ export default function Page() {
     setGoal(d.goal)
     setPlan(d.plan)
     setRoutines(d.routines ?? [])
+    setWiki((d.wiki ?? []).map(migrateNote))
   }
   const sync = useGitSync({ loaded, data, apply: applyData })
   const [lastBackup, setLastBackup] = useState<number | null>(null)
@@ -165,6 +170,7 @@ export default function Page() {
         setGoal(saved.goal ?? null)
         setPlan(saved.plan ?? [])
         setRoutines(saved.routines ?? [])
+        setWiki((saved.wiki ?? []).map(migrateNote))
         if (saved.active) setActive(saved.active)
         if (saved.draft) setDraft({ ...EMPTY_DRAFT, ...saved.draft })
         if (saved.mode) setMode({ ...DEFAULT_MODE, ...saved.mode })
@@ -186,11 +192,11 @@ export default function Page() {
   useEffect(() => {
     if (!loaded) return
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, active, draft, mode, userName, focus, distractions, soundOn }))
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, wiki, active, draft, mode, userName, focus, distractions, soundOn }))
     } catch {
       // Sin almacenamiento (modo privado): la app sigue andando, sólo no recuerda.
     }
-  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, active, draft, mode, userName, focus, distractions, soundOn])
+  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, wiki, active, draft, mode, userName, focus, distractions, soundOn])
 
   // El tiempo se calcula desde el inicio, así que sobrevive a pestañas en segundo plano.
   useEffect(() => {
@@ -702,6 +708,7 @@ export default function Page() {
         {activeTab === 'Tareas' && <TasksView tasks={tasks} backlog={backlog} routines={routines} setRoutines={setRoutines} onStartRoutine={startRoutine} onCreateProject={(p) => setProjects((cur) => [...cur, p])} projects={projects} clients={clients} onStartPlan={startPlanItem} onRemovePlan={removePlan} onUpdatePlan={(item) => setPlan((cur) => cur.map((x) => (x.id === item.id ? item : x)))} today={today} onDelete={deleteTask} onDeleteMany={deleteMany} onSetBillable={setBillable} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} onAddManual={openManual} />}
         {activeTab === 'Estadísticas' && today && <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />}
         {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPayments} today={today} />}
+        {activeTab === 'Wiki' && <WikiView notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}
         {activeTab === 'Plataformas' && <ClientsView clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
       </div>
 

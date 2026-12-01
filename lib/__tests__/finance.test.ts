@@ -68,7 +68,7 @@ describe('sync', () => {
   })
 
   it('un conflicto en un mes conserva las tareas del otro dispositivo', () => {
-    const base = { clients, projects, payments: [], goal: null, plan: [], routines: [] }
+    const base = { clients, projects, payments: [], goal: null, plan: [], routines: [], wiki: [] }
     const mine = serialize({ ...base, tasks: [task(1, '2026-10-14', 1), task(2, '2026-10-15', 1)] })['tareas/2026-10.md']
     const theirs = serialize({ ...base, tasks: [task(1, '2026-10-14', 1), task(3, '2026-10-16', 1)] })['tareas/2026-10.md']
     const merged = mergeConflict('tareas/2026-10.md', mine, theirs)!

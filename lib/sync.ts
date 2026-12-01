@@ -2,9 +2,10 @@
 // Cada archivo tiene una tabla legible y, al final, un bloque <!-- tasker:data --> con
 // el dato exacto: ese bloque es la fuente de verdad al leer. Editar la tabla a mano no
 // cambia nada; para corregir algo, usá la app (o editá el bloque de datos).
+import { migrateNote, importMarkdown, type WikiNote } from './wiki'
 import { PAYMENT_KIND_LABEL, clientStatus, fmtClock, fmtMoney, paymentClientId, paymentKind, type Client, type Goal, type Payment, type PlanItem, type Project, type Routine, type Task } from './game'
 
-export type AppData = { tasks: Task[]; clients: Client[]; projects: Project[]; payments: Payment[]; goal: Goal | null; plan: PlanItem[]; routines: Routine[] }
+export type AppData = { tasks: Task[]; clients: Client[]; projects: Project[]; payments: Payment[]; goal: Goal | null; plan: PlanItem[]; routines: Routine[]; wiki: WikiNote[] }
 export type SyncConfig = { repo: string; branch: string; dir: string; token: string }
 export type Change = { path: string; content: string | null } // null = borrar
 
@@ -12,6 +13,7 @@ const API = 'https://api.github.com'
 const TASKS_DIR = 'tareas'
 const CLIENTS_FILE = 'clientes.md'
 const GOALS_FILE = 'metas.md'
+const WIKI_DIR = 'wiki'
 const DAY_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S']
 
 export class SyncError extends Error {
@@ -105,9 +107,41 @@ function goalsFile(d: AppData) {
   return out.join('\n')
 }
 
+
+// Cada nota de la wiki es un .md legible (título + texto, se abre igual en Obsidian). Los datos van en el bloque del final.
+// Un .md suelto en wiki/ sin bloque (por ejemplo, uno que escribió Claude) se lee igual como nota.
+const wikiPath = (id: string) => `${WIKI_DIR}/${id}.md`
+
+function wikiFile(n: WikiNote) {
+  const { body, ...meta } = n
+  const head = n.title.trim() ? `# ${n.title.trim()}\n\n` : ''
+  return `${head}${body.trimEnd() ? `${body.trimEnd()}\n\n` : ''}${block(json(meta))}`
+}
+
+export function parseWikiFile(path: string, text: string): WikiNote | null {
+  const m = text.match(/<!-- (?:tasker|trakker):data\r?\n([\s\S]*?)\r?\n-->/)
+  const id = path.replace(/^.*\//, '').replace(/\.md$/i, '').replace(/[^\w.-]+/g, '-')
+  if (m) {
+    try {
+      const meta = JSON.parse(m[1])
+      if (meta && typeof meta === 'object') {
+        let body = text.slice(0, m.index).replace(/\r\n/g, '\n').replace(/\s+$/, '')
+        const title = String(meta.title ?? '').trim()
+        if (title && body.startsWith(`# ${title}`)) body = body.slice(`# ${title}`.length).replace(/^\n+/, '')
+        return migrateNote({ ...meta, id: meta.id ?? id, body })
+      }
+    } catch { /* se lee como .md suelto */ }
+  }
+  const imp = importMarkdown(text, id)
+  if (!imp.title && !imp.body) return null
+  const date = (text.match(/^(?:date|created):\s*(\d{4}-\d{2}-\d{2})/m) ?? [])[1] ?? ''
+  return migrateNote({ id, title: imp.title, body: imp.body, tags: imp.tags, created: date, updated: date })
+}
+
 /** Todos los archivos que representan los datos, con ruta relativa a la carpeta elegida. */
 export function serialize(d: AppData): Record<string, string> {
   const files: Record<string, string> = { [CLIENTS_FILE]: clientsFile(d), [GOALS_FILE]: goalsFile(d) }
+  d.wiki.forEach((n) => { files[wikiPath(n.id)] = wikiFile(n) })
   const months = new Map<string, Task[]>()
   d.tasks.forEach((t) => months.set(t.date.slice(0, 7), [...(months.get(t.date.slice(0, 7)) ?? []), t]))
   months.forEach((ts, m) => { files[`${TASKS_DIR}/${m}.md`] = tasksFile(m, ts) })
@@ -131,6 +165,12 @@ export function parseFiles(files: Record<string, string>) {
     data.goal = goals.goal ?? null
     data.plan = goals.plan ?? []
     data.routines = goals.routines ?? []
+  }
+  const wikiFiles = Object.keys(files).filter((p) => p.startsWith(`${WIKI_DIR}/`) && p.endsWith('.md'))
+  if (wikiFiles.length) {
+    // Sólo se reemplaza la wiki local si el repo tiene notas: un repo anterior a la wiki no debe borrarlas.
+    data.wiki = wikiFiles.map((p) => parseWikiFile(p, files[p])).filter((n): n is WikiNote => !!n)
+    found = true
   }
   const taskFiles = Object.keys(files).filter((p) => p.startsWith(`${TASKS_DIR}/`))
   if (taskFiles.length || clients || goals) {
@@ -165,10 +205,11 @@ export function mergeData(base: AppData, over: AppData): AppData {
     goal: over.goal ?? base.goal,
     plan: mergeById(base.plan, over.plan),
     routines: mergeById(base.routines, over.routines ?? []),
+    wiki: mergeById(base.wiki ?? [], over.wiki ?? []),
   }
 }
 
-const EMPTY: AppData = { tasks: [], clients: [], projects: [], payments: [], goal: null, plan: [], routines: [] }
+const EMPTY: AppData = { tasks: [], clients: [], projects: [], payments: [], goal: null, plan: [], routines: [], wiki: [] }
 
 /**
  * Cuando un archivo cambió en GitHub mientras lo editabas (otro dispositivo), en vez de pisarlo se fusiona por id:
@@ -176,6 +217,12 @@ const EMPTY: AppData = { tasks: [], clients: [], projects: [], payments: [], goa
  * no se puede fusionar (ahí se sube el local como estaba).
  */
 export function mergeConflict(path: string, local: string, remote: string): string | null {
+  if (path.startsWith(`${WIKI_DIR}/`)) {
+    // La misma nota se editó en dos lados: se queda la más reciente (empata la local).
+    const a = parseWikiFile(path, local)
+    const b = parseWikiFile(path, remote)
+    return a && b ? wikiFile(a.updated >= b.updated ? a : b) : null
+  }
   const l = readBlock(local)
   const r = readBlock(remote)
   if (!l || !r) return null
@@ -248,15 +295,18 @@ async function getFile(c: SyncConfig, path: string): Promise<{ text: string; sha
 export async function pullAll(c: SyncConfig) {
   const files: Record<string, string> = {}
   const shas: Record<string, string> = {}
-  let taskNames: string[] = []
-  try {
-    const res = await gh(c, url(c, TASKS_DIR) + refQuery(c))
-    const list = await res.json()
-    if (Array.isArray(list)) taskNames = list.filter((f: { name: string; type: string }) => f.type === 'file' && f.name.endsWith('.md')).map((f: { name: string }) => `${TASKS_DIR}/${f.name}`)
-  } catch (e) {
-    if (!(e instanceof SyncError && e.status === 404)) throw e
+  const names = async (dir: string) => {
+    try {
+      const res = await gh(c, url(c, dir) + refQuery(c))
+      const list = await res.json()
+      return Array.isArray(list) ? list.filter((f: { name: string; type: string }) => f.type === 'file' && f.name.endsWith('.md')).map((f: { name: string }) => `${dir}/${f.name}`) : []
+    } catch (e) {
+      if (e instanceof SyncError && e.status === 404) return []
+      throw e
+    }
   }
-  await Promise.all([CLIENTS_FILE, GOALS_FILE, ...taskNames].map(async (p) => {
+  const [taskNames, wikiNames] = await Promise.all([names(TASKS_DIR), names(WIKI_DIR)])
+  await Promise.all([CLIENTS_FILE, GOALS_FILE, ...taskNames, ...wikiNames].map(async (p) => {
     const f = await getFile(c, p)
     if (f) { files[p] = f.text; shas[p] = f.sha }
   }))

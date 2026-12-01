@@ -44,5 +44,5 @@ export function parseBackup(raw: string): AppData | string {
   }
   const d = j?.app === 'tasker-crm' || j?.app === 'trakker' ? j.data : undefined
   if (!d || !Array.isArray(d.tasks) || !Array.isArray(d.clients) || !Array.isArray(d.projects)) return 'El archivo no parece un backup de Tasker CRM.'
-  return { tasks: d.tasks, clients: d.clients, projects: d.projects, payments: d.payments ?? [], goal: d.goal ?? null, plan: d.plan ?? [], routines: d.routines ?? [] }
+  return { tasks: d.tasks, clients: d.clients, projects: d.projects, payments: d.payments ?? [], goal: d.goal ?? null, plan: d.plan ?? [], routines: d.routines ?? [], wiki: Array.isArray(d.wiki) ? d.wiki : [] }
 }
