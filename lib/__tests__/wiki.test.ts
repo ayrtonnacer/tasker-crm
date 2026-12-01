@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGraph, backlinks, filterNotes, importMarkdown, migrateNote, snippet, wikiLinks } from '../wiki'
+import { buildGraph, backlinks, filterNotes, importMarkdown, inScope, memoToNote, migrateNote, noteScope, notesForProject, scopeFields, snippet, wikiLinks } from '../wiki'
 import { parseMarkdown, parseInline } from '../markdown'
 import { mergeConflict, parseFiles, serialize, type AppData } from '../sync'
 
@@ -21,10 +21,10 @@ describe('enlaces y grafo', () => {
 describe('búsqueda', () => {
   const notes = [note('a', 'Webdev', 'rúbrica de evaluación', { tags: ['trabajo'] }), note('bb', 'Música', 'playlist', { pinned: true })]
   it('busca sin tildes en título, etiquetas y texto', () => {
-    expect(filterNotes(notes, { query: 'rubrica', tag: null, projectId: undefined }).map((n) => n.id)).toEqual(['a'])
-    expect(filterNotes(notes, { query: '', tag: 'trabajo', projectId: undefined }).map((n) => n.id)).toEqual(['a'])
+    expect(filterNotes(notes, { query: 'rubrica', tag: null, scope: 'all' }).map((n) => n.id)).toEqual(['a'])
+    expect(filterNotes(notes, { query: '', tag: 'trabajo', scope: 'all' }).map((n) => n.id)).toEqual(['a'])
   })
-  it('las fijadas van primero', () => expect(filterNotes(notes, { query: '', tag: null, projectId: undefined })[0].id).toBe('bb'))
+  it('las fijadas van primero', () => expect(filterNotes(notes, { query: '', tag: null, scope: 'all' })[0].id).toBe('bb'))
   it('snippet centra el resultado', () => expect(snippet('x'.repeat(100) + ' aguja ' + 'y'.repeat(100), 'aguja')).toContain('aguja'))
 })
 
@@ -64,5 +64,46 @@ describe('sincronización de la wiki', () => {
     const mine = serialize({ ...empty, wiki: [{ ...n, body: 'nuevo', updated: '2026-12-01T00:00:00.000Z' }] })['wiki/w1.md']
     expect(parseFiles({ 'wiki/w1.md': mergeConflict('wiki/w1.md', mine, old)! }).data.wiki![0].body).toBe('nuevo')
     expect(parseFiles({ 'wiki/w1.md': mergeConflict('wiki/w1.md', old, mine)! }).data.wiki![0].body).toBe('nuevo')
+  })
+})
+
+describe('a qué pertenece una nota', () => {
+  const projects = [{ id: 'p1', clientId: 'c1' }, { id: 'p2', clientId: 'c2' }, { id: 'p3', clientId: null }]
+  const general = note('g', 'General')
+  const outlier = note('o', 'Cómo pagan en Outlier', '', { clientId: 'c1' })
+  const proyecto = note('pp', 'Guía del proyecto', '', { projectId: 'p1' })
+  const otro = note('x', 'Otro', '', { projectId: 'p2' })
+  const all = [general, outlier, proyecto, otro]
+
+  it('nota con proyecto ignora la plataforma (un solo dueño)', () => {
+    expect(migrateNote({ id: 'z', projectId: 'p1', clientId: 'c1' }).clientId).toBeUndefined()
+    expect(noteScope(proyecto)).toBe('p:p1')
+    expect(scopeFields('c:c1')).toEqual({ projectId: null, clientId: 'c1' })
+  })
+  it('la plataforma incluye las notas de sus proyectos', () => {
+    expect(all.filter((n) => inScope(n, 'c:c1', projects)).map((n) => n.id)).toEqual(['o', 'pp'])
+    expect(all.filter((n) => inScope(n, 'general', projects)).map((n) => n.id)).toEqual(['g'])
+  })
+  it('al trabajar en un proyecto se ven sus notas y las de su plataforma', () => {
+    expect(notesForProject(all, 'p1', projects).map((n) => n.id).sort()).toEqual(['o', 'pp'])
+    expect(notesForProject(all, 'p3', projects)).toEqual([])
+    expect(notesForProject(all, null, projects)).toEqual([])
+  })
+  it('memo → wiki: la nota se lleva el texto y el memo queda con el enlace', () => {
+    const r = memoToNote({ name: 'Guía del proyecto', note: '  pasos  ', projectId: 'p1', existing: all })
+    expect(r.note).toMatchObject({ title: 'Guía del proyecto (2)', body: 'pasos', projectId: 'p1', tags: ['memo'] })
+    expect(r.memo).toBe('Pasado a la wiki: [[Guía del proyecto (2)]]')
+    expect(memoToNote({ name: '', note: 'x', projectId: null, existing: [], date: '2026-12-01' }).note.title).toBe('Memo 2026-12-01')
+  })
+})
+
+describe('notas huérfanas', () => {
+  it('proyecto borrado → su plataforma; plataforma borrada → General; sin cambios devuelve la misma lista', async () => {
+    const { fixOrphans } = await import('../wiki')
+    const ns = [note('a', 'A', '', { projectId: 'p1' }), note('bb', 'B', '', { clientId: 'c1' }), note('ccc', 'C')]
+    const before = [{ id: 'p1', clientId: 'c1' }]
+    expect(fixOrphans(ns, before, ['c1'])).toBe(ns)
+    expect(fixOrphans(ns, [], ['c1'], before).map((n) => [n.projectId, n.clientId ?? null])).toEqual([[null, 'c1'], [null, 'c1'], [null, null]])
+    expect(fixOrphans(ns, [], [], before).map((n) => [n.projectId, n.clientId ?? null])).toEqual([[null, null], [null, null], [null, null]])
   })
 })

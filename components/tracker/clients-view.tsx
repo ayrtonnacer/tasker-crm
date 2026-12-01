@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertTriangle, Check, ChevronDown, ChevronRight, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { AlertTriangle, BookPlus, NotebookText, Check, ChevronDown, ChevronRight, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
 import {
   BILLING_LABEL,
   CLIENT_STATUSES,
@@ -42,6 +42,7 @@ import { download, evidenceMarkdown, slug } from '@/lib/export'
 import { ExportMenu } from './export-menu'
 import { MultiFilter } from './multi-filter'
 import { LinkChip, LinksEditor } from './link-chip'
+import { inScope, noteTitle, type WikiNote } from '@/lib/wiki'
 import { PaymentForm, defaultClientId } from './payments-view'
 
 type Props = {
@@ -53,6 +54,9 @@ type Props = {
   setProjects: (fn: (p: Project[]) => Project[]) => void
   setTasks: (fn: (t: Task[]) => Task[]) => void
   setPayments: (fn: (p: Payment[]) => Payment[]) => void
+  wiki: WikiNote[]
+  onOpenNote: (id: string) => void
+  onNewNote: (fields: { projectId: string | null; clientId: string | null }) => void
 }
 
 type ClientDraft = { id?: string; name: string; color: string; status: ClientStatus; notes: string; links: Link[]; since: string; payer: string; payMethod: string; payDay: string }
@@ -101,7 +105,7 @@ function hostOf(url: string) {
   }
 }
 
-export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments }: Props) {
+export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote }: Props) {
   const [clientDraft, setClientDraft] = useState<ClientDraft | null>(null)
   const [projectDraft, setProjectDraft] = useState<ProjectDraft | null>(null)
   const [paymentDraft, setPaymentDraft] = useState<PaymentDraft | null>(null)
@@ -320,11 +324,19 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
           <span className="project-meta">{fmtHours(pt.seconds)}{billing !== 'interno' && <> · US$ {fmtMoney(pt.amount)}{perHour > 0 && billing !== 'hora' && <> · {fmtShort(Math.round(perHour * 100) / 100)}/h reales</>}</>}</span>
           <div className="row-actions">
             {usesPayments && <button className="text-button" onClick={() => setOpenPayments((o) => ({ ...o, [p.id]: !o[p.id] }))}>Cobros ({pt.payments.length})</button>}
+            <button className="icon-button" onClick={() => onNewNote({ projectId: p.id, clientId: null })} aria-label={`Nueva nota de ${p.name}`} title="Nueva nota en la wiki (instrucciones, guía…)"><BookPlus /></button>
             <button className="icon-button" onClick={() => editProject(p)} aria-label={`Editar ${p.name}`} title="Editar"><Pencil /></button>
             <button className="icon-button danger" onClick={() => deleteProject(p)} aria-label={`Borrar ${p.name}`} title="Borrar"><Trash2 /></button>
           </div>
         </div>
-        {p.links?.length ? <div className="project-links">{p.links.map((l, i) => <LinkChip key={i} link={l} />)}</div> : null}
+        {(() => {
+          const own = wiki.filter((n) => n.projectId === p.id)
+          return p.links?.length || own.length ? <div className="project-links">
+            {p.links?.map((l, i) => <LinkChip key={i} link={l} />)}
+            {own.slice(0, 4).map((n) => <button key={n.id} className="link-chip wiki-chip" onClick={() => onOpenNote(n.id)} title="Nota de la wiki"><NotebookText /> {noteTitle(n)}</button>)}
+            {own.length > 4 && <small className="muted">+{own.length - 4} en la wiki</small>}
+          </div> : null
+        })()}
         {billing === 'fijo' && (
           <div className="project-progress">
             {price > 0 && <div className="thin-track"><div style={{ width: `${Math.min(100, (pt.paid / price) * 100)}%` }} /></div>}
@@ -367,7 +379,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 <small className="field-help">Así reconocés el pago en Airtm o tu banco y sabés quién te lo hizo.</small>
               </div>
               <LinksEditor links={clientDraft.links} onChange={(links) => setClientDraft({ ...clientDraft, links })} urlPlaceholder="app.outlier.ai" />
-              <label>Notas<textarea rows={3} value={clientDraft.notes} onChange={(e) => setClientDraft({ ...clientDraft, notes: e.target.value })} placeholder="Cuándo pagan, requisitos, próximos pasos…" /></label>
+              <label>Notas rápidas<textarea rows={3} value={clientDraft.notes} onChange={(e) => setClientDraft({ ...clientDraft, notes: e.target.value })} placeholder="Próximos pasos, recordatorios cortos…" /><small className="field-help">Para instrucciones o guías largas, mejor una nota de la wiki (desde la ficha).</small></label>
               <div className="field"><span>Color</span><div className="swatches">{PALETTE.map((col) => <button type="button" key={col} className={clientDraft.color === col ? 'swatch-on' : ''} style={{ background: col }} onClick={() => setClientDraft({ ...clientDraft, color: col })} aria-label={`Color ${col}`} />)}</div></div>
             </div>
   ) : null
@@ -522,6 +534,16 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 {sheet.links?.length ? <div className="sheet-links">{sheet.links.map((l, i) => <LinkChip key={i} link={l} />)}</div> : null}
                 {sheet.notes && <p className="client-notes">{sheet.notes}</p>}
               </div> : null}
+
+              {(() => {
+                const ns = wiki.filter((n) => inScope(n, `c:${sheet.id}`, projects)).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated.localeCompare(a.updated))
+                return <div className="sheet-section">
+                  <h4>Wiki <small>{ns.length}</small></h4>
+                  {ns.length === 0 && <p className="muted-line">Instrucciones, guías y lo que vas a volver a leer: en la wiki, no en las notas de acá ni en los memos.</p>}
+                  {ns.map((n) => { const p = projects.find((x) => x.id === n.projectId); return <div className="sheet-row" key={n.id}><NotebookText className="inline-icon" /><button className="text-button sheet-note" onClick={() => onOpenNote(n.id)}>{noteTitle(n)}</button><small>{p ? p.name : 'Toda la plataforma'}</small></div> })}
+                  <button className="text-button" onClick={() => onNewNote({ projectId: null, clientId: sheet.id })}><BookPlus /> Nueva nota de la plataforma</button>
+                </div>
+              })()}
 
               <div className="sheet-section">
                 <h4>Proyectos <small>{tot.projects.length}</small></h4>

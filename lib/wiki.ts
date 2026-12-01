@@ -6,7 +6,8 @@ export type WikiNote = {
   title: string
   body: string // markdown
   tags: string[] // categorías / etiquetas libres
-  projectId: string | null // proyecto o plataforma a la que pertenece; null = general
+  projectId: string | null // proyecto al que pertenece
+  clientId?: string | null // o plataforma entera (si no hay proyecto); ninguno = general
   pinned?: boolean
   created: string // YYYY-MM-DD
   updated: string // ISO
@@ -20,6 +21,7 @@ export function migrateNote(n: Partial<WikiNote> & { id: string }): WikiNote {
     body: n.body ?? '',
     tags: Array.isArray(n.tags) ? n.tags.filter((t) => typeof t === 'string') : [],
     projectId: n.projectId ?? null,
+    ...(!n.projectId && n.clientId ? { clientId: n.clientId } : {}),
     ...(n.pinned ? { pinned: true } : {}),
     created: n.created ?? (n.updated ?? '').slice(0, 10),
     updated: n.updated ?? '',
@@ -27,9 +29,9 @@ export function migrateNote(n: Partial<WikiNote> & { id: string }): WikiNote {
   }
 }
 
-export function buildNote(input: { title?: string; body?: string; tags?: string[]; projectId?: string | null; source?: string }, now = new Date()): WikiNote {
+export function buildNote(input: { title?: string; body?: string; tags?: string[]; projectId?: string | null; clientId?: string | null; source?: string }, now = new Date()): WikiNote {
   const iso = now.toISOString()
-  return migrateNote({ id: `w${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title: input.title ?? '', body: input.body ?? '', tags: input.tags ?? [], projectId: input.projectId ?? null, source: input.source, created: iso.slice(0, 10), updated: iso })
+  return migrateNote({ id: `w${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, title: input.title ?? '', body: input.body ?? '', tags: input.tags ?? [], projectId: input.projectId ?? null, clientId: input.clientId ?? null, source: input.source, created: iso.slice(0, 10), updated: iso })
 }
 
 export const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
@@ -77,15 +79,51 @@ export function buildGraph(notes: WikiNote[]): Graph {
   return { nodes: notes.map((n) => ({ id: n.id, title: noteTitle(n), tags: n.tags, projectId: n.projectId, degree: degree.get(n.id) ?? 0 })), edges }
 }
 
-export type WikiFilter = { query: string; tag: string | null; projectId: string | null | undefined } // projectId undefined = todos; null = generales
+// ---------- a qué pertenece una nota ----------
+// Tres niveles y nada más: general, una plataforma entera o un proyecto. Lo demás se organiza con etiquetas y [[enlaces]].
+export type Scope = 'all' | 'general' | `c:${string}` | `p:${string}`
+type ProjectRef = { id: string; clientId: string | null }
+
+export const noteScope = (n: WikiNote): Scope => (n.projectId ? `p:${n.projectId}` : n.clientId ? `c:${n.clientId}` : 'general')
+export const scopeFields = (s: Scope): { projectId: string | null; clientId: string | null } =>
+  s.startsWith('p:') ? { projectId: s.slice(2), clientId: null } : s.startsWith('c:') ? { projectId: null, clientId: s.slice(2) } : { projectId: null, clientId: null }
+
+/** ¿La nota entra en el ámbito? Una plataforma incluye las notas de sus proyectos. */
+export function inScope(n: WikiNote, scope: Scope, projects: ProjectRef[]): boolean {
+  if (scope === 'all') return true
+  if (scope === 'general') return !n.projectId && !n.clientId
+  if (scope.startsWith('p:')) return n.projectId === scope.slice(2)
+  const c = scope.slice(2)
+  return n.clientId === c || (!!n.projectId && projects.some((p) => p.id === n.projectId && p.clientId === c))
+}
+
+const byPinThenRecent = (a: WikiNote, b: WikiNote) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated.localeCompare(a.updated)
+
+/** Lo que conviene tener a mano al trabajar en un proyecto: sus notas y las de su plataforma. */
+export function notesForProject(notes: WikiNote[], projectId: string | null, projects: ProjectRef[]): WikiNote[] {
+  if (!projectId) return []
+  const clientId = projects.find((p) => p.id === projectId)?.clientId ?? null
+  return notes.filter((n) => n.projectId === projectId || (!!clientId && !n.projectId && n.clientId === clientId)).sort(byPinThenRecent)
+}
+
+export type WikiFilter = { query: string; tag: string | null; scope: Scope }
 
 /** Filtra y ordena: primero las fijadas, después las más recientes. La búsqueda mira título, etiquetas y texto. */
-export function filterNotes(notes: WikiNote[], f: WikiFilter): WikiNote[] {
+export function filterNotes(notes: WikiNote[], f: WikiFilter, projects: ProjectRef[] = []): WikiNote[] {
   const q = norm(f.query)
   return notes
-    .filter((n) => (f.tag === null || n.tags.includes(f.tag)) && (f.projectId === undefined || n.projectId === f.projectId))
+    .filter((n) => (f.tag === null || n.tags.includes(f.tag)) && inScope(n, f.scope, projects))
     .filter((n) => !q || norm(`${n.title} ${n.tags.join(' ')} ${n.body}`).includes(q))
-    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated.localeCompare(a.updated))
+    .sort(byPinThenRecent)
+}
+
+/** Pasa el memo de una tarea a una nota de la wiki: la nota queda con el texto y el memo, con el enlace (sin duplicar). */
+export function memoToNote(input: { name: string; note: string; projectId: string | null; existing: WikiNote[]; date?: string }, now = new Date()) {
+  const base = input.name.trim() || `Memo ${input.date ?? now.toISOString().slice(0, 10)}`
+  let title = base
+  for (let i = 2; findByTitle(input.existing, title); i++) title = `${base} (${i})`
+  const note = buildNote({ title, body: input.note.trim(), projectId: input.projectId, tags: ['memo'] }, now)
+  return { note, memo: `Pasado a la wiki: [[${title}]]` }
 }
 
 /** Etiquetas usadas, de la más a la menos frecuente. */
@@ -128,4 +166,28 @@ export function importMarkdown(text: string, fileName = ''): { title: string; bo
   }
   if (!title && fileName) title = fileName.replace(/\.(md|markdown|txt)$/i, '').replace(/[-_]+/g, ' ').trim()
   return { title, body: body.replace(/^\n+/, '').replace(/\s+$/, ''), tags }
+}
+
+/**
+ * Si se borró el proyecto de una nota, la nota sube a la plataforma que tenía el proyecto (si sigue existiendo);
+ * si se borró la plataforma, pasa a General. Así ninguna nota se pierde ni queda fuera de los filtros.
+ * `previous`: los proyectos antes del cambio, para saber de qué plataforma era el proyecto borrado.
+ */
+export function fixOrphans(notes: WikiNote[], projects: ProjectRef[], clientIds: string[], previous: ProjectRef[] = []): WikiNote[] {
+  const ps = new Set(projects.map((p) => p.id))
+  const cs = new Set(clientIds)
+  let changed = false
+  const out = notes.map((n) => {
+    if (n.projectId && !ps.has(n.projectId)) {
+      changed = true
+      const owner = previous.find((p) => p.id === n.projectId)?.clientId
+      return migrateNote({ ...n, projectId: null, clientId: owner && cs.has(owner) ? owner : null })
+    }
+    if (!n.projectId && n.clientId && !cs.has(n.clientId)) {
+      changed = true
+      return migrateNote({ ...n, clientId: null })
+    }
+    return n
+  })
+  return changed ? out : notes
 }

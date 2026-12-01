@@ -5,12 +5,12 @@ import { ArrowLeft, Eye, FileUp, Link2, Pencil, Pin, PinOff, Plus, Search, Trash
 import { resourceLinks, type Client, type Project } from '@/lib/game'
 import { LinkChip } from './link-chip'
 import { parseMarkdown, type Block, type Inline } from '@/lib/markdown'
-import { backlinks, buildNote, filterNotes, findByTitle, noteTitle, parseNoteTags, snippet, tagCounts, wikiLinks, type WikiNote } from '@/lib/wiki'
+import { backlinks, buildNote, filterNotes, findByTitle, migrateNote, noteScope, noteTitle, scopeFields, type Scope, parseNoteTags, snippet, tagCounts, wikiLinks, type WikiNote } from '@/lib/wiki'
 import { AutoTextarea } from './memo'
 import { parseImport, type RawFile } from '@/lib/import'
 import { readZip } from '@/lib/zip'
 
-type Props = { notes: WikiNote[]; setNotes: Dispatch<SetStateAction<WikiNote[]>>; projects: Project[]; clients: Client[] }
+type Props = { notes: WikiNote[]; setNotes: Dispatch<SetStateAction<WikiNote[]>>; projects: Project[]; clients: Client[]; focus?: { id: string; edit?: boolean } | null }
 
 function Inlines({ items, onWiki, exists }: { items: Inline[]; onWiki: (title: string) => void; exists: (title: string) => boolean }) {
   return <>{items.map((x, i) => {
@@ -41,29 +41,42 @@ function Markdown({ blocks, onWiki, exists }: { blocks: Block[]; onWiki: (title:
   })}</div>
 }
 
-export function WikiView({ notes, setNotes, projects, clients }: Props) {
-  const [selected, setSelected] = useState<string | null>(null)
-  const [editing, setEditing] = useState(false)
+export function WikiView({ notes, setNotes, projects, clients, focus }: Props) {
+  // `focus` llega cuando se abre una nota desde otra sección (timer, ficha de plataforma, memo).
+  const [selected, setSelected] = useState<string | null>(focus?.id ?? null)
+  const [editing, setEditing] = useState(!!focus?.edit)
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState<string | null>(null)
-  const [scope, setScope] = useState<string>('all') // all | general | id de proyecto
+  const [scope, setScope] = useState<Scope>('all')
   const [tagsText, setTagsText] = useState<{ id: string; text: string } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
 
-  const projectId = scope === 'all' ? undefined : scope === 'general' ? null : scope
-  const list = useMemo(() => filterNotes(notes, { query, tag, projectId }), [notes, query, tag, projectId])
+  // Las notas nuevas o importadas quedan en el ámbito que estás mirando.
+  const placement = scopeFields(scope === 'all' ? 'general' : scope)
+  const list = useMemo(() => filterNotes(notes, { query, tag, scope }, projects), [notes, query, tag, scope, projects])
   const tags = useMemo(() => tagCounts(notes), [notes])
   const note = notes.find((n) => n.id === selected) ?? null
   const blocks = useMemo(() => (note ? parseMarkdown(note.body) : []), [note])
   const exists = (t: string) => !!findByTitle(notes, t)
-  const projectName = (id: string | null) => (id ? projects.find((p) => p.id === id)?.name : undefined)
   const clientOf = (p: Project) => clients.find((c) => c.id === p.clientId)?.name
+  /** Dónde vive la nota, para mostrar: "Outlier · Webdev" o "Outlier". */
+  const ownerLabel = (n: WikiNote) => {
+    const p = n.projectId ? projects.find((x) => x.id === n.projectId) : undefined
+    if (p) return [clientOf(p), p.name].filter(Boolean).join(' · ')
+    return n.clientId ? clients.find((c) => c.id === n.clientId)?.name : undefined
+  }
+  // Opciones de ámbito: plataformas con sus proyectos debajo, después los proyectos personales.
+  const scopeOptions = [
+    ...clients.flatMap((c) => [{ value: `c:${c.id}` as Scope, label: c.name }, ...projects.filter((p) => p.clientId === c.id).map((p) => ({ value: `p:${p.id}` as Scope, label: `\u00a0\u00a0\u00a0${p.name}` }))]),
+    ...projects.filter((p) => !p.clientId || !clients.some((c) => c.id === p.clientId)).map((p) => ({ value: `p:${p.id}` as Scope, label: `Personal · ${p.name}` })),
+  ]
 
-  const patch = (id: string, change: Partial<WikiNote>) => setNotes((cur) => cur.map((n) => (n.id === id ? { ...n, ...change, updated: new Date().toISOString() } : n)))
+  // migrateNote normaliza (una nota con proyecto no guarda plataforma, sin campos vacíos): así el .md no cambia de más.
+  const patch = (id: string, change: Partial<WikiNote>) => setNotes((cur) => cur.map((n) => (n.id === id ? migrateNote({ ...n, ...change, updated: new Date().toISOString() }) : n)))
 
   function create(init: { title?: string; body?: string; tags?: string[]; source?: string } = {}) {
-    const n = buildNote({ ...init, projectId: projectId ?? null })
+    const n = buildNote({ ...init, ...placement })
     setNotes((cur) => [n, ...cur])
     setSelected(n.id)
     setEditing(true)
@@ -89,7 +102,7 @@ export function WikiView({ notes, setNotes, projects, clients }: Props) {
       }
       const { notes: added, skipped } = parseImport(raw, notes.map(noteTitle))
       // Las notas importadas quedan en el ámbito elegido (proyecto o general), salvo que se esté viendo toda la wiki.
-      const placed = added.map((n) => ({ ...n, projectId: projectId ?? null, source: n.source ?? (files.length === 1 ? files[0].name : undefined) }))
+      const placed = added.map((n) => migrateNote({ ...n, ...placement, source: n.source ?? (files.length === 1 ? files[0].name : undefined) }))
       if (placed.length) {
         setNotes((cur) => [...placed, ...cur])
         setSelected(placed.length === 1 ? placed[0].id : null)
@@ -126,10 +139,10 @@ export function WikiView({ notes, setNotes, projects, clients }: Props) {
           <button className="icon-button" onClick={() => fileRef.current?.click()} title="Importar: el .zip del export de Notion (Markdown y CSV) o archivos .md" aria-label="Importar notas"><FileUp /></button>
           <input ref={fileRef} type="file" accept=".zip,.md,.markdown,.txt,text/markdown,text/plain,application/zip" multiple hidden onChange={(e) => void importFiles(e.target.files)} />
         </div>
-        {(projects.length > 0) && <select className="wiki-scope" value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Ámbito">
+        {scopeOptions.length > 0 && <select className="wiki-scope" value={scope} onChange={(e) => setScope(e.target.value as Scope)} aria-label="Ámbito">
           <option value="all">Toda la wiki</option>
-          <option value="general">General (sin proyecto)</option>
-          {projects.map((p) => <option key={p.id} value={p.id}>{clientOf(p) ? `${clientOf(p)} · ` : ''}{p.name}</option>)}
+          <option value="general">General (sin plataforma)</option>
+          {scopeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>}
         {tags.length > 0 && <div className="wiki-tags">{tags.slice(0, 24).map(([t, n]) => <button key={t} className={`chip ${tag === t ? 'chip-on' : ''}`} onClick={() => setTag(tag === t ? null : t)}>{t} <small>{n}</small></button>)}</div>}
         {message && <p className="wiki-msg" role="status">{message}</p>}
@@ -139,7 +152,7 @@ export function WikiView({ notes, setNotes, projects, clients }: Props) {
             <button key={n.id} className={`wiki-item ${n.id === selected ? 'wiki-item-on' : ''}`} onClick={() => { setSelected(n.id); setEditing(false) }}>
               <strong>{n.pinned && <Pin />}{noteTitle(n)}</strong>
               <span>{snippet(n.body, query)}</span>
-              {(n.tags.length > 0 || projectName(n.projectId)) && <small>{[projectName(n.projectId), ...n.tags].filter(Boolean).join(' · ')}</small>}
+              {(n.tags.length > 0 || ownerLabel(n)) && <small>{[ownerLabel(n), ...n.tags].filter(Boolean).join(' · ')}</small>}
             </button>
           ))}
         </div>
@@ -159,20 +172,20 @@ export function WikiView({ notes, setNotes, projects, clients }: Props) {
             <input className="wiki-title-input" autoFocus={!note.title && !note.body} value={note.title} onChange={(e) => patch(note.id, { title: e.target.value })} placeholder="Título" aria-label="Título" maxLength={140} />
             <div className="wiki-meta-edit">
               <label>Etiquetas<input value={tagsText?.id === note.id ? tagsText.text : note.tags.join(', ')} onChange={(e) => { setTagsText({ id: note.id, text: e.target.value }); patch(note.id, { tags: parseNoteTags(e.target.value) }) }} onBlur={() => setTagsText(null)} placeholder="claude, prompts, webdev" /></label>
-              <label>Proyecto<select value={note.projectId ?? ''} onChange={(e) => patch(note.id, { projectId: e.target.value || null })}>
-                <option value="">General</option>
-                {projects.map((p) => <option key={p.id} value={p.id}>{clientOf(p) ? `${clientOf(p)} · ` : ''}{p.name}</option>)}
+              <label>Pertenece a<select value={noteScope(note)} onChange={(e) => patch(note.id, scopeFields(e.target.value as Scope))}>
+                <option value="general">General</option>
+                {scopeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select></label>
               <label>Fuente<input value={note.source ?? ''} onChange={(e) => patch(note.id, { source: e.target.value || undefined })} placeholder="Link o de dónde salió" /></label>
             </div>
             <AutoTextarea className="wiki-body-input" max={900} value={note.body} onChange={(e) => patch(note.id, { body: e.target.value })} placeholder="Escribí o pegá en markdown: # títulos, listas, `código`, [[enlaces a otras notas]]…" aria-label="Contenido" />
           </div> : <div className="wiki-read">
             <h1>{noteTitle(note)}</h1>
-            <p className="wiki-meta">{[projectName(note.projectId), ...note.tags.map((t) => `#${t}`), note.updated && `editada ${note.updated.slice(0, 10)}`].filter(Boolean).join(' · ')}{note.source && <> · {/^https?:\/\//.test(note.source) ? <a href={note.source} target="_blank" rel="noreferrer noopener">fuente</a> : `fuente: ${note.source}`}</>}</p>
+            <p className="wiki-meta">{[ownerLabel(note), ...note.tags.map((t) => `#${t}`), note.updated && `editada ${note.updated.slice(0, 10)}`].filter(Boolean).join(' · ')}{note.source && <> · {/^https?:\/\//.test(note.source) ? <a href={note.source} target="_blank" rel="noreferrer noopener">fuente</a> : `fuente: ${note.source}`}</>}</p>
             {(() => {
               // Los links del proyecto (Instrucciones, Slack, manual…) viajan con la nota.
               const p = projects.find((x) => x.id === note.projectId)
-              const links = p ? resourceLinks(p, clients.find((c) => c.id === p.clientId)) : []
+              const links = p ? resourceLinks(p, clients.find((c) => c.id === p.clientId)) : note.clientId ? clients.find((c) => c.id === note.clientId)?.links ?? [] : []
               return links.length > 0 ? <div className="wiki-project-links">{links.map((l, i) => <LinkChip key={i} link={l} />)}</div> : null
             })()}
             {note.body.trim() ? <Markdown blocks={blocks} onWiki={openWiki} exists={exists} /> : <p className="muted">Nota vacía. Tocá Editar para escribir.</p>}

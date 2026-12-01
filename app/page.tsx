@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, Carrot, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, ListPlus, ListTodo, Pickaxe, Play, Plus, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, Carrot, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, ListPlus, ListTodo, Pickaxe, Play, Plus, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -43,7 +43,7 @@ import { LinkChip } from '@/components/tracker/link-chip'
 import { AutoTextarea } from '@/components/tracker/memo'
 import { ProjectPicker } from '@/components/tracker/project-picker'
 import { WikiView } from '@/components/tracker/wiki-view'
-import { migrateNote, type WikiNote } from '@/lib/wiki'
+import { buildNote, fixOrphans, memoToNote, migrateNote, noteTitle, notesForProject, type WikiNote } from '@/lib/wiki'
 import { StatsView } from '@/components/tracker/stats-view'
 import { TaskRow } from '@/components/tracker/task-row'
 import { TasksView, dayLabel } from '@/components/tracker/tasks-view'
@@ -115,6 +115,7 @@ export default function Page() {
   const [plan, setPlan] = useState<PlanItem[]>([])
   const [routines, setRoutines] = useState<Routine[]>([])
   const [wiki, setWiki] = useState<WikiNote[]>([])
+  const [wikiFocus, setWikiFocus] = useState<{ id: string; edit?: boolean; n: number } | null>(null)
   const [mode, setMode] = useState<Mode>(DEFAULT_MODE)
   const [loaded, setLoaded] = useState(false)
   const [today, setToday] = useState('')
@@ -150,6 +151,15 @@ export default function Page() {
     setWiki((d.wiki ?? []).map(migrateNote))
   }
   const sync = useGitSync({ loaded, data, apply: applyData })
+  // Al borrar un proyecto o una plataforma, sus notas pasan a General. Sin datos todavía (carga, sync) no se toca nada.
+  const prevProjects = useRef<Project[]>([])
+  useEffect(() => {
+    if (!loaded) return
+    const previous = prevProjects.current
+    prevProjects.current = projects
+    if (projects.length === 0 && clients.length === 0) return
+    setWiki((cur) => fixOrphans(cur, projects, clients.map((c) => c.id), previous))
+  }, [loaded, projects, clients])
   const [lastBackup, setLastBackup] = useState<number | null>(null)
 
   // Carga inicial desde el navegador.
@@ -342,6 +352,27 @@ export default function Page() {
     setToasts((cur) => [...cur, { id, title, text }])
     timers.current.push(window.setTimeout(() => setToasts((cur) => cur.filter((t) => t.id !== id)), 4200))
   }
+
+  // ---- wiki desde otras secciones: se muestra por referencia, nunca se copia ----
+  function openNote(id: string, edit = false) {
+    setWikiFocus({ id, edit, n: Date.now() })
+    setActiveTab('Wiki')
+    window.scrollTo({ top: 0 })
+  }
+  function newNoteFor(fields: { projectId: string | null; clientId: string | null }) {
+    const n = buildNote(fields)
+    setWiki((cur) => [n, ...cur])
+    openNote(n.id, true)
+  }
+  /** Pasa un memo a la wiki y devuelve el texto que queda en el memo (el enlace a la nota). */
+  function memoToWiki(name: string, note: string, projectId: string | null, date?: string) {
+    const r = memoToNote({ name, note, projectId, existing: wiki, date })
+    setWiki((cur) => [r.note, ...cur])
+    toast('Memo pasado a la wiki', r.note.title)
+    return r.memo
+  }
+  const projectNotes = notesForProject(wiki, draft.projectId, projects)
+  const isMemoLink = (t: string) => /^Pasado a la wiki: \[\[[^\]]+\]\]$/.test(t.trim())
 
   /** Festejo sobrio: un estallido corto de papelitos en blanco y negro. */
   function celebrate() {
@@ -582,7 +613,7 @@ export default function Page() {
       <header className="topbar">
         <div className="brand"><div className="brand-mark"><Pickaxe /></div><strong>Tasker CRM</strong></div>
         <nav className="desktop-nav" aria-label="Secciones">
-          {TABS.map(({ id }) => <button key={id} className={activeTab === id ? 'nav-active' : ''} onClick={() => setActiveTab(id)}>{id}</button>)}
+          {TABS.map(({ id }) => <button key={id} className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null) }}>{id}</button>)}
         </nav>
         <div className="header-actions">
           <button className="sync-button" onClick={() => { const next = !soundOn; setSoundOn(next); if (next) { unlockAudio(); playChime() } }} title={soundOn ? 'Sonido al terminar una tarea: activado' : 'Sonido al terminar una tarea: silenciado'} aria-label={soundOn ? 'Silenciar el sonido' : 'Activar el sonido'} aria-pressed={soundOn}>{soundOn ? <Volume2 /> : <VolumeX />}</button>
@@ -640,6 +671,7 @@ export default function Page() {
               <span><StickyNote /> Memo</span>
               <label className="ref-input">Task ID<input className="mono" value={draft.ref ?? ''} onChange={(e) => setDraft({ ...draft, ref: e.target.value || undefined })} placeholder="Pegalo acá" /></label>
               {draft.note && <small>{draft.note.length.toLocaleString('es-AR')} caracteres</small>}
+              {draft.note.trim() && !isMemoLink(draft.note) && <button className="text-button" onClick={() => setDraft((d) => ({ ...d, note: memoToWiki(d.name, d.note, d.projectId) }))} title="Si lo vas a volver a leer o usar en otras tareas, que viva en la wiki: el memo queda con el enlace"><BookOpen /> Pasar a la wiki</button>}
             </div>
             <AutoTextarea className="memo-text" autoFocus={noteOpen && !draft.note} rows={4} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') setNoteOpen(false) }} maxLength={20000} placeholder="Pegá las indicaciones de la tarea o anotá qué hiciste, decisiones, lo que falta…" aria-label="Memo de la tarea" />
             <p className="memo-warning">Solo notas propias: las plataformas prohíben compartir el contenido de las tareas, así que no pegues texto confidencial. Los memos no van en reportes ni en la evidencia de pagos.</p>
@@ -653,6 +685,7 @@ export default function Page() {
             {running && liveGold > 0 && <span>+US$ {fmtMoney(liveGold)} · {info.rate} USD/h</span>}
             {running && info.billing !== 'hora' && <span>{info.billing === 'interno' ? 'Personal: suma tiempo, no plata' : 'Se cobra por pagos: el tiempo te muestra cuánto rinde la hora'}</span>}
             {resourceLinks(info.project, info.client).map((l, i) => <LinkChip key={i} link={l} />)}
+            {projectNotes.slice(0, 4).map((n) => <button key={n.id} className="link-chip wiki-chip" onClick={() => openNote(n.id)} title="Nota de la wiki"><NotebookText /> {noteTitle(n)}</button>)}
             {!running && suggestedTags.length > 0 && <span className="tag-suggestions">{suggestedTags.map((t) => <button key={t} onClick={() => addTag(t)}>+ {t}</button>)}</span>}
           </div>
 
@@ -708,11 +741,11 @@ export default function Page() {
         {activeTab === 'Tareas' && <TasksView tasks={tasks} backlog={backlog} routines={routines} setRoutines={setRoutines} onStartRoutine={startRoutine} onCreateProject={(p) => setProjects((cur) => [...cur, p])} projects={projects} clients={clients} onStartPlan={startPlanItem} onRemovePlan={removePlan} onUpdatePlan={(item) => setPlan((cur) => cur.map((x) => (x.id === item.id ? item : x)))} today={today} onDelete={deleteTask} onDeleteMany={deleteMany} onSetBillable={setBillable} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} onAddManual={openManual} />}
         {activeTab === 'Estadísticas' && today && <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />}
         {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPayments} today={today} />}
-        {activeTab === 'Wiki' && <WikiView notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}
-        {activeTab === 'Plataformas' && <ClientsView clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
+        {activeTab === 'Wiki' && <WikiView key={wikiFocus?.n ?? 0} focus={wikiFocus} notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}
+        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
       </div>
 
-      <nav className="bottom-nav" aria-label="Navegación móvil">{TABS.map(({ id, icon: Icon }) => <button key={id} className={activeTab === id ? 'mobile-active' : ''} onClick={() => setActiveTab(id)}><Icon /><span>{id === 'Estadísticas' ? 'Stats' : id}</span></button>)}</nav>
+      <nav className="bottom-nav" aria-label="Navegación móvil">{TABS.map(({ id, icon: Icon }) => <button key={id} className={activeTab === id ? 'mobile-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null) }}><Icon /><span>{id === 'Estadísticas' ? 'Stats' : id}</span></button>)}</nav>
 
       {manual && manualInfo && <div className="modal-backdrop" onClick={() => setManual(null)}><div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" onClick={() => setManual(null)} aria-label="Cerrar"><X /></button>
@@ -723,7 +756,12 @@ export default function Page() {
           <div className="field"><span>Proyecto</span><ProjectPicker projects={projects} clients={clients} value={manual.projectId} onChange={(id) => setManual({ ...manual, projectId: id, billable: defaultBillable(id, projects, clients) })} onCreateProject={(p) => setProjects((cur) => [...cur, p])} /></div>
           <label>Etiquetas<input placeholder="diseño, reunión" value={manual.tags} onChange={(e) => setManual({ ...manual, tags: e.target.value })} /></label>
           <div className="modal-fields three"><label>Fecha<input type="date" value={manual.date} onChange={(e) => setManual({ ...manual, date: e.target.value })} /></label><label>Desde<input type="time" value={manual.from} onChange={(e) => setManual({ ...manual, from: e.target.value })} /></label><label>Hasta<input type="time" value={manual.to} onChange={(e) => setManual({ ...manual, to: e.target.value })} /></label></div>
-          <label>Memo<AutoTextarea className="memo-text" rows={4} max={360} value={manual.note} onChange={(e) => setManual({ ...manual, note: e.target.value })} maxLength={20000} placeholder="Notas propias: qué hiciste, lo que quedó pendiente…" /><small className="memo-warning">No pegues texto confidencial de las tareas: las plataformas lo prohíben.</small></label>
+          <label>Memo<AutoTextarea className="memo-text" rows={4} max={360} value={manual.note} onChange={(e) => setManual({ ...manual, note: e.target.value })} maxLength={20000} placeholder="Notas propias: qué hiciste, lo que quedó pendiente…" /><small className="memo-warning">No pegues texto confidencial de las tareas: las plataformas lo prohíben.</small>{manual.note.trim() && !isMemoLink(manual.note) && <button type="button" className="text-button" onClick={() => {
+            const memo = memoToWiki(manual.name, manual.note, manual.projectId, manual.date)
+            setManual({ ...manual, note: memo })
+            // Si la tarea ya estaba guardada, el memo cambia ya: así no queda el texto en dos lados aunque canceles.
+            if (manual.id) setTasks((cur) => cur.map((t) => (t.id === manual.id ? { ...t, note: memo } : t)))
+          }}><BookOpen /> Pasar a la wiki</button>}</label>
           {canBill(manual.projectId, projects) ? <label className="check-line"><input type="checkbox" checked={manual.billable} onChange={(e) => setManual({ ...manual, billable: e.target.checked })} /> Facturable{manual.billable && (manualRate > 0 ? ` · ${manualRate} USD/h` : ' · sin tarifa por hora')}</label> : <small className="field-help">{manual.projectId ? 'Proyecto personal' : 'Sin proyecto = personal'}: suma tiempo, no se factura.</small>}
         </div>
         {manualError && <p className="form-error">{manualError}</p>}
