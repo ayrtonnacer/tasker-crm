@@ -1005,3 +1005,5 @@ button.goal-compact:hover { background: var(--soft); }
   .wiki-meta-edit { grid-template-columns: minmax(0, 1fr); }
   .wiki-main { padding: 12px 14px 22px; }
 }
+.wiki-project-links { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 18px; }
+.sheet-edit { margin-bottom: 8px; }

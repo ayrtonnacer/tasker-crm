@@ -2,7 +2,8 @@
 
 import { Fragment, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { ArrowLeft, Eye, FileUp, Link2, Pencil, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react'
-import type { Client, Project } from '@/lib/game'
+import { resourceLinks, type Client, type Project } from '@/lib/game'
+import { LinkChip } from './link-chip'
 import { parseMarkdown, type Block, type Inline } from '@/lib/markdown'
 import { backlinks, buildNote, filterNotes, findByTitle, importMarkdown, noteTitle, parseNoteTags, snippet, tagCounts, wikiLinks, type WikiNote } from '@/lib/wiki'
 import { AutoTextarea } from './memo'
@@ -150,6 +151,12 @@ export function WikiView({ notes, setNotes, projects, clients }: Props) {
           </div> : <div className="wiki-read">
             <h1>{noteTitle(note)}</h1>
             <p className="wiki-meta">{[projectName(note.projectId), ...note.tags.map((t) => `#${t}`), note.updated && `editada ${note.updated.slice(0, 10)}`].filter(Boolean).join(' · ')}{note.source && <> · {/^https?:\/\//.test(note.source) ? <a href={note.source} target="_blank" rel="noreferrer noopener">fuente</a> : `fuente: ${note.source}`}</>}</p>
+            {(() => {
+              // Los links del proyecto (Instrucciones, Slack, manual…) viajan con la nota.
+              const p = projects.find((x) => x.id === note.projectId)
+              const links = p ? resourceLinks(p, clients.find((c) => c.id === p.clientId)) : []
+              return links.length > 0 ? <div className="wiki-project-links">{links.map((l, i) => <LinkChip key={i} link={l} />)}</div> : null
+            })()}
             {note.body.trim() ? <Markdown blocks={blocks} onWiki={openWiki} exists={exists} /> : <p className="muted">Nota vacía. Tocá Editar para escribir.</p>}
           </div>}
           {(back.length > 0 || out.length > 0) && !editing && <div className="wiki-links">

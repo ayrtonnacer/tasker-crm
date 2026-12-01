@@ -352,6 +352,26 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
 
   }
 
+  // Los mismos campos sirven para crear (modal) y para editar dentro de la ficha.
+  const clientFields = clientDraft ? (
+            <div className="form-grid">
+              <label>Nombre<input autoFocus={!clientDraft.id} value={clientDraft.name} onChange={(e) => setClientDraft({ ...clientDraft, name: e.target.value })} placeholder="Ej. Outlier, Upwork, LinkedIn" /></label>
+              <div className="field"><span>Etapa</span><div className="segmented small wrap">{STATUSES.map((s) => <button type="button" key={s.id} title={s.help} className={clientStatus(clientDraft) === s.id ? 'seg-on' : ''} onClick={() => setClientDraft({ ...clientDraft, status: s.id })}>{s.label}</button>)}</div><small className="field-help">{STATUSES.find((s) => s.id === clientStatus(clientDraft))!.help}</small></div>
+              <label>En la plataforma desde<input type="date" value={clientDraft.since} onChange={(e) => setClientDraft({ ...clientDraft, since: e.target.value })} /></label>
+              <div className="field"><span>Cómo te pagan</span>
+                <div className="modal-fields two">
+                  <select value={clientDraft.payMethod} onChange={(e) => setClientDraft({ ...clientDraft, payMethod: e.target.value })} aria-label="Método de pago"><option value="">Método…</option>{PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}</select>
+                  <input value={clientDraft.payDay} onChange={(e) => setClientDraft({ ...clientDraft, payDay: e.target.value })} placeholder="Cuándo: martes a la noche (PT)" aria-label="Cuándo pagan" />
+                </div>
+                <input value={clientDraft.payer} onChange={(e) => setClientDraft({ ...clientDraft, payer: e.target.value })} placeholder="Nombre con el que aparece el pago (ej. Scale AI, Inc.)" aria-label="Nombre del pagador" />
+                <small className="field-help">Así reconocés el pago en Airtm o tu banco y sabés quién te lo hizo.</small>
+              </div>
+              <LinksEditor links={clientDraft.links} onChange={(links) => setClientDraft({ ...clientDraft, links })} urlPlaceholder="app.outlier.ai" />
+              <label>Notas<textarea rows={3} value={clientDraft.notes} onChange={(e) => setClientDraft({ ...clientDraft, notes: e.target.value })} placeholder="Cuándo pagan, requisitos, próximos pasos…" /></label>
+              <div className="field"><span>Color</span><div className="swatches">{PALETTE.map((col) => <button type="button" key={col} className={clientDraft.color === col ? 'swatch-on' : ''} style={{ background: col }} onClick={() => setClientDraft({ ...clientDraft, color: col })} aria-label={`Color ${col}`} />)}</div></div>
+            </div>
+  ) : null
+
   return (
     <section className="view">
       <div className="view-heading">
@@ -435,7 +455,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 {client && <div className="row-actions">
                   <button className="icon-button" onClick={() => setSheetId(client.id)} aria-label={`Ficha de ${client.name}`} title="Ver ficha"><IdCard /></button>
                   <button className="icon-button" onClick={() => newProject(client.id, client.color)} aria-label={`Agregar proyecto a ${client.name}`} title="Agregar proyecto"><FolderPlus /></button>
-                  <button className="icon-button hide-mobile" onClick={() => editClient(client)} aria-label={`Editar ${client.name}`} title="Editar"><Pencil /></button>
+                  <button className="icon-button hide-mobile" onClick={() => { editClient(client); setSheetId(client.id) }} aria-label={`Editar ${client.name}`} title="Editar la ficha"><Pencil /></button>
                 </div>}
               </div>
               {!collapsed[key] && (
@@ -460,24 +480,31 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
         const recon = reconcile(sheet, projects, tasks, payments)
         const month = dateKey().slice(0, 7)
         const monthSecs = tot.tasks.filter((t) => t.date.startsWith(month)).reduce((s, t) => s + t.seconds, 0)
+        const editing = clientDraft?.id === sheet.id
         const recentTasks = [...tot.tasks].sort((a, b) => (b.date + (b.start ?? '')).localeCompare(a.date + (a.start ?? '')) || b.id - a.id)
         const last = recentTasks[0]?.date
         const first = [...tot.tasks].sort((a, b) => a.date.localeCompare(b.date))[0]?.date
         const received = payments.filter((x) => x.paid && x.projectId === null && paymentClientId(x, projects) === sheet.id).sort((a, b) => b.date.localeCompare(a.date))
         return (
-          <div className="modal-backdrop" onClick={() => setSheetId(null)}>
+          <div className="modal-backdrop" onClick={() => { if (!editing) setSheetId(null) }}>
             <div className="modal-card wide client-sheet" onClick={(e) => e.stopPropagation()}>
-              <button className="modal-close" onClick={() => setSheetId(null)} aria-label="Cerrar"><X /></button>
+              <button className="modal-close" onClick={() => { setClientDraft(null); setError(''); setSheetId(null) }} aria-label="Cerrar"><X /></button>
               <div className="sheet-head">
                 <i className="client-avatar big" style={{ color: sheet.color }}>{sheet.name.slice(0, 1).toUpperCase()}</i>
-                <div><h2>{sheet.name}</h2><span className={`status-pill status-${status}`}>{STATUSES.find((s) => s.id === status)!.label}</span></div>
+                <div><h2>{sheet.name}</h2>{editing && <small className="muted">Editando la ficha</small>}<span className={`status-pill status-${status}`}>{STATUSES.find((s) => s.id === status)!.label}</span></div>
               </div>
 
+              {editing && <div className="sheet-edit">
+                {clientFields}
+                {error && <p className="form-error">{error}</p>}
+                <div className="modal-actions"><button className="ghost-button danger-text" onClick={() => deleteClient(sheet)}><Trash2 /> Borrar plataforma</button><button className="ghost-button" onClick={() => { setClientDraft(null); setError('') }}>Cancelar</button><button className="primary-button" onClick={saveClient}><Check /> Guardar</button></div>
+              </div>}
+              {!editing && <>
               <dl className="sheet-data">
                 <div><dt>Etapa</dt><dd>{STATUSES.find((s) => s.id === status)!.help}</dd></div>
                 <div><dt>En la plataforma desde</dt><dd>{sheet.since ? fmtDate(sheet.since) : first ? fmtDate(first) : <span className="muted">—</span>}</dd></div>
                 <div><dt>Última vez que taskeaste</dt><dd>{last ? fmtDate(last) : <span className="muted">Nunca</span>}</dd></div>
-                <div><dt>Cómo te pagan</dt><dd>{[sheet.payDay, sheet.payMethod, sheet.payer ? `figura como “${sheet.payer}”` : ''].filter(Boolean).join(' · ') || <span className="muted">Sin cargar: editá la plataforma</span>}</dd></div>
+                <div><dt>Cómo te pagan</dt><dd>{[sheet.payDay, sheet.payMethod, sheet.payer ? `figura como “${sheet.payer}”` : ''].filter(Boolean).join(' · ') || <span className="muted">Sin cargar: editá la ficha</span>}</dd></div>
               </dl>
 
               <div className="sheet-stats">
@@ -537,32 +564,18 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 <button className="ghost-button" onClick={() => newProject(sheet.id, sheet.color)}><FolderPlus /> Proyecto</button>
                 <button className="primary-button" onClick={() => editClient(sheet)}><Pencil /> Editar</button>
               </div>
+              </>}
             </div>
           </div>
         )
       })()}
 
-      {clientDraft && (
+      {clientDraft && !clientDraft.id && (
         <div className="modal-backdrop" onClick={() => setClientDraft(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <button className="modal-close" onClick={() => setClientDraft(null)} aria-label="Cerrar"><X /></button>
-            <h2>{clientDraft.id ? 'Editar plataforma' : 'Nueva plataforma'}</h2>
-            <div className="form-grid">
-              <label>Nombre<input autoFocus value={clientDraft.name} onChange={(e) => setClientDraft({ ...clientDraft, name: e.target.value })} placeholder="Ej. Outlier, Upwork, LinkedIn" /></label>
-              <div className="field"><span>Etapa</span><div className="segmented small wrap">{STATUSES.map((s) => <button type="button" key={s.id} title={s.help} className={clientStatus(clientDraft) === s.id ? 'seg-on' : ''} onClick={() => setClientDraft({ ...clientDraft, status: s.id })}>{s.label}</button>)}</div><small className="field-help">{STATUSES.find((s) => s.id === clientStatus(clientDraft))!.help}</small></div>
-              <label>En la plataforma desde<input type="date" value={clientDraft.since} onChange={(e) => setClientDraft({ ...clientDraft, since: e.target.value })} /></label>
-              <div className="field"><span>Cómo te pagan</span>
-                <div className="modal-fields two">
-                  <select value={clientDraft.payMethod} onChange={(e) => setClientDraft({ ...clientDraft, payMethod: e.target.value })} aria-label="Método de pago"><option value="">Método…</option>{PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}</select>
-                  <input value={clientDraft.payDay} onChange={(e) => setClientDraft({ ...clientDraft, payDay: e.target.value })} placeholder="Cuándo: martes a la noche (PT)" aria-label="Cuándo pagan" />
-                </div>
-                <input value={clientDraft.payer} onChange={(e) => setClientDraft({ ...clientDraft, payer: e.target.value })} placeholder="Nombre con el que aparece el pago (ej. Scale AI, Inc.)" aria-label="Nombre del pagador" />
-                <small className="field-help">Así reconocés el pago en Airtm o tu banco y sabés quién te lo hizo.</small>
-              </div>
-              <LinksEditor links={clientDraft.links} onChange={(links) => setClientDraft({ ...clientDraft, links })} urlPlaceholder="app.outlier.ai" />
-              <label>Notas<textarea rows={3} value={clientDraft.notes} onChange={(e) => setClientDraft({ ...clientDraft, notes: e.target.value })} placeholder="Cuándo pagan, requisitos, próximos pasos…" /></label>
-              <div className="field"><span>Color</span><div className="swatches">{PALETTE.map((col) => <button type="button" key={col} className={clientDraft.color === col ? 'swatch-on' : ''} style={{ background: col }} onClick={() => setClientDraft({ ...clientDraft, color: col })} aria-label={`Color ${col}`} />)}</div></div>
-            </div>
+            <h2>Nueva plataforma</h2>
+            {clientFields}
             {error && <p className="form-error">{error}</p>}
             <div className="modal-actions"><button className="ghost-button" onClick={() => setClientDraft(null)}>Cancelar</button><button className="primary-button" onClick={saveClient}>Guardar</button></div>
           </div>
