@@ -54,7 +54,11 @@ a { color: inherit; }
 .brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--on-accent); background: var(--accent); }
 .brand-mark svg { width: 16px; height: 16px; }
 .brand strong { color: var(--strong); font-size: calc(15px * var(--fs)); font-weight: 650; letter-spacing: -.01em; }
-.nav-menu { position: relative; margin-right: auto; }
+.desktop-nav { display: flex; gap: 2px; }
+.desktop-nav button { border: 0; border-radius: 6px; padding: 6px 10px; color: var(--muted); background: none; font-size: calc(14px * var(--fs)); }
+.desktop-nav button:hover { background: var(--hover); color: var(--text); }
+.desktop-nav .nav-active { color: var(--strong); background: var(--hover); font-weight: 550; }
+.nav-menu { position: relative; margin-right: auto; display: none; }
 .nav-trigger { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 6px; padding: 6px 10px; color: var(--strong); background: none; font-size: calc(14px * var(--fs)); font-weight: 550; }
 .nav-trigger svg { width: 17px; height: 17px; }
 .nav-trigger:hover, .nav-trigger.nav-open { background: var(--hover); }
@@ -482,6 +486,8 @@ a { color: inherit; }
   body { font-size: calc(14px * var(--fs)); }
   .app-shell { padding-bottom: 32px; }
   .topbar { height: 52px; padding: 0 16px; }
+  .desktop-nav { display: none; }
+  .nav-menu { display: block; }
   .brand strong { display: none; }
   .nav-panel { min-width: min(240px, calc(100vw - 32px)); }
   .content-wrap { width: calc(100% - 32px); }

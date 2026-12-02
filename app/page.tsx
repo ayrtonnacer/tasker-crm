@@ -623,6 +623,9 @@ export default function Page() {
     <main className="app-shell">
       <header className="topbar">
         <div className="brand"><div className="brand-mark"><Pickaxe /></div><strong>Tasker CRM</strong></div>
+        <nav className="desktop-nav" aria-label="Secciones">
+          {TABS.map(({ id }) => <button key={id} className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null) }}>{id}</button>)}
+        </nav>
         <div className="nav-menu" ref={navRef}>
           <button className={`nav-trigger ${navOpen ? 'nav-open' : ''}`} onClick={() => setNavOpen((o) => !o)} aria-expanded={navOpen} aria-haspopup="menu" aria-label="Menú de secciones"><Menu /><span>{activeTab}</span></button>
           {navOpen && <nav className="nav-panel" aria-label="Secciones" role="menu">
