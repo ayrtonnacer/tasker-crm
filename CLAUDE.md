@@ -11,6 +11,7 @@ App Next.js 16 (App Router) + React 19 + Tailwind 4 para registrar tiempo, plata
 - `lib/game.ts`: tipos y reglas de negocio (tareas, proyectos, facturación). `lib/finance.ts`, `lib/stats.ts`, `lib/activity.ts`: cálculos puros.
 - `lib/sync.ts` + `lib/use-sync.ts`: sincronización opcional con un repo privado de GitHub, datos como `.md` con un bloque `tasker:data` (se sigue leyendo el viejo `trakker:data`).
 - `extension/`: extensión de Chrome (popup para iniciar/parar el timer y modo foco). Habla con la app por el DOM del `<html>`: `data-focus*`, `data-tasker-state`, `data-focus-log` y mensajes `{tasker:"cmd"}`. Al cambiarla, subir la versión en `manifest.json` y `EXT_LATEST` en `lib/focus.ts`.
+- Herramienta Reunión de la extensión: `meeting-bg.js` (service worker), `offscreen.js` (captura el audio de la pestaña), `meeting-core.js` (funciones puras: cortar frases, WAV, Groq) y `captions.js` (subtítulos). Entrega la reunión a la app con `{type:"cmd", cmd:{type:"meeting"}}` y la app confirma con `data-tasker-saved`; `lib/meeting.ts` la valida y arma la nota de wiki. La extensión es una caja de herramientas: cada una es una pestaña del popup (`TOOLS` en `popup.js`).
 - `lib/wiki.ts`, `lib/markdown.ts`, `lib/import.ts`, `lib/zip.ts`: wiki (notas markdown, [[enlaces]], importar export de Notion). Cada nota se sincroniza como `wiki/<id>.md`.
 - `components/tracker/*`: vistas. Estilos en `app/globals.css`, con variables `--fs`, `--ok`, etc. (claro/oscuro).
 

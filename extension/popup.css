@@ -36,3 +36,15 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.45; }
 .link:hover { color: var(--text); }
 .ok { color: var(--ok); font-size: 12px; }
 .recent + .recent { margin-top: -2px; }
+
+nav { display: flex; gap: 4px; padding: 8px 14px 0; border-bottom: 1px solid var(--line); }
+nav button { border: 0; border-bottom: 2px solid transparent; padding: 6px 8px 8px; color: var(--muted); background: none; font-size: 13px; }
+nav button:hover { color: var(--text); }
+nav button.on { border-bottom-color: var(--accent); color: var(--strong); font-weight: 600; }
+.rec { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--danger); animation: pulse 1.4s infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+.status { display: flex; align-items: center; justify-content: space-between; color: var(--strong); font-weight: 600; }
+.lines { display: flex; flex-direction: column; gap: 10px; }
+.line .es { color: var(--strong); line-height: 1.4; }
+.line .en { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.warn { color: #b7791f; font-size: 12px; }

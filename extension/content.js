@@ -39,6 +39,16 @@ if (document.querySelector('meta[name="tasker-crm"]')) {
     }
   }))
 
+  // La app anota en data-tasker-saved las reuniones que ya guardó en la wiki, para que la extensión deje de reenviarlas.
+  let lastSaved = ''
+  const sendSaved = () => {
+    const raw = html.dataset.taskerSaved
+    if (!raw || raw === lastSaved) return
+    lastSaved = raw
+    safe(() => chrome.runtime.sendMessage({ type: 'meetingSaved', ids: JSON.parse(raw) }))
+  }
+  new MutationObserver(sendSaved).observe(html, { attributes: true, attributeFilter: ['data-tasker-saved'] })
+
   sendFocus(); sendState(); sendLog()
   safe(() => chrome.runtime.sendMessage({ type: 'hello', origin: location.origin }))
 }

@@ -1,3 +1,4 @@
+importScripts('meeting-bg.js') // herramienta Reunión
 // Bloquea los sitios mientras corre el timer de la app y anota cada intento de abrirlos.
 // Si se cierra la pestaña de la app, se desbloquea todo. Cubre las dos formas de llegar a un sitio:
 // abrirlo de nuevo (regla de red) y tenerlo ya abierto (se recorren las pestañas).

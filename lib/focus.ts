@@ -21,7 +21,7 @@ export function treeStage(seconds: number): 0 | 1 | 2 {
 }
 
 /** Versión de la extensión que trae esta app: si la instalada es anterior, se avisa. */
-export const EXT_LATEST = '1.3.1'
+export const EXT_LATEST = '1.4.0'
 
 /** Cuando la extensión cortó un intento de abrir un sitio bloqueado. t = milisegundos. */
 export type Distraction = { t: number; site: string }

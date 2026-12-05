@@ -4,6 +4,19 @@
 - **Modo foco:** bloquea los sitios que cargaste mientras corre el timer, y anota cada intento de abrirlos. Al parar el timer o cerrar la pestaña de la app se desbloquean y las pestañas bloqueadas vuelven a donde estaban.
 - **Estadísticas:** la app muestra qué sitios te distraen y a qué horas, al lado de tus horas de mayor rendimiento.
 
+- **Reunión (transcribir y traducir):** la pestaña **🎧 Reunión** del popup escucha el audio de la pestaña activa (Meet, Zoom web, Teams…), muestra **subtítulos en español** sobre la página mientras hablan en inglés y, al terminar, guarda la **transcripción como nota de la wiki** (con la traducción y, debajo, el original, con marcas de tiempo). Se asocia al proyecto que elijas. Si la app no está abierta, la reunión queda pendiente y se envía sola cuando la abrís.
+
+## Reunión: cómo se configura
+1. Creá una cuenta gratis en [console.groq.com](https://console.groq.com/keys), generá una **API key** y pegala en la pestaña Reunión (queda guardada sólo en este navegador).
+2. Abrí la pestaña de la reunión, abrí el popup y tocá **Escuchar esta pestaña**.
+3. Al final, **Terminar y guardar en la wiki**.
+
+Notas:
+- Usa Whisper (`whisper-large-v3-turbo`) para transcribir y un modelo Llama para traducir, los dos de Groq. El audio **sale de tu equipo hacia Groq**: no lo uses con clientes que exijan confidencialidad y avisá en la reunión que la transcribís.
+- Capta lo que **suena en la pestaña** (los demás participantes). Tu micrófono no se incluye por ahora.
+- El plan gratuito de Groq tiene límites de uso. Si te pasás, la reunión sigue y las frases que no se pudieron transcribir quedan marcadas.
+- Las frases se guardan a medida que llegan: si cerrás la pestaña o se corta algo, lo grabado hasta ahí se conserva.
+
 ## Instalar
 1. Descargá esta carpeta `extension` (o el repo entero).
 2. En Chrome, Edge o Brave abrí `chrome://extensions` (o `edge://extensions`) y activá **Modo de desarrollador**.

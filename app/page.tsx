@@ -43,6 +43,7 @@ import { LinkChip } from '@/components/tracker/link-chip'
 import { AutoTextarea } from '@/components/tracker/memo'
 import { ProjectPicker } from '@/components/tracker/project-picker'
 import { WikiView } from '@/components/tracker/wiki-view'
+import { meetingNoteInput, meetingSource, sanitizeMeeting } from '@/lib/meeting'
 import { buildNote, fixOrphans, memoToNote, migrateNote, noteTitle, notesForProject, type WikiNote } from '@/lib/wiki'
 import { StatsView } from '@/components/tracker/stats-view'
 import { TaskRow } from '@/components/tracker/task-row'
@@ -265,7 +266,7 @@ export default function Page() {
   }, [loaded, tasks, projects, clients, active, draft, plan, routines, today])
 
   // Comandos del popup: llegan como mensajes de la misma ventana, que reenvía la extensión.
-  type Cmd = { type?: string; id?: string; name?: string; projectId?: string; ref?: string; note?: string; tags?: string; billable?: boolean }
+  type Cmd = { type?: string; id?: string; name?: string; projectId?: string; ref?: string; note?: string; tags?: string; billable?: boolean; meeting?: unknown }
   const commandRef = useRef<(c: Cmd) => void>(() => {})
   commandRef.current = (c) => {
     const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
@@ -294,6 +295,22 @@ export default function Page() {
     } else if (c.type === 'later') {
       const label = text(c.name, 140).trim() || (text(c.ref, 80).trim() ? `Task ${text(c.ref, 80).trim()}` : '')
       if (label) setPlan((cur) => [...cur, { id: uid(), date: '', text: label, projectId, hours: 0, done: false, ...(text(c.note, 20000).trim() ? { note: text(c.note, 20000).trim() } : {}) }])
+    } else if (c.type === 'meeting' && loaded) {
+      // Reunión transcripta por la extensión: queda como nota de la wiki. Se guarda una sola vez aunque el mensaje llegue repetido.
+      const m = sanitizeMeeting(c.meeting)
+      if (m) {
+        const src = meetingSource(m.id)
+        if (!wiki.some((n) => n.source === src)) {
+          const n = buildNote(meetingNoteInput(m, known(m.projectId)))
+          setWiki((cur) => (cur.some((x) => x.source === src) ? cur : [n, ...cur]))
+          toast('Reunión guardada en la wiki', n.title)
+        }
+        // La extensión lee esto para dejar de reenviarla.
+        const el = document.documentElement
+        let saved: string[] = []
+        try { saved = JSON.parse(el.dataset.taskerSaved || '[]') } catch { /* lista ilegible: se rehace */ }
+        el.dataset.taskerSaved = JSON.stringify([...saved.filter((x) => x !== m.id), m.id].slice(-30))
+      }
     } else if (c.type === 'stop' && running) stopTask()
     else if (c.type === 'discard' && running) {
       // El popup ya pidió confirmación.

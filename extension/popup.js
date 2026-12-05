@@ -14,6 +14,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 let app = { tab: null, state: null, origin: null, cached: null }
 let tick = null
+// Herramientas del popup. Para sumar otra: una entrada acá y una función que dibuje en `root`.
+let view = 'timer'
+const TOOLS = [{ id: 'timer', label: '⏱ Timer' }, { id: 'meeting', label: '🎧 Reunión' }]
+function paintNav() {
+  document.getElementById('nav').replaceChildren(...TOOLS.map((t) => $('button', { type: 'button', textContent: t.label, className: t.id === view ? 'on' : '', onclick: () => { if (view !== t.id) { view = t.id; message = ''; chrome.storage.local.set({ popupView: view }); void render() } } })))
+}
 let message = ''
 // Lo que se está escribiendo para una tarea nueva: sobrevive a los redibujos del popup.
 const form = { name: '', ref: '', tags: '', note: '', projectId: null, billable: null, noteOpen: false }
@@ -97,6 +103,8 @@ const field = (label, el) => $('label', { className: 'field' }, $('span', { text
 
 async function render() {
   clearInterval(tick)
+  paintNav()
+  if (view === 'meeting') return renderMeeting()
   const { log = [] } = await chrome.storage.local.get('log')
   const attempts = log.filter((d) => d.t >= new Date().setHours(0, 0, 0, 0)).length
   const s = app.state
@@ -218,4 +226,9 @@ setInterval(async () => {
   busy = false
 }, 1000)
 
-find().then(render)
+find().then(async () => {
+  // Si hay una reunión escuchándose, se abre directo ahí; si no, en la última herramienta usada.
+  const { meeting, popupView } = await chrome.storage.local.get(['meeting', 'popupView'])
+  view = meeting ? 'meeting' : TOOLS.some((t) => t.id === popupView) ? popupView : 'timer'
+  render()
+})
