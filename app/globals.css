@@ -1019,3 +1019,15 @@ button.goal-compact:hover { background: var(--soft); }
 .sheet-note:hover { color: var(--strong); background: none; text-decoration: underline; }
 .wiki-check { display: inline-flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; }
 .wiki-check input { margin: 0; }
+
+/* Novedades de Anthropic (Inicio) */
+.news-panel { margin-bottom: 16px; }
+.news-loading { margin: 0; color: var(--muted); font-size: calc(13px * var(--fs)); }
+.news-meta { color: var(--muted); font-size: calc(12px * var(--fs)); }
+.news-main { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 12px; color: var(--text); text-decoration: none; }
+.news-main strong { color: var(--strong); font-size: calc(17px * var(--fs)); font-weight: 650; letter-spacing: -.01em; }
+.news-main:hover strong { text-decoration: underline; }
+.news-summary { color: var(--muted); font-size: calc(13px * var(--fs)); line-height: 1.45; }
+.news-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 4px 18px; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--line); list-style: none; }
+.news-list a { display: flex; flex-direction: column; gap: 2px; padding: 5px 0; color: var(--text); font-size: calc(13px * var(--fs)); text-decoration: none; }
+.news-list a:hover span:last-child { text-decoration: underline; }
