@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGraph, backlinks, filterNotes, importMarkdown, inScope, memoToNote, migrateNote, noteScope, notesForProject, scopeFields, snippet, wikiLinks } from '../wiki'
+import { insertMention, mentionAt, mentionMatches, buildGraph, backlinks, filterNotes, importMarkdown, inScope, memoToNote, migrateNote, noteScope, notesForProject, scopeFields, snippet, wikiLinks } from '../wiki'
 import { parseMarkdown, parseInline } from '../markdown'
 import { mergeConflict, parseFiles, serialize, type AppData } from '../sync'
 
@@ -105,5 +105,21 @@ describe('notas huérfanas', () => {
     expect(fixOrphans(ns, before, ['c1'])).toBe(ns)
     expect(fixOrphans(ns, [], ['c1'], before).map((n) => [n.projectId, n.clientId ?? null])).toEqual([[null, 'c1'], [null, 'c1'], [null, null]])
     expect(fixOrphans(ns, [], [], before).map((n) => [n.projectId, n.clientId ?? null])).toEqual([[null, null], [null, null], [null, null]])
+  })
+})
+
+describe('menciones con @', () => {
+  it('detecta @ antes del cursor', () => {
+    expect(mentionAt('hola @stu', 9)).toEqual({ start: 5, query: 'stu' })
+    expect(mentionAt('@', 1)).toEqual({ start: 0, query: '' })
+    expect(mentionAt('mail a@b', 8)).toBeNull()
+    expect(mentionAt('hola @stu y más', 15)).toBeNull()
+  })
+  it('inserta el enlace', () => {
+    expect(insertMention('ver @stu hoy', 4, 8, 'Study log')).toEqual({ text: 'ver [[Study log]] hoy', caret: 17 })
+  })
+  it('filtra por título, sin la nota actual', () => {
+    const ns = [note('a', 'Study log', ''), note('b', 'Studio', ''), note('c', 'Otra', '')]
+    expect(mentionMatches(ns, 'stu', 'b').map((n) => n.id)).toEqual(['a'])
   })
 })

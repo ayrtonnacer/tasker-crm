@@ -191,3 +191,25 @@ export function fixOrphans(notes: WikiNote[], projects: ProjectRef[], clientIds:
   })
   return changed ? out : notes
 }
+
+/** "@algo" justo antes del cursor (al empezar o tras un espacio): dónde empieza y qué se escribió. */
+export function mentionAt(text: string, caret: number): { start: number; query: string } | null {
+  const m = /(?:^|[\s(])@([^\s@\[\]]{0,40})$/.exec(text.slice(0, caret))
+  if (!m) return null
+  return { start: caret - m[1].length - 1, query: m[1] }
+}
+
+/** Reemplaza "@consulta" por [[Título]] y devuelve el texto y dónde queda el cursor. */
+export function insertMention(text: string, start: number, caret: number, title: string): { text: string; caret: number } {
+  const link = `[[${title}]]`
+  return { text: text.slice(0, start) + link + text.slice(caret), caret: start + link.length }
+}
+
+/** Notas que coinciden con lo escrito tras la "@" (por título), las más recientes primero. */
+export function mentionMatches(notes: WikiNote[], query: string, exceptId?: string, limit = 6): WikiNote[] {
+  const q = norm(query)
+  return notes
+    .filter((n) => n.id !== exceptId && noteTitle(n).trim() && norm(noteTitle(n)).includes(q))
+    .sort(byPinThenRecent)
+    .slice(0, limit)
+}

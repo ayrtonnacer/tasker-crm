@@ -962,6 +962,7 @@ button.goal-compact:hover { background: var(--soft); }
 .wiki-item:hover { background: var(--hover); }
 .wiki-item-on, .wiki-item-on:hover { background: var(--soft); }
 .wiki-item strong { display: flex; align-items: center; gap: 5px; color: var(--strong); font-size: calc(14px * var(--fs)); font-weight: 550; overflow-wrap: anywhere; }
+.wiki-bar .star-on, .wiki-item strong svg.wiki-star { fill: #f5b301; color: #f5b301; }
 .wiki-item strong svg { width: 12px; height: 12px; flex: 0 0 auto; color: var(--muted); }
 .wiki-item span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: calc(12.5px * var(--fs)); }
 .wiki-item small { color: var(--faint); font-size: calc(11.5px * var(--fs)); }
@@ -1033,3 +1034,12 @@ button.goal-compact:hover { background: var(--soft); }
 .news-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 4px 18px; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--line); list-style: none; }
 .news-list a { display: flex; flex-direction: column; gap: 2px; padding: 5px 0; color: var(--text); font-size: calc(13px * var(--fs)); text-decoration: none; }
 .news-list a:hover span:last-child { text-decoration: underline; }
+
+.wiki-edit { position: relative; }
+.wiki-mention { position: absolute; left: 14px; right: 14px; bottom: 16px; z-index: 20; max-width: 420px; margin: 0; padding: 6px; list-style: none; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+.wiki-mention-h { padding: 4px 8px; color: var(--muted); font-size: calc(12px * var(--fs)); font-weight: 600; }
+.wiki-mention button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-radius: 6px; padding: 7px 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.wiki-mention button.on, .wiki-mention button:hover { background: var(--hover); }
+.wiki-mention button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--strong); }
+.wiki-mention button small { color: var(--muted); }
+.wiki-mention button svg { width: 12px; height: 12px; fill: #f5b301; color: #f5b301; }

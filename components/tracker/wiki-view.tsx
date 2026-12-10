@@ -1,11 +1,11 @@
 'use client'
 
 import { Fragment, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { ArrowLeft, Eye, FileUp, Link2, Pencil, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react'
+import { ArrowLeft, Eye, FileUp, Link2, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react'
 import { resourceLinks, type Client, type Project } from '@/lib/game'
 import { LinkChip } from './link-chip'
 import { parseMarkdown, type Block, type Inline } from '@/lib/markdown'
-import { backlinks, buildNote, filterNotes, findByTitle, migrateNote, noteScope, noteTitle, scopeFields, type Scope, parseNoteTags, snippet, tagCounts, wikiLinks, type WikiNote } from '@/lib/wiki'
+import { insertMention, mentionAt, mentionMatches, backlinks, buildNote, filterNotes, findByTitle, migrateNote, noteScope, noteTitle, scopeFields, type Scope, parseNoteTags, snippet, tagCounts, wikiLinks, type WikiNote } from '@/lib/wiki'
 import { AutoTextarea } from './memo'
 import { parseImport, type RawFile } from '@/lib/import'
 import { readZip } from '@/lib/zip'
@@ -52,6 +52,8 @@ export function WikiView({ notes, setNotes, projects, clients, focus }: Props) {
   const [tagsText, setTagsText] = useState<{ id: string; text: string } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
+  const [mention, setMention] = useState<{ start: number; caret: number; query: string; idx: number } | null>(null)
+  const editRef = useRef<HTMLDivElement>(null)
 
   // Las notas nuevas o importadas quedan en el ámbito que estás mirando.
   const placement = scopeFields(scope === 'all' ? 'general' : scope)
@@ -104,6 +106,28 @@ export function WikiView({ notes, setNotes, projects, clients, focus }: Props) {
     } catch { /* sin red: queda el link pelado */ }
   }
 
+  function onBodyChange(e: React.ChangeEvent<HTMLTextAreaElement>, id: string) {
+    patch(id, { body: e.target.value })
+    const m = mentionAt(e.target.value, e.target.selectionStart)
+    setMention(m ? { ...m, caret: e.target.selectionStart, idx: 0 } : null)
+  }
+
+  function pickMention(n: WikiNote) {
+    if (!mention || !note) return
+    const r = insertMention(note.body, mention.start, mention.caret, noteTitle(n))
+    patch(note.id, { body: r.text })
+    setMention(null)
+    const ta = editRef.current?.querySelector('textarea')
+    requestAnimationFrame(() => { ta?.focus(); ta?.setSelectionRange(r.caret, r.caret) })
+  }
+
+  function onBodyKey(e: React.KeyboardEvent<HTMLTextAreaElement>, options: WikiNote[]) {
+    if (!mention || !options.length) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setMention({ ...mention, idx: (mention.idx + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length }) }
+    else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickMention(options[Math.min(mention.idx, options.length - 1)]) }
+    else if (e.key === 'Escape') { e.preventDefault(); setMention(null) }
+  }
+
   function openWiki(title: string) {
     const target = findByTitle(notes, title)
     if (target) { setSelected(target.id); setEditing(false) } else create({ title })
@@ -148,6 +172,7 @@ export function WikiView({ notes, setNotes, projects, clients, focus }: Props) {
     setSelected(null)
   }
 
+  const matches = mention && note ? mentionMatches(notes, mention.query, note.id) : []
   const back = note ? backlinks(notes, note) : []
   const out = note ? wikiLinks(note.body) : []
 
@@ -171,7 +196,7 @@ export function WikiView({ notes, setNotes, projects, clients, focus }: Props) {
           {list.length === 0 && <p className="empty-list">{notes.length === 0 ? 'Todavía no hay notas. Creá una, pegá un artículo en una nota nueva o importá tu Notion con el botón de arriba (Export → Markdown y CSV, con subpáginas, y subí el .zip).' : 'Nada coincide con ese filtro.'}</p>}
           {list.map((n) => (
             <button key={n.id} className={`wiki-item ${n.id === selected ? 'wiki-item-on' : ''}`} onClick={() => { setSelected(n.id); setEditing(false) }}>
-              <strong>{n.pinned && <Pin />}{noteTitle(n)}</strong>
+              <strong>{n.pinned && <Star className="wiki-star" />}{noteTitle(n)}</strong>
               <span>{snippet(n.body, query)}</span>
               {(n.tags.length > 0 || ownerLabel(n)) && <small>{[ownerLabel(n), ...n.tags].filter(Boolean).join(' · ')}</small>}
             </button>
@@ -185,11 +210,11 @@ export function WikiView({ notes, setNotes, projects, clients, focus }: Props) {
           <div className="wiki-bar">
             <button className="text-button wiki-back" onClick={() => setSelected(null)}><ArrowLeft /> Wiki</button>
             <span className="wiki-bar-spacer" />
-            <button className="icon-button" onClick={() => patch(note.id, { pinned: !note.pinned })} title={note.pinned ? 'Desfijar' : 'Fijar arriba'} aria-label={note.pinned ? 'Desfijar' : 'Fijar'}>{note.pinned ? <PinOff /> : <Pin />}</button>
+            <button className="icon-button" onClick={() => patch(note.id, { pinned: !note.pinned })} title={note.pinned ? 'Quitar de favoritas' : 'Agregar a favoritas'} aria-label={note.pinned ? 'Quitar de favoritas' : 'Agregar a favoritas'} aria-pressed={!!note.pinned}><Star className={note.pinned ? 'star-on' : ''} /></button>
             <button className="ghost-button" onClick={() => setEditing((e) => !e)}>{editing ? <><Eye /> Ver</> : <><Pencil /> Editar</>}</button>
             <button className="icon-button danger" onClick={() => remove(note)} title="Borrar nota" aria-label="Borrar nota"><Trash2 /></button>
           </div>
-          {editing ? <div className="wiki-edit">
+          {editing ? <div className="wiki-edit" ref={editRef}>
             <input className="wiki-title-input" autoFocus={!note.title && !note.body} value={note.title} onChange={(e) => patch(note.id, { title: e.target.value })} placeholder="Título" aria-label="Título" maxLength={140} />
             <div className="wiki-meta-edit">
               <label>Etiquetas<input value={tagsText?.id === note.id ? tagsText.text : note.tags.join(', ')} onChange={(e) => { setTagsText({ id: note.id, text: e.target.value }); patch(note.id, { tags: parseNoteTags(e.target.value) }) }} onBlur={() => setTagsText(null)} placeholder="claude, prompts, webdev" /></label>
@@ -198,7 +223,11 @@ export function WikiView({ notes, setNotes, projects, clients, focus }: Props) {
                 {scopeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select></label>
             </div>
-            <AutoTextarea className="wiki-body-input" max={900} value={note.body} onChange={(e) => patch(note.id, { body: e.target.value })} placeholder="Escribí o pegá en markdown: # títulos, listas, `código`, [[enlaces a otras notas]]…" aria-label="Contenido" onPaste={(e) => titleOnPaste(note.id, e.clipboardData.getData('text'))} />
+            <AutoTextarea className="wiki-body-input" max={900} value={note.body} onChange={(e) => onBodyChange(e, note.id)} onKeyDown={(e) => onBodyKey(e, matches)} onBlur={() => setTimeout(() => setMention(null), 150)} placeholder="Escribí o pegá en markdown: # títulos, listas, `código`, @ para enlazar otra nota…" aria-label="Contenido" onPaste={(e) => titleOnPaste(note.id, e.clipboardData.getData('text'))} />
+            {mention && matches.length > 0 && <ul className="wiki-mention" role="listbox" aria-label="Enlazar nota">
+              <li className="wiki-mention-h">Enlazar a una nota</li>
+              {matches.map((n, i) => <li key={n.id} role="option" aria-selected={i === mention.idx}><button type="button" className={i === mention.idx ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); pickMention(n) }}>{n.pinned && <Star />}<span>{noteTitle(n)}</span><small>{ownerLabel(n) ?? 'General'}</small></button></li>)}
+            </ul>}
           </div> : <div className="wiki-read">
             <h1>{noteTitle(note)}</h1>
             <p className="wiki-meta">{[ownerLabel(note), ...note.tags.map((t) => `#${t}`), note.updated && `editada ${note.updated.slice(0, 10)}`].filter(Boolean).join(' · ')}</p>
