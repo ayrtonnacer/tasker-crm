@@ -73,7 +73,7 @@ const TABS: { id: string; icon: typeof Home }[] = [
 
 type Active = { base: number; startedAt: number | null; startTime?: string; startDate?: string; target?: number } // target: segundos de la cuenta regresiva
 type Mode = { down: boolean; minutes: number }
-type Draft = { name: string; projectId: string | null; billable: boolean; tags: string; note: string; ref?: string; planId?: string; routineId?: string; toWiki?: boolean } // planId: viene del backlog; routineId: de una rutina
+type Draft = { name: string; projectId: string | null; billable: boolean; tags: string; note: string; ref?: string; planId?: string; routineId?: string; toWiki?: boolean; due?: string } // planId: viene del backlog; routineId: de una rutina
 type Toast = { id: number; title: string; text: string }
 type Manual = { id?: number; rate?: number; routineId?: string; ref: string; name: string; projectId: string | null; billable: boolean; tags: string; note: string; date: string; from: string; to: string }
 type Piece = { id: number; x: number; y: number; r: number; d: number; s: number; round: boolean }
@@ -300,7 +300,7 @@ export default function Page() {
     else if (c.type === 'discard' && running) {
       // El popup ya pidió confirmación.
       setActive({ base: 0, startedAt: null })
-      setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined }))
+      setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined, due: undefined }))
     }
   }
   useEffect(() => {
@@ -424,8 +424,8 @@ export default function Page() {
   function saveForLater() {
     const text = draft.name.trim() || (draft.ref ? `Task ${draft.ref}` : '')
     if (!text) return
-    if (!draft.planId) setPlan((cur) => [...cur, { id: uid(), date: '', text, projectId: draft.projectId, hours: 0, done: false, ...(draft.note.trim() ? { note: draft.note.trim() } : {}) }])
-    setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined }))
+    if (!draft.planId) setPlan((cur) => [...cur, { id: uid(), date: '', text, projectId: draft.projectId, hours: 0, done: false, ...(draft.note.trim() ? { note: draft.note.trim() } : {}), ...(draft.due ? { due: draft.due } : {}) }])
+    setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined, due: undefined }))
     setNoteOpen(false)
     toast('Guardada en el backlog', text)
   }
@@ -444,7 +444,7 @@ export default function Page() {
   function discardTask() {
     if (elapsed > 0 && !window.confirm('¿Descartar la tarea en curso sin registrar el tiempo?')) return
     setActive({ base: 0, startedAt: null })
-    setDraft((d) => ({ ...d, name: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined }))
+    setDraft((d) => ({ ...d, name: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined, due: undefined }))
     setNoteOpen(false)
   }
 
@@ -460,7 +460,7 @@ export default function Page() {
     // Si venía del backlog, ya está hecha: sale de "por hacer".
     if (draft.planId) removePlan(draft.planId)
     setActive({ base: 0, startedAt: null })
-    setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined }))
+    setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined, due: undefined }))
     setNoteOpen(false)
   }
 
@@ -684,6 +684,7 @@ export default function Page() {
               {draftCanBill && <button className={`billable-toggle ${draft.billable ? 'billable-on' : ''}`} onClick={() => setDraft({ ...draft, billable: !draft.billable })} aria-pressed={draft.billable} title={draft.billable ? (info.rate > 0 ? `Facturable a ${info.rate} USD/h` : 'Facturable: horas taskeadas en la plataforma') : 'No facturable'} aria-label="Facturable"><DollarSign /></button>}
               <button className={`billable-toggle ${mode.down ? 'billable-on' : ''}`} onClick={() => setMode((m) => ({ ...m, down: !m.down }))} disabled={running} aria-pressed={mode.down} title={mode.down ? 'Cuenta regresiva: tocá para contar hacia arriba' : 'Contando hacia arriba: tocá para usar cuenta regresiva'} aria-label="Modo del timer">{mode.down ? <ArrowDown /> : <ArrowUp />}</button>
               <span className="timer-clock" aria-live="off">{fmtClock(shown)}</span>
+              {!running && !draft.planId && !draft.routineId && <label className={`due-input ${draft.due ? 'due-input-on' : ''}`} title="Fecha límite (si tiene): se guarda con la tarea en Por hacer"><input type="date" value={draft.due ?? ''} onChange={(e) => setDraft({ ...draft, due: e.target.value || undefined })} aria-label="Fecha límite" /></label>}
               {!running && draft.name.trim() && !draft.planId && <button className="icon-button" onClick={saveForLater} aria-label="Guardar en el backlog" title="Guardar en el backlog para hacerla después"><ListPlus /></button>}
               <button className={`play-button ${running ? 'stop' : ''}`} onClick={running ? stopTask : startTask} aria-label={running ? 'Terminar y registrar' : 'Empezar'} title={running ? 'Terminar y registrar' : 'Empezar'}>{running ? <Square /> : <Play />}</button>
               {elapsed > 0 && <button className="icon-button" onClick={discardTask} aria-label="Descartar" title="Descartar sin registrar"><X /></button>}

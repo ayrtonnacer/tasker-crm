@@ -136,6 +136,10 @@ a { color: inherit; }
 .tags-input { display: flex; align-items: center; gap: 6px; width: 130px; border: 1px solid transparent; border-radius: 6px; padding: 0 8px; color: var(--muted); }
 .tags-input:hover, .tags-input:focus-within { border-color: var(--line-strong); }
 .tags-input svg { width: 14px; height: 14px; }
+.due-input { display: flex; align-items: center; border: 1px solid transparent; border-radius: 6px; padding: 0 4px; color: var(--muted); }
+.due-input:hover, .due-input:focus-within, .due-input-on { border-color: var(--line-strong); }
+.due-input input { background: transparent; border: 0; color: inherit; font: inherit; font-size: 12px; width: 108px; color-scheme: light dark; }
+.due-input:not(.due-input-on) input { width: 22px; overflow: hidden; }
 .tags-input input { width: 100%; min-width: 0; border: 0; padding: 6px 0; background: none; font-size: calc(13px * var(--fs)); }
 .billable-toggle { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border: 1px solid transparent; border-radius: 6px; color: var(--faint); background: none; }
 .billable-toggle:hover { border-color: var(--line-strong); color: var(--muted); }
