@@ -985,6 +985,8 @@ button.goal-compact:hover { background: var(--soft); }
 .wiki-md blockquote { border-left: 3px solid var(--line-strong); padding-left: 14px; color: var(--muted); }
 .wiki-md hr { border: 0; border-top: 1px solid var(--line); margin: 1.4em 0; }
 .wiki-md a { color: var(--strong); text-decoration: underline; text-underline-offset: 2px; }
+.wiki-md a.wiki-ext { font-weight: 600; }
+.wiki-md a.wiki-ext img { display: inline-block; width: 14px; height: 14px; margin: 0 6px -2px 0; border-radius: 3px; }
 .wiki-table { overflow-x: auto; }
 .wiki-table table { border-collapse: collapse; font-size: .93em; }
 .wiki-table th, .wiki-table td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }

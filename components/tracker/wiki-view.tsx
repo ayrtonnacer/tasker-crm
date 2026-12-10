@@ -9,6 +9,7 @@ import { backlinks, buildNote, filterNotes, findByTitle, migrateNote, noteScope,
 import { AutoTextarea } from './memo'
 import { parseImport, type RawFile } from '@/lib/import'
 import { readZip } from '@/lib/zip'
+import { linkLabel, linkMarkdown, loneUrl } from '@/lib/link-title'
 
 type Props = { notes: WikiNote[]; setNotes: Dispatch<SetStateAction<WikiNote[]>>; projects: Project[]; clients: Client[]; focus?: { id: string; edit?: boolean } | null }
 
@@ -18,7 +19,7 @@ function Inlines({ items, onWiki, exists }: { items: Inline[]; onWiki: (title: s
       case 'b': return <strong key={i}>{x.v}</strong>
       case 'i': return <em key={i}>{x.v}</em>
       case 'code': return <code key={i}>{x.v}</code>
-      case 'link': return <a key={i} href={x.href} target="_blank" rel="noreferrer noopener">{x.v}</a>
+      case 'link': { const host = /^https?:\/\//i.test(x.href) ? linkLabel(x.href) : null; return <a key={i} href={x.href} target="_blank" rel="noreferrer noopener" className={host ? 'wiki-ext' : undefined}>{host && /* eslint-disable-next-line @next/next/no-img-element */ <img src={`https://www.google.com/s2/favicons?domain=${host}&sz=32`} alt="" width={14} height={14} loading="lazy" />}{x.v}</a> }
       case 'wiki': return <button key={i} type="button" className={`wiki-link ${exists(x.v) ? '' : 'wiki-missing'}`} onClick={() => onWiki(x.v)} title={exists(x.v) ? 'Abrir nota' : 'No existe: tocá para crearla'}>{x.alias}</button>
       default: return <Fragment key={i}>{x.v}</Fragment>
     }
@@ -81,6 +82,26 @@ export function WikiView({ notes, setNotes, projects, clients, focus }: Props) {
     setSelected(n.id)
     setEditing(true)
     return n
+  }
+
+  // Al pegar un link solo, queda el link y enseguida se reemplaza por [título](link), como en Notion.
+  async function titleOnPaste(id: string, text: string) {
+    const url = loneUrl(text)
+    if (!url) return
+    try {
+      const res = await fetch(`/api/link-title?url=${encodeURIComponent(url)}`)
+      const { title } = (await res.json()) as { title?: string | null }
+      if (!title) return
+      const md = linkMarkdown(title, url)
+      if (md === url) return
+      setNotes((cur) => cur.map((n) => {
+        if (n.id !== id) return n
+        let at = n.body.indexOf(url)
+        while (at >= 0 && (n.body[at - 1] === '(' || /[^\s]/.test(n.body[at + url.length] ?? ' '))) at = n.body.indexOf(url, at + 1)
+        if (at < 0) return n
+        return migrateNote({ ...n, body: n.body.slice(0, at) + md + n.body.slice(at + url.length), updated: new Date().toISOString() })
+      }))
+    } catch { /* sin red: queda el link pelado */ }
   }
 
   function openWiki(title: string) {
@@ -176,12 +197,11 @@ export function WikiView({ notes, setNotes, projects, clients, focus }: Props) {
                 <option value="general">General</option>
                 {scopeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select></label>
-              <label>Fuente<input value={note.source ?? ''} onChange={(e) => patch(note.id, { source: e.target.value || undefined })} placeholder="Link o de dónde salió" /></label>
             </div>
-            <AutoTextarea className="wiki-body-input" max={900} value={note.body} onChange={(e) => patch(note.id, { body: e.target.value })} placeholder="Escribí o pegá en markdown: # títulos, listas, `código`, [[enlaces a otras notas]]…" aria-label="Contenido" />
+            <AutoTextarea className="wiki-body-input" max={900} value={note.body} onChange={(e) => patch(note.id, { body: e.target.value })} placeholder="Escribí o pegá en markdown: # títulos, listas, `código`, [[enlaces a otras notas]]…" aria-label="Contenido" onPaste={(e) => titleOnPaste(note.id, e.clipboardData.getData('text'))} />
           </div> : <div className="wiki-read">
             <h1>{noteTitle(note)}</h1>
-            <p className="wiki-meta">{[ownerLabel(note), ...note.tags.map((t) => `#${t}`), note.updated && `editada ${note.updated.slice(0, 10)}`].filter(Boolean).join(' · ')}{note.source && <> · {/^https?:\/\//.test(note.source) ? <a href={note.source} target="_blank" rel="noreferrer noopener">fuente</a> : `fuente: ${note.source}`}</>}</p>
+            <p className="wiki-meta">{[ownerLabel(note), ...note.tags.map((t) => `#${t}`), note.updated && `editada ${note.updated.slice(0, 10)}`].filter(Boolean).join(' · ')}</p>
             {(() => {
               // Los links del proyecto (Instrucciones, Slack, manual…) viajan con la nota.
               const p = projects.find((x) => x.id === note.projectId)
