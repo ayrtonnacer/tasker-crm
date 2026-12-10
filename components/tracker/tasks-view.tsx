@@ -6,6 +6,7 @@ import { PERSONAL, PERSONAL_FILTER, canBill, dateKey, fmtHours, fmtMoney, parseT
 import { CalendarView } from './calendar-view'
 import { ExportMenu } from './export-menu'
 import { MultiFilter } from './multi-filter'
+import { byDue, dueLabel } from '@/lib/plan'
 import { ProjectPicker } from './project-picker'
 import { TaskRow } from './task-row'
 
@@ -17,7 +18,7 @@ const WEEKDAYS_ONLY = [1, 2, 3, 4, 5]
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
 
 type RoutineDraft = { id?: string; text: string; projectId: string | null; days: number[]; tags: string }
-type PlanDraft = { item: PlanItem; text: string; projectId: string | null; note: string }
+type PlanDraft = { item: PlanItem; text: string; projectId: string | null; note: string; due: string }
 
 function daysLabel(days: number[]) {
   if (days.length === 7) return 'Todos los días'
@@ -170,15 +171,15 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
     const text = planDraft.text.trim()
     if (!text) { setPlanError('Ponele un nombre a la tarea.'); return null }
     const note = planDraft.note.trim()
-    const { note: _old, ...rest } = planDraft.item
-    const item: PlanItem = { ...rest, text, projectId: planDraft.projectId, ...(note ? { note } : {}) }
+    const { note: _old, due: _oldDue, ...rest } = planDraft.item
+    const item: PlanItem = { ...rest, text, projectId: planDraft.projectId, ...(note ? { note } : {}), ...(planDraft.due ? { due: planDraft.due } : {}) }
     onUpdatePlan(item)
     setPlanDraft(null)
     return item
   }
 
   function openPlan(i: PlanItem) {
-    setPlanDraft({ item: i, text: i.text, projectId: i.projectId, note: i.note ?? '' })
+    setPlanDraft({ item: i, text: i.text, projectId: i.projectId, note: i.note ?? '', due: i.due ?? '' })
     setPlanError('')
   }
 
@@ -238,13 +239,13 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
         <div className="day-group backlog-group">
           <div className="day-head"><strong>Por hacer</strong><span>{backlog.length} sin empezar</span></div>
           <div className="task-list">
-            {backlog.map((i) => {
+            {[...backlog].sort(byDue).map((i) => {
               const p = projects.find((x) => x.id === i.projectId)
               return (
                 <div className="task-row" key={i.id}>
                   <button className="task-info" onClick={() => openPlan(i)} title="Editar">
                     <strong>{i.text}</strong>
-                    <span><i className="dot" style={{ background: p?.color ?? 'var(--faint)' }} /> {p?.name ?? 'Elegí un proyecto'}</span>
+                    <span><i className="dot" style={{ background: p?.color ?? 'var(--faint)' }} /> {p?.name ?? 'Elegí un proyecto'}{i.due && <b className={`due-tag ${i.due < today ? 'due-late' : i.due === today ? 'due-today' : ''}`}> · {dueLabel(i.due, today)}</b>}</span>
                     {i.note && <em className="task-note" title={i.note}><StickyNote /> {i.note}</em>}
                   </button>
                   <div className="row-actions">
@@ -315,6 +316,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
             <div className="form-grid">
               <label>Tarea<input autoFocus value={planDraft.text} onChange={(e) => setPlanDraft({ ...planDraft, text: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && savePlan()} maxLength={140} /></label>
               <div className="field"><span>Proyecto</span><ProjectPicker projects={projects} clients={clients} value={planDraft.projectId} onChange={(id) => setPlanDraft({ ...planDraft, projectId: id })} onCreateProject={onCreateProject} /></div>
+              <label>Fecha límite<span className="due-field"><input type="date" value={planDraft.due} onChange={(e) => setPlanDraft({ ...planDraft, due: e.target.value })} />{planDraft.due && <button type="button" className="text-button" onClick={() => setPlanDraft({ ...planDraft, due: '' })}>Quitar</button>}</span></label>
               <label>Nota<textarea rows={3} value={planDraft.note} onChange={(e) => setPlanDraft({ ...planDraft, note: e.target.value })} maxLength={20000} placeholder="Qué hay que hacer, links, detalles…" /></label>
             </div>
             {planError && <p className="form-error">{planError}</p>}

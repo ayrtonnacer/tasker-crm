@@ -43,6 +43,7 @@ import { LinkChip } from '@/components/tracker/link-chip'
 import { AutoTextarea } from '@/components/tracker/memo'
 import { ProjectPicker } from '@/components/tracker/project-picker'
 import { WikiView } from '@/components/tracker/wiki-view'
+import { RemindersPanel } from '@/components/tracker/reminders-panel'
 import { NewsPanel } from '@/components/tracker/news-panel'
 import { buildNote, fixOrphans, memoToNote, migrateNote, noteTitle, notesForProject, type WikiNote } from '@/lib/wiki'
 import { StatsView } from '@/components/tracker/stats-view'
@@ -649,6 +650,8 @@ export default function Page() {
           <section className="welcome-row"><p className="eyebrow">{headerDate}</p>{nameEdit !== null
             ? <form className="name-form" onSubmit={(e) => { e.preventDefault(); setUserName(nameEdit.trim().slice(0, 40)); setNameEdit(null) }}><h1>{greetingFor(hour)},</h1><input autoFocus value={nameEdit} onChange={(e) => setNameEdit(e.target.value)} onBlur={() => { setUserName(nameEdit.trim().slice(0, 40)); setNameEdit(null) }} placeholder="tu nombre" aria-label="Tu nombre" maxLength={40} /></form>
             : <h1><button className="greeting" onClick={() => setNameEdit(userName)} title="Cambiar tu nombre">{greetingFor(hour)}{userName ? `, ${userName}` : ''}</button>{!userName && <button className="text-button name-ask" onClick={() => setNameEdit('')}>¿Cómo te llamás?</button>}</h1>}</section>
+
+          <RemindersPanel plan={plan} projects={projects} today={today} onPick={(i) => pickSuggestion(planDraft(i))} />
 
           <NewsPanel />
 
