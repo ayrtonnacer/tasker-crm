@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertTriangle, BookPlus, NotebookText, Check, ChevronDown, ChevronRight, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { AlertTriangle, BookPlus, NotebookText, Check, ChevronDown, ChevronRight, ExternalLink, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
 import {
   BILLING_LABEL,
   CLIENT_STATUSES,
@@ -59,7 +59,7 @@ type Props = {
   onNewNote: (fields: { projectId: string | null; clientId: string | null }) => void
 }
 
-type ClientDraft = { id?: string; name: string; color: string; status: ClientStatus; notes: string; links: Link[]; since: string; payer: string; payMethod: string; payDay: string }
+type ClientDraft = { id?: string; name: string; color: string; url: string; status: ClientStatus; notes: string; links: Link[]; since: string; payer: string; payMethod: string; payDay: string }
 type ProjectDraft = { id?: string; name: string; clientId: string; billing: Billing; rate: string; price: string; color: string; status: ProjectStatus; links: Link[] }
 type PaymentDraft = { projectId: string; label: string; amount: string; date: string }
 
@@ -154,7 +154,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
 
   // ---- clientes ----
   function newClient() {
-    setClientDraft({ name: '', color: PALETTE[clients.length % PALETTE.length], status: 'vista', notes: '', links: [{ label: '', url: '' }], since: dateKey(), payer: '', payMethod: '', payDay: '' })
+    setClientDraft({ name: '', color: PALETTE[clients.length % PALETTE.length], status: 'vista', url: '', notes: '', links: [{ label: '', url: '' }], since: dateKey(), payer: '', payMethod: '', payDay: '' })
     setError('')
   }
 
@@ -164,7 +164,8 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
     if (!name) return setError('Ponele un nombre a la plataforma.')
     if (clients.some((c) => c.id !== clientDraft.id && c.name.toLowerCase() === name.toLowerCase())) return setError(`Ya existe una plataforma llamada “${name}”.`)
     const links = cleanLinks(clientDraft.links)
-    const data = { name, color: clientDraft.color, status: clientDraft.status, notes: clientDraft.notes.trim(), links, since: clientDraft.since, payer: clientDraft.payer.trim(), payMethod: clientDraft.payMethod, payDay: clientDraft.payDay.trim() }
+    const url = clientDraft.url.trim() ? normalizeUrl(clientDraft.url) : ''
+    const data = { name, color: clientDraft.color, status: clientDraft.status, url, notes: clientDraft.notes.trim(), links, since: clientDraft.since, payer: clientDraft.payer.trim(), payMethod: clientDraft.payMethod, payDay: clientDraft.payDay.trim() }
     if (clientDraft.id) {
       const old = clients.find((c) => c.id === clientDraft.id)
       setClients((cur) => cur.map((c) => (c.id === clientDraft.id ? { ...c, ...data } : c)))
@@ -179,7 +180,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
   }
 
   function editClient(c: Client) {
-    setClientDraft({ id: c.id, name: c.name, color: c.color, status: clientStatus(c), notes: c.notes ?? '', links: c.links?.length ? c.links : [{ label: '', url: '' }], since: c.since ?? '', payer: c.payer ?? '', payMethod: c.payMethod ?? '', payDay: c.payDay ?? '' })
+    setClientDraft({ id: c.id, name: c.name, color: c.color, url: c.url ?? '', status: clientStatus(c), notes: c.notes ?? '', links: c.links?.length ? c.links : [{ label: '', url: '' }], since: c.since ?? '', payer: c.payer ?? '', payMethod: c.payMethod ?? '', payDay: c.payDay ?? '' })
     setError('')
   }
 
@@ -368,6 +369,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
   const clientFields = clientDraft ? (
             <div className="form-grid">
               <label>Nombre<input autoFocus={!clientDraft.id} value={clientDraft.name} onChange={(e) => setClientDraft({ ...clientDraft, name: e.target.value })} placeholder="Ej. Outlier, Upwork, LinkedIn" /></label>
+              <label>Página para ingresar<input value={clientDraft.url} onChange={(e) => setClientDraft({ ...clientDraft, url: e.target.value })} placeholder="app.outlier.ai/login" inputMode="url" /><small className="field-help">El link que usás para entrar a trabajar. Queda como botón en la ficha y en la lista.</small></label>
               <div className="field"><span>Etapa</span><div className="segmented small wrap">{STATUSES.map((s) => <button type="button" key={s.id} title={s.help} className={clientStatus(clientDraft) === s.id ? 'seg-on' : ''} onClick={() => setClientDraft({ ...clientDraft, status: s.id })}>{s.label}</button>)}</div><small className="field-help">{STATUSES.find((s) => s.id === clientStatus(clientDraft))!.help}</small></div>
               <label>En la plataforma desde<input type="date" value={clientDraft.since} onChange={(e) => setClientDraft({ ...clientDraft, since: e.target.value })} /></label>
               <div className="field"><span>Cómo te pagan</span>
@@ -465,6 +467,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 </>}
                 {!client && <div className="row-actions"><button className="icon-button" onClick={() => newProject('', PALETTE[projects.length % PALETTE.length])} aria-label="Agregar proyecto personal" title="Agregar proyecto personal"><FolderPlus /></button></div>}
                 {client && <div className="row-actions">
+                  {client.url && <a className="icon-button" href={client.url} target="_blank" rel="noreferrer noopener" aria-label={`Ingresar a ${client.name}`} title={`Ingresar: ${client.url}`}><ExternalLink /></a>}
                   <button className="icon-button" onClick={() => setSheetId(client.id)} aria-label={`Ficha de ${client.name}`} title="Ver ficha"><IdCard /></button>
                   <button className="icon-button" onClick={() => newProject(client.id, client.color)} aria-label={`Agregar proyecto a ${client.name}`} title="Agregar proyecto"><FolderPlus /></button>
                 </div>}
@@ -503,6 +506,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
               <div className="sheet-head">
                 <i className="client-avatar big" style={{ color: sheet.color }}>{sheet.name.slice(0, 1).toUpperCase()}</i>
                 <div><h2>{sheet.name}</h2>{editing && <small className="muted">Editando la ficha</small>}<span className={`status-pill status-${status}`}>{STATUSES.find((s) => s.id === status)!.label}</span></div>
+                {sheet.url && !editing && <a className="primary-button sheet-enter" href={sheet.url} target="_blank" rel="noreferrer noopener" title={sheet.url}><ExternalLink /> Ingresar <small>{hostOf(sheet.url)}</small></a>}
               </div>
 
               {editing && <div className="sheet-edit">

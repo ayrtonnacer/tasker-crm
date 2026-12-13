@@ -46,8 +46,8 @@ export function clientStatus(c: { status?: ClientStatus } | null | undefined): S
 /** Días sin taskear a partir de los que una plataforma activa se sugiere como en pausa. */
 export const IDLE_DAYS = 14
 
-/** Plataforma. payer = nombre con que aparece el pago (ej. Outlier paga como “Scale AI, Inc.”); payDay = cuándo pagan. */
-export type Client = { id: string; name: string; color: string; links?: Link[]; notes?: string; status?: ClientStatus; contact?: string; email?: string; since?: string; payer?: string; payMethod?: string; payDay?: string }
+/** Plataforma. payer = nombre con que aparece el pago (ej. Outlier paga como “Scale AI, Inc.”); payDay = cuándo pagan; url = la página donde entrás a trabajar. */
+export type Client = { id: string; name: string; color: string; links?: Link[]; notes?: string; status?: ClientStatus; contact?: string; email?: string; since?: string; payer?: string; payMethod?: string; payDay?: string; url?: string }
 
 /** Cómo te llega la plata: se usa para sugerir el método al registrar un pago. */
 export const PAY_METHODS = ['Airtm', 'PayPal', 'Payoneer', 'Wise', 'Transferencia', 'Otro']
