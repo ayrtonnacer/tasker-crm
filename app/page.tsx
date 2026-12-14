@@ -42,6 +42,7 @@ import {
 } from '@/lib/game'
 import { incomeHealth } from '@/lib/health'
 import { radarRanking, staleContacts, troubledPlatforms } from '@/lib/radar'
+import { parseCapture } from '@/lib/capture'
 import { reviewDue, weeklyReview, WEEKDAYS as REVIEW_DAYS, type StepAction } from '@/lib/review'
 import { ReviewModal } from '@/components/tracker/review-modal'
 import { ActivityGrid } from '@/components/tracker/activity-grid'
@@ -495,9 +496,19 @@ export default function Page() {
   }
 
   /** Captura rápida: anota un pendiente sin tocar lo que está corriendo. */
-  function addPlan(text: string, toToday: boolean) {
-    setPlan((cur) => [...cur, { id: uid(), date: toToday ? today : '', text, projectId: null, hours: 0, done: false }])
-    toast(toToday ? 'Anotada para hoy' : 'Anotada en el backlog', text)
+  // La captura de Inicio también anota señales ("s: …") y personas ("g: …") del radar.
+  function addPlan(raw: string, toToday: boolean) {
+    const c = parseCapture(raw)
+    if (c.kind === 'signal') {
+      setSignals((cur) => [...cur, { id: uid(), date: today, kind: c.signal, title: c.title, platform: c.platform, url: c.url }])
+      return toast('Señal anotada en el radar', `${c.title}${c.platform ? ` · ${c.platform}` : ''}`)
+    }
+    if (c.kind === 'contact') {
+      setContacts((cur) => [...cur, { id: uid(), name: c.name, url: c.url, platform: c.platform, kind: 'excompa', checkedAt: today, history: c.platform ? [{ platform: c.platform, date: today }] : [] }])
+      return toast('Persona anotada en el radar', `${c.name}${c.platform ? ` · ${c.platform}` : ''}`)
+    }
+    setPlan((cur) => [...cur, { id: uid(), date: toToday ? today : '', text: c.text, projectId: null, hours: 0, done: false }])
+    toast(toToday ? 'Anotada para hoy' : 'Anotada en el backlog', c.text)
   }
 
   // Tecla N: salta al campo de captura rápida (si no estás escribiendo en otro campo).

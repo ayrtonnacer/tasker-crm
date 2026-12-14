@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { CalendarClock, CalendarPlus, Check, Play, Plus, Undo2 } from 'lucide-react'
 import { DAILY_GOAL_HOURS, type PlanItem, type Project } from '@/lib/game'
+import { CAPTURE_HELP } from '@/lib/capture'
 import { doneTodayCount, dueLabel, fmtMinutes, nextTask, plannedMinutes, prioritized, rank, todayList } from '@/lib/plan'
 
 type Props = {
@@ -87,7 +88,7 @@ export function RemindersPanel({ plan, projects, today, running, onStart, onDone
 
       <form className="quick-add" onSubmit={(e) => { e.preventDefault(); submit(false) }}>
         <Plus />
-        <input id={QUICK_ADD_ID} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(true) } if (e.key === 'Escape') (e.target as HTMLInputElement).blur() }} maxLength={140} placeholder="Anotar un pendiente… (Enter: backlog · Ctrl+Enter: hoy)" aria-label="Anotar un pendiente" autoComplete="off" />
+        <input id={QUICK_ADD_ID} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(true) } if (e.key === 'Escape') (e.target as HTMLInputElement).blur() }} maxLength={400} title={`Enter: backlog · Ctrl+Enter: hoy · ${CAPTURE_HELP}`} placeholder="Anotar un pendiente… (Enter: backlog · Ctrl+Enter: hoy · s: señal · g: persona)" aria-label="Anotar un pendiente" autoComplete="off" />
         {text.trim() && <button type="button" className="text-button" onClick={() => submit(true)}>Para hoy</button>}
       </form>
 

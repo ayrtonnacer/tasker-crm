@@ -125,11 +125,11 @@ Treinta minutos por semana que mantienen todo vivo sin pensar.
 ## Fase 6: Menos fricción (captura en un gesto)
 
 ### 6.1 Captura rápida con prefijos
-- [ ] En la captura de Inicio:
-  - `s: título url` → señal.
-  - `g: nombre url` → contacto.
+- [x] En la captura de Inicio:
+  - `s: título @Plataforma #tipo url` → señal (oportunidad por defecto; `#tarifa`, `#despidos`, `#pagos`, `#estafa`, `#gente`, `#otro`).
+  - `g: nombre @Plataforma url` → persona (`_` en la plataforma es un espacio: `@Scale_AI`).
   - Sin prefijo → backlog, como hoy.
-- [ ] La lógica va en `lib/capture.ts`, con tests.
+- [x] La lógica va en `lib/capture.ts`, con tests.
 
 ### 6.2 Extensión de Chrome
 - [ ] En un perfil de LinkedIn: botón "Guardar en el radar" que manda `{ tasker: "cmd" }` con nombre y URL. En cualquier página: "Guardar como señal".
