@@ -34,8 +34,11 @@ import {
   type PlanItem,
   type Project,
   type Routine,
+  type Settings,
   type Task,
+  DEFAULT_SETTINGS,
 } from '@/lib/game'
+import { incomeHealth } from '@/lib/health'
 import { ActivityGrid } from '@/components/tracker/activity-grid'
 import { ClientsView } from '@/components/tracker/clients-view'
 import { PaymentsView } from '@/components/tracker/payments-view'
@@ -130,6 +133,7 @@ export default function Page() {
   const [extVersion, setExtVersion] = useState('')
   const [distractions, setDistractions] = useState<Distraction[]>([])
   const [soundOn, setSoundOn] = useState(true)
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [manual, setManual] = useState<Manual | null>(null)
   const [manualError, setManualError] = useState('')
   const [pieces, setPieces] = useState<Piece[]>([])
@@ -191,6 +195,7 @@ export default function Page() {
         if (saved.focus) setFocus({ ...DEFAULT_FOCUS, ...saved.focus })
         if (Array.isArray(saved.distractions)) setDistractions(saved.distractions)
         if (saved.soundOn === false) setSoundOn(false)
+        if (saved.settings) setSettings({ ...DEFAULT_SETTINGS, ...saved.settings })
       }
     } catch {
       // Datos ilegibles: se arranca vacío.
@@ -205,11 +210,11 @@ export default function Page() {
   useEffect(() => {
     if (!loaded) return
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, wiki, active, draft, mode, userName, focus, distractions, soundOn }))
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, wiki, active, draft, mode, userName, focus, distractions, soundOn, settings }))
     } catch {
       // Sin almacenamiento (modo privado): la app sigue andando, sólo no recuerda.
     }
-  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, wiki, active, draft, mode, userName, focus, distractions, soundOn])
+  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, wiki, active, draft, mode, userName, focus, distractions, soundOn, settings])
 
   // El tiempo se calcula desde el inicio, así que sobrevive a pestañas en segundo plano.
   useEffect(() => {
@@ -309,6 +314,9 @@ export default function Page() {
     window.addEventListener('message', on)
     return () => window.removeEventListener('message', on)
   }, [])
+
+  // ¿Hay que buscar otra plataforma? Se evalúa con lo que hay cargado; sin día todavía (primer render) no se calcula.
+  const health = useMemo(() => incomeHealth({ clients, projects, tasks, payments, today: today || dateKey(), settings }), [clients, projects, tasks, payments, today, settings])
 
   const suggestedTags = useMemo(() => {
     const count = new Map<string, number>()
@@ -745,6 +753,8 @@ export default function Page() {
 
           <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} />
 
+          {loaded && health.level !== 'ok' && <button className={`health-banner health-${health.level}`} onClick={() => setActiveTab('Plataformas')}><i className="health-dot" /><span><b>{health.headline}</b> <small>· {health.signals.filter((s) => s.level !== 'info')[0]?.title}</small></span><small>Ver →</small></button>}
+
           <section className="hud-grid">
             <article className="card earnings-card">
               <div className="card-label"><span>Ganado en {monthName} <small title="Horas × tarifa más cobros y bonus. Lo que te pagaron de verdad está abajo.">(estimado)</small></span>{stats.monthTarget ? <span>Meta del mes US$ {fmtShort(stats.monthTarget)}</span> : <button className="text-button" onClick={() => { setActiveTab('Estadísticas'); window.setTimeout(() => document.getElementById('meta')?.scrollIntoView({ behavior: 'smooth' }), 50) }}>Definir meta</button>}</div>
@@ -800,7 +810,7 @@ export default function Page() {
         {activeTab === 'Estadísticas' && today && <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />}
         {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPayments} today={today} />}
         {activeTab === 'Wiki' && <WikiView key={wikiFocus?.n ?? 0} focus={wikiFocus} notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}
-        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
+        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
       </div>
 
 

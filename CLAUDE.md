@@ -11,6 +11,7 @@ App Next.js 16 (App Router) + React 19 + Tailwind 4 para registrar tiempo, plata
 - `lib/game.ts`: tipos y reglas de negocio (tareas, proyectos, facturación). `lib/finance.ts`, `lib/stats.ts`, `lib/activity.ts`: cálculos puros.
 - `lib/sync.ts` + `lib/use-sync.ts`: sincronización opcional con un repo privado de GitHub, datos como `.md` con un bloque `tasker:data` (se sigue leyendo el viejo `trakker:data`).
 - `extension/`: extensión de Chrome (popup para iniciar/parar el timer y modo foco). Habla con la app por el DOM del `<html>`: `data-focus*`, `data-tasker-state`, `data-focus-log` y mensajes `{tasker:"cmd"}`. Al cambiarla, subir la versión en `manifest.json` y `EXT_LATEST` en `lib/focus.ts`.
+- `lib/pipeline.ts` + `lib/health.ts`: adquisición de plataformas. Los proyectos tienen su propio embudo (`postulado → examen → espera → activo`, o `rechazado`), con `history` de cambios de etapa; un proyecto asignado entra directo en `activo`. `pipeline.ts` calcula el embudo, días de respuesta y el costo de entrada (horas de examen); `health.ts` arma el semáforo "¿buscar otra plataforma?" (cuentas con trabajo, sequía, horas vs. meta, tarifa vs. piso, concentración, pagos atrasados). Los ajustes `rateFloor`/`weeklyHours` (`Settings`) se guardan sólo en localStorage.
 - `lib/wiki.ts`, `lib/markdown.ts`, `lib/import.ts`, `lib/zip.ts`: wiki (notas markdown, [[enlaces]], importar export de Notion). Cada nota se sincroniza como `wiki/<id>.md`.
 - `components/tracker/*`: vistas. Estilos en `app/globals.css`, con variables `--fs`, `--ok`, etc. (claro/oscuro).
 

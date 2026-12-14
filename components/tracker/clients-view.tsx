@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertTriangle, BookPlus, NotebookText, Check, ChevronDown, ChevronRight, ExternalLink, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { AlertTriangle, BookPlus, Target, NotebookText, Check, ChevronDown, ChevronRight, ExternalLink, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
 import {
   BILLING_LABEL,
   CLIENT_STATUSES,
@@ -35,10 +35,20 @@ import {
   canonicalLinkLabel,
   linkNameSuggestions,
   type Payment,
+  type PlanItem,
   type Project,
   type ProjectStatus,
+  type Settings,
   type Task,
+  PROJECT_STAGES,
+  isPipeline,
+  projectStatus as stageOf,
+  withStatus,
 } from '@/lib/game'
+import type { Health, Signal } from '@/lib/health'
+import { followUpItem } from '@/lib/pipeline'
+import { HealthPanel } from './health-panel'
+import { PipelineView } from './pipeline-view'
 import { CONCENTRATION_LIMIT, concentration, platformFinance, reconcile, type ReconRow } from '@/lib/finance'
 import { download, evidenceMarkdown, slug } from '@/lib/export'
 import { ExportMenu } from './export-menu'
@@ -59,6 +69,10 @@ type Props = {
   wiki: WikiNote[]
   onOpenNote: (id: string) => void
   onNewNote: (fields: { projectId: string | null; clientId: string | null }) => void
+  health: Health
+  settings: Settings
+  setSettings: (s: Settings) => void
+  onAddPlan: (item: PlanItem) => void
 }
 
 type ClientDraft = { id?: string; name: string; color: string; url: string; status: ClientStatus; notes: string; links: Link[]; since: string; payer: string; payMethod: string; payDay: string }
@@ -67,11 +81,10 @@ type PaymentDraft = { projectId: string; label: string; amount: string; date: st
 
 const STATUSES = CLIENT_STATUSES
 const cleanLinks = (links: Link[], names: string[]) => links.filter((l) => l.url.trim()).map((l) => ({ label: canonicalLinkLabel(l.label, names) || hostOf(l.url), url: normalizeUrl(l.url) }))
-const PROJECT_STATUSES: { id: ProjectStatus; label: string }[] = [
-  { id: 'activo', label: 'Activo' },
-  { id: 'pausado', label: 'Pausado' },
-  { id: 'terminado', label: 'Terminado' },
-]
+const PROJECT_STATUSES = PROJECT_STAGES
+/** Filtro de la lista: una etapa, o 'proceso' = todo lo que sigue en postulación. */
+type StageFilter = ProjectStatus | 'proceso' | ''
+const filterLabel = (f: StageFilter) => (f === 'proceso' ? 'en proceso' : PROJECT_STAGES.find((x) => x.id === f)?.label.toLowerCase() ?? '')
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const fmtDate = (d: string) => { const [y, m, day] = d.split('-').map(Number); return `${day} ${MONTHS[m - 1]} ${y}` }
 const statusOf = (p: Project): ProjectStatus => p.status ?? 'activo'
@@ -107,7 +120,7 @@ function hostOf(url: string) {
   }
 }
 
-export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote }: Props) {
+export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote, health, settings, setSettings, onAddPlan }: Props) {
   const [clientDraft, setClientDraft] = useState<ClientDraft | null>(null)
   const linkNames = linkNameSuggestions(clients, projects)
   const [projectDraft, setProjectDraft] = useState<ProjectDraft | null>(null)
@@ -119,8 +132,8 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   // Con muchos proyectos: por defecto sólo los activos, y se puede ver una lista plana filtrada por cliente.
-  const [layout, setLayout] = useState<'clientes' | 'proyectos'>('clientes')
-  const [projectStatus, setProjectStatus] = useState<ProjectStatus | ''>('activo')
+  const [layout, setLayout] = useState<'clientes' | 'proyectos' | 'postulaciones'>('clientes')
+  const [projectStatus, setProjectStatus] = useState<StageFilter>('activo')
   const [clientFilter, setClientFilter] = useState<string[]>([]) // vacío = todas; 'personal' = sin plataforma
   const [sheetId, setSheetId] = useState<string | null>(null)
 
@@ -187,8 +200,8 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
     setError('')
   }
 
-  function newProject(clientId: string, color: string) {
-    setProjectDraft({ name: '', clientId, billing: clientId ? 'hora' : 'interno', rate: '', price: '', color, status: 'activo', links: [{ label: '', url: '' }] })
+  function newProject(clientId: string, color: string, status: ProjectStatus = 'activo') {
+    setProjectDraft({ name: '', clientId, billing: clientId ? 'hora' : 'interno', rate: '', price: '', color, status, links: [{ label: '', url: '' }] })
     setError('')
   }
 
@@ -229,7 +242,8 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
       // Cambiar la tarifa no toca el pasado salvo que el usuario lo pida.
       const reprice = own.length > 0 && hourlyNow !== oldHourly &&
         window.confirm(`Cambiaste la tarifa por hora de ${fmtMoney(oldHourly)} a ${fmtMoney(hourlyNow)} USD/h.\n\n¿Recalcular también las ${own.length} tarea(s) ya registradas de este proyecto?\n\nAceptar = recalcular · Cancelar = sólo tareas nuevas`)
-      setProjects((cur) => cur.map((p) => (p.id === id ? { ...p, ...data } : p)))
+      setProjects((cur) => cur.map((p) => (p.id === id ? withStatus({ ...p, ...data, status: stageOf(p) }, data.status, dateKey()) : p)))
+      if (data.status === 'espera' && stageOf(old) !== 'espera') onAddPlan(followUpItem({ id, name }, clients.find((c) => c.id === clientId)?.name ?? null, dateKey(), uid()))
       setTasks((cur) => cur.map((t) => {
         if (t.projectId !== id) return t
         const next = { ...t, project: name, client: clientName, color: data.color }
@@ -237,9 +251,24 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
         const amount = t.billable && hourlyNow > 0 ? goldFor(t.seconds, hourlyNow) : 0
         return { ...next, rate: hourlyNow, amount }
       }))
-    } else setProjects((cur) => [...cur, { id: uid(), ...data }])
+    } else {
+      const id = uid()
+      setProjects((cur) => [...cur, { id, ...data, history: [{ status: data.status, date: dateKey() }] }])
+      if (data.status === 'espera') onAddPlan(followUpItem({ id, name }, clients.find((c) => c.id === clientId)?.name ?? null, dateKey(), uid()))
+    }
     setProjectDraft(null)
     setError('')
+  }
+
+  /** Mueve una postulación de etapa. Al pasar a Esperando resultado deja un pendiente en el backlog para ver la respuesta. */
+  function moveProject(p: Project, status: ProjectStatus) {
+    setProjects((cur) => cur.map((x) => (x.id === p.id ? withStatus(x, status, dateKey()) : x)))
+    if (status === 'espera') onAddPlan(followUpItem(p, clients.find((c) => c.id === p.clientId)?.name ?? null, dateKey(), uid()))
+  }
+
+  /** Aplica el cambio de etapa que sugiere una alerta de la salud de ingresos. */
+  function applyFix(fix: NonNullable<Signal['fix']>) {
+    setClients((cur) => cur.map((c) => (c.id === fix.clientId ? { ...c, status: fix.type === 'pause' ? 'pausado' : 'activo' } : c)))
   }
 
   function deleteProject(p: Project) {
@@ -289,7 +318,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
   const match = (text: string) => !q || text.toLowerCase().includes(q)
   const isPersonal = (p: Project) => !p.clientId || !clients.some((c) => c.id === p.clientId)
   const personal = projects.filter(isPersonal)
-  const statusOk = (p: Project) => !projectStatus || statusOf(p) === projectStatus
+  const statusOk = (p: Project) => !projectStatus || (projectStatus === 'proceso' ? isPipeline(p) : statusOf(p) === projectStatus)
   const showClients = clientFilter.length ? clients.filter((c) => clientFilter.includes(c.id)) : statusFilter === 'personal' ? [] : clients.filter((c) => !statusFilter || accountBucket(c) === statusFilter)
   const showPersonal = clientFilter.length ? clientFilter.includes('personal') : !statusFilter || statusFilter === 'personal'
   const groups = [
@@ -400,6 +429,8 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
         </div>
       </div>
 
+      <HealthPanel health={health} settings={settings} setSettings={setSettings} onTodo={(text) => onAddPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false })} onFix={applyFix} />
+
       {(() => {
         const shares = concentration(clients, projects, tasks, payments, dateKey(), 90)
         const top = shares[0]
@@ -432,16 +463,19 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
         <div className="segmented small" role="tablist" aria-label="Vista">
           <button role="tab" aria-selected={layout === 'clientes'} className={layout === 'clientes' ? 'seg-on' : ''} onClick={() => setLayout('clientes')}><Users /> Por plataforma</button>
           <button role="tab" aria-selected={layout === 'proyectos'} className={layout === 'proyectos' ? 'seg-on' : ''} onClick={() => setLayout('proyectos')}><LayoutList /> Proyectos</button>
+          <button role="tab" aria-selected={layout === 'postulaciones'} className={layout === 'postulaciones' ? 'seg-on' : ''} onClick={() => setLayout('postulaciones')}><Target /> Postulaciones <small>{projects.filter(isPipeline).length}</small></button>
         </div>
         <label className="search-input clients-search"><Search /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar plataforma o proyecto" aria-label="Buscar plataforma o proyecto" />{query && <button className="icon-button" onClick={() => setQuery('')} aria-label="Limpiar búsqueda"><X /></button>}</label>
       </div>
-      <div className="task-filters">
+      {layout !== 'postulaciones' && <div className="task-filters">
         <MultiFilter options={[...clients.map((c) => ({ id: c.id, label: c.name })), { id: 'personal', label: PERSONAL_FILTER }]} value={clientFilter} onChange={setClientFilter} allLabel="Todas las plataformas" noun="plataformas" />
-        <select value={projectStatus} onChange={(e) => setProjectStatus(e.target.value as ProjectStatus | '')} aria-label="Estado de los proyectos"><option value="activo">Proyectos activos</option><option value="pausado">Proyectos pausados</option><option value="terminado">Proyectos terminados</option><option value="">Todos los proyectos</option></select>
+        <select value={projectStatus} onChange={(e) => setProjectStatus(e.target.value as StageFilter)} aria-label="Estado de los proyectos"><option value="activo">Proyectos activos</option><option value="proceso">En proceso (postulaciones)</option><option value="sin_tareas">Sin tareas</option><option value="pausado">Proyectos pausados</option><option value="rechazado">Proyectos rechazados</option><option value="terminado">Proyectos terminados</option><option value="">Todos los proyectos</option></select>
         {(clientFilter.length > 0 || projectStatus !== 'activo' || statusFilter) && <button className="text-button" onClick={() => { setClientFilter([]); setProjectStatus('activo'); setStatusFilter('') }}><X /> Limpiar</button>}
-      </div>
+      </div>}
 
-      {layout === 'proyectos' ? (
+      {layout === 'postulaciones' ? (
+        <PipelineView projects={projects} clients={clients} tasks={tasks} today={dateKey()} onMove={moveProject} onEdit={editProject} onNew={() => newProject('', PALETTE[projects.length % PALETTE.length], 'postulado')} />
+      ) : layout === 'proyectos' ? (
         <div className="client-card project-list">
           {flat.length === 0 ? <p className="muted-line">No hay proyectos con estos filtros.</p> : flat.map((p) => renderProject(p, true))}
         </div>
@@ -461,7 +495,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                     <i className="client-avatar" style={{ color: client.color }}>{client.name.slice(0, 1).toUpperCase()}</i>
                     <div className="client-title">
                       <strong>{client.name}<span className={`status-pill status-${status}`}>{STATUSES.find((s) => s.id === status)!.label}</span></strong>
-                      <span>{items.length} proyecto{items.length === 1 ? '' : 's'}{projectStatus ? ` ${PROJECT_STATUSES.find((x) => x.id === projectStatus)!.label.toLowerCase()}${items.length === 1 ? '' : 's'}` : ''} · {fmtHours(tot.seconds)} · US$ {fmtMoney(tot.amount)}{rateRange(items)}{status === 'activo' && (() => { const d = idleDays(tot.tasks); return d >= IDLE_DAYS ? <> · <span className="idle-hint" title="¿Pasarla a En pausa?">{Number.isFinite(d) ? `sin taskear hace ${d} días` : 'sin tareas registradas'}</span></> : null })()}</span>
+                      <span>{items.length} proyecto{items.length === 1 ? '' : 's'}{projectStatus ? ` ${filterLabel(projectStatus)}${items.length === 1 ? '' : 's'}` : ''} · {fmtHours(tot.seconds)} · US$ {fmtMoney(tot.amount)}{rateRange(items)}{status === 'activo' && (() => { const d = idleDays(tot.tasks); return d >= IDLE_DAYS ? <> · <span className="idle-hint" title="¿Pasarla a En pausa?">{Number.isFinite(d) ? `sin taskear hace ${d} días` : 'sin tareas registradas'}</span></> : null })()}</span>
                     </div>
                   </button>
                 ) : <>
@@ -479,7 +513,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 <div className="project-rows">
                   {items.length === 0 && hidden === 0 && <p className="muted-line">Sin proyectos. Tocá <FolderPlus className="inline-icon" /> para agregar uno.</p>}
                   {items.map((p) => renderProject(p))}
-                  {hidden > 0 && <button className="text-button hidden-projects" onClick={() => setProjectStatus('')}>+ {hidden} proyecto{hidden === 1 ? '' : 's'} más (pausados o terminados)</button>}
+                  {hidden > 0 && <button className="text-button hidden-projects" onClick={() => setProjectStatus('')}>+ {hidden} proyecto{hidden === 1 ? '' : 's'} más (en proceso, pausados o terminados)</button>}
                 </div>
               )}
             </div>
@@ -621,7 +655,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
             <h2>{projectDraft.id ? 'Editar proyecto' : 'Nuevo proyecto'}</h2>
             <div className="form-grid">
               <label>Nombre<input autoFocus value={projectDraft.name} onChange={(e) => setProjectDraft({ ...projectDraft, name: e.target.value })} placeholder="Ej. AI trainer, Onboarding Meridial" /></label>
-              <div className="field"><span>Estado</span><div className="segmented small">{PROJECT_STATUSES.map((x) => <button type="button" key={x.id} className={projectDraft.status === x.id ? 'seg-on' : ''} onClick={() => setProjectDraft({ ...projectDraft, status: x.id })}>{x.label}</button>)}</div><small className="field-help">Los terminados no aparecen al elegir proyecto en el timer.</small></div>
+              <div className="field"><span>Etapa</span><div className="segmented small wrap">{PROJECT_STATUSES.map((x) => <button type="button" key={x.id} className={projectDraft.status === x.id ? 'seg-on' : ''} onClick={() => setProjectDraft({ ...projectDraft, status: x.id })}>{x.label}</button>)}</div><small className="field-help">{PROJECT_STATUSES.find((x) => x.id === projectDraft.status)!.help}. Los rechazados y terminados no aparecen al elegir proyecto en el timer.{projectDraft.status === 'espera' && ' Al guardar se anota en el backlog un recordatorio para ver el resultado.'}</small></div>
               <label>Plataforma<select value={projectDraft.clientId} onChange={(e) => setProjectDraft({ ...projectDraft, clientId: e.target.value, billing: e.target.value ? (projectDraft.billing === 'interno' ? 'hora' : projectDraft.billing) : 'interno' })}><option value="">{PERSONAL}</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
               {!projectDraft.clientId ? <small className="field-help">Proyecto personal: registrás el tiempo que le dedicás (CV, LinkedIn, buscar trabajo), sin tarifa ni cobros.</small> : <>
               <div className="field"><span>Cómo se cobra</span>

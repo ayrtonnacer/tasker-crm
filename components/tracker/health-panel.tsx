@@ -1,0 +1,53 @@
+'use client'
+
+import { useState } from 'react'
+import { ChevronDown, ChevronRight, ListPlus } from 'lucide-react'
+import type { Settings } from '@/lib/game'
+import type { Health, Signal } from '@/lib/health'
+
+type Props = {
+  health: Health
+  settings: Settings
+  setSettings: (s: Settings) => void
+  onTodo: (text: string) => void
+  onFix: (fix: NonNullable<Signal['fix']>) => void
+}
+
+const num = (v: string, max: number) => Math.max(0, Math.min(max, Number(v.replace(',', '.')) || 0))
+
+// ¿Es momento de buscar otra plataforma? Semáforo con el motivo de cada alerta y qué hacer.
+export function HealthPanel({ health, settings, setSettings, onTodo, onFix }: Props) {
+  const [open, setOpen] = useState(health.level !== 'ok')
+  const [sent, setSent] = useState<Set<string>>(new Set())
+  const alerts = health.signals.filter((s) => s.level !== 'info').length
+  if (!health.signals.length && health.headline.startsWith('Todavía')) return null
+
+  return (
+    <section className={`health health-${health.level}`} aria-label="Salud de tus ingresos">
+      <button className="health-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <i className="health-dot" />
+        <span><strong>{health.headline}</strong><small>{health.working} plataforma{health.working === 1 ? '' : 's'} con trabajo en 14 días{alerts > 0 ? ` · ${alerts} alerta${alerts === 1 ? '' : 's'}` : ''}</small></span>
+        {open ? <ChevronDown /> : <ChevronRight />}
+      </button>
+      {open && (
+        <div className="health-body">
+          {health.signals.length === 0 && <p className="muted-line">Tenés cuentas con trabajo, ninguna se quedó sin tareas y la tarifa está sobre tu piso.</p>}
+          <ul>
+            {health.signals.map((s) => (
+              <li key={s.id} className={`signal signal-${s.level}`}>
+                <div><strong>{s.title}</strong><span>{s.detail}</span></div>
+                {s.fix && <button className="ghost-button" onClick={() => onFix(s.fix!)}>{s.fix.label}</button>}
+                {s.todo && <button className="ghost-button" disabled={sent.has(s.id)} onClick={() => { onTodo(s.todo!); setSent((cur) => new Set(cur).add(s.id)) }} title="Anotarlo como pendiente en el backlog"><ListPlus /> {sent.has(s.id) ? 'En el backlog' : 'Al backlog'}</button>}
+              </li>
+            ))}
+          </ul>
+          <div className="health-settings">
+            <label>Tu piso de tarifa<span className="rate-input"><span>US$</span><input inputMode="decimal" value={settings.rateFloor || ''} onChange={(e) => setSettings({ ...settings, rateFloor: num(e.target.value, 1000) })} placeholder="sin piso" /><span>/h</span></span></label>
+            <label>Horas por semana que querés trabajar<span className="rate-input"><input inputMode="decimal" value={settings.weeklyHours || ''} onChange={(e) => setSettings({ ...settings, weeklyHours: num(e.target.value, 100) })} placeholder="sin meta" /><span>h</span></span></label>
+            <small className="field-help">Con el piso, una plataforma que te rinde menos (contando exámenes y onboarding sin pago) avisa. Quedan sólo en este navegador. Vacío = no avisa.</small>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

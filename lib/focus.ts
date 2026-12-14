@@ -90,7 +90,7 @@ export function buildExtState(input: {
   today: string
   personal: string
 }): ExtState {
-  const live = input.projects.filter((p) => p.status !== 'terminado')
+  const live = input.projects.filter((p) => p.status !== 'terminado' && p.status !== 'rechazado')
   const ids = new Set(live.map((p) => p.id))
   const recent: ExtState['recent'] = []
   const seen = new Set<string>()

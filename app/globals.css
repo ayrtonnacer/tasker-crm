@@ -1083,3 +1083,50 @@ button.goal-compact:hover { background: var(--soft); }
 .quick-add input { flex: 1; min-width: 0; border: 0; padding: 6px 0; background: none; color: var(--text); font: inherit; outline: none; }
 .row-check { color: var(--ok, #448361); }
 .plan-hours { color: var(--muted); }
+
+/* Salud de ingresos: ¿buscar otra plataforma? */
+.health { margin-bottom: 14px; border: 1px solid var(--line); border-left-width: 3px; border-radius: 10px; background: var(--surface); }
+.health-ok { border-left-color: var(--ok, #448361); }
+.health-warn { border-left-color: #d9a400; }
+.health-bad { border-left-color: var(--bad, #d44c47); }
+.health-head { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; padding: 10px 14px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.health-head > span { flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.health-head strong { color: var(--strong); }
+.health-head small { color: var(--muted); font-size: calc(12px * var(--fs)); }
+.health-head svg { width: 16px; height: 16px; color: var(--muted); }
+.health-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--ok, #448361); }
+.health-warn .health-dot { background: #d9a400; }
+.health-bad .health-dot { background: var(--bad, #d44c47); }
+.health-body { padding: 0 14px 12px; }
+.health-body ul { margin: 0; padding: 0; list-style: none; }
+.signal { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 8px 0; }
+.signal > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.signal strong { color: var(--strong); font-size: calc(14px * var(--fs)); }
+.signal span { color: var(--muted); font-size: calc(12.5px * var(--fs)); }
+.signal-bad strong { color: var(--bad, #d44c47); }
+.signal-info strong { font-weight: 500; }
+.health-settings { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; border-top: 1px solid var(--line); padding-top: 10px; }
+.health-settings .field-help { flex-basis: 100%; }
+.health-banner { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 16px; border: 1px solid var(--line); border-left: 3px solid #d9a400; border-radius: 10px; padding: 9px 14px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.health-banner.health-bad { border-left-color: var(--bad, #d44c47); }
+.health-banner span { flex: 1; }
+.health-banner small { color: var(--muted); }
+
+/* Postulaciones: tablero por etapa */
+.pipeline-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; margin-bottom: 12px; color: var(--muted); }
+.pipeline-head b { color: var(--strong); }
+.pipeline-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+.pipeline-col { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--surface); }
+.pipeline-col h4 { margin: 0 0 8px; color: var(--strong); font-size: calc(13px * var(--fs)); }
+.pipeline-col h4 small { color: var(--muted); font-weight: 500; }
+.pipeline-card { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg, var(--surface)); }
+.pipeline-card-top { display: flex; align-items: center; gap: 6px; }
+.pipeline-card-top strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--strong); }
+.pipeline-card small { color: var(--muted); font-size: calc(12px * var(--fs)); }
+.pipeline-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pipeline-actions .ghost-button { padding: 3px 8px; font-size: calc(12px * var(--fs)); }
+.pipeline-actions .ghost-button.ok { color: var(--ok, #448361); }
+.pipeline-actions svg { width: 12px; height: 12px; }
+.status-postulado, .status-examen, .status-espera { color: #9a6b00; background: rgba(217,164,0,.14); }
+.status-sin_tareas { color: var(--muted); background: var(--soft); }
+.status-rechazado { color: var(--bad, #d44c47); background: rgba(212,76,71,.12); }

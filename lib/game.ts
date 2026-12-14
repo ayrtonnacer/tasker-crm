@@ -111,11 +111,46 @@ export function resourceLinks(project: Project | null | undefined, client: Clien
  */
 export type Billing = 'hora' | 'fijo' | 'entrega' | 'interno'
 
-/** Activo = en curso; terminado = se esconde del selector y de la lista por defecto. */
-export type ProjectStatus = 'activo' | 'pausado' | 'terminado'
+/**
+ * Ciclo de un proyecto dentro de una plataforma.
+ * Entrada (pipeline): postulado → examen → esperando resultado. Adentro: activo ⇄ sin tareas / pausado.
+ * Salidas: rechazado, terminado. Un proyecto que te asignan (ej. LinkedIn) se crea directo en activo.
+ * terminado y rechazado se esconden del selector y de la lista por defecto.
+ */
+export type ProjectStatus = 'postulado' | 'examen' | 'espera' | 'activo' | 'sin_tareas' | 'pausado' | 'rechazado' | 'terminado'
+
+export const PROJECT_STAGES: { id: ProjectStatus; label: string; help: string }[] = [
+  { id: 'postulado', label: 'Postulado', help: 'Aplicaste o te ofrecieron el proyecto; todavía no hiciste el examen' },
+  { id: 'examen', label: 'Examen', help: 'Estás haciendo (o te toca hacer) el examen, test o assessment' },
+  { id: 'espera', label: 'Esperando resultado', help: 'Ya lo hiciste y esperás que te acepten' },
+  { id: 'activo', label: 'Activo', help: 'Estás dentro y hay tareas' },
+  { id: 'sin_tareas', label: 'Sin tareas', help: 'Estás dentro pero no hay tareas por ahora' },
+  { id: 'pausado', label: 'Pausado', help: 'Lo frenaste vos' },
+  { id: 'rechazado', label: 'Rechazado', help: 'No pasaste el examen o no te aceptaron' },
+  { id: 'terminado', label: 'Terminado', help: 'Se cerró el proyecto o lo dejaste' },
+]
+
+/** Etapas de entrada: lo que sigue en proceso de ser aceptado. */
+export const PIPELINE: ProjectStatus[] = ['postulado', 'examen', 'espera']
+/** Los proyectos con estas etapas no se ofrecen al elegir proyecto en el timer. */
+export const HIDDEN_FROM_TIMER: ProjectStatus[] = ['terminado', 'rechazado']
+
+export const projectStatus = (p: { status?: ProjectStatus } | null | undefined): ProjectStatus => p?.status ?? 'activo'
+export const isPipeline = (p: { status?: ProjectStatus } | null | undefined): boolean => PIPELINE.includes(projectStatus(p))
+
+/** Cambia la etapa y deja la fecha del cambio en el historial. Sin cambio de etapa devuelve el mismo proyecto. */
+export function withStatus(p: Project, status: ProjectStatus, today: string): Project {
+  if (projectStatus(p) === status) return p
+  return { ...p, status, history: [...(p.history ?? []), { status, date: today }] }
+}
+
+/** Ajustes propios del usuario para decidir cuándo buscar otra plataforma (se guardan sólo en este navegador). */
+export type Settings = { rateFloor: number; weeklyHours: number }
+/** rateFloor: US$/h por debajo de los que una plataforma no conviene (0 = sin piso). weeklyHours: horas por semana que querés trabajar (0 = sin meta). */
+export const DEFAULT_SETTINGS: Settings = { rateFloor: 15, weeklyHours: 30 }
 
 /** Proyecto. clientId null = sin cliente. rate = USD/h (hora) o USD por entrega (entrega). price = total (fijo). */
-export type Project = { id: string; name: string; clientId: string | null; rate: number; color: string; billing?: Billing; price?: number; status?: ProjectStatus; links?: Link[] }
+export type Project = { id: string; name: string; clientId: string | null; rate: number; color: string; billing?: Billing; price?: number; status?: ProjectStatus; links?: Link[]; history?: { status: ProjectStatus; date: string }[] /* cada cambio de etapa, con su fecha */ }
 
 /**
  * - cobro: adelanto, hito o entrega de un proyecto por presupuesto o entrega (suma a lo ganado y a lo cobrado).

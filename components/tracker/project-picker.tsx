@@ -39,8 +39,8 @@ export function ProjectPicker({ projects, clients, value, onChange, onCreateProj
 
   const q = query.trim().toLowerCase()
   const matches = (p: Project) => {
-    // Los proyectos terminados no se ofrecen (salvo el que ya está elegido).
-    if (p.status === 'terminado' && p.id !== value) return false
+    // Los proyectos terminados o rechazados no se ofrecen (salvo el que ya está elegido).
+    if ((p.status === 'terminado' || p.status === 'rechazado') && p.id !== value) return false
     const client = clients.find((c) => c.id === p.clientId)
     return !q || p.name.toLowerCase().includes(q) || (client?.name.toLowerCase().includes(q) ?? false)
   }
