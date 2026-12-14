@@ -32,6 +32,8 @@ import {
   type Client,
   type ClientStatus,
   type Link,
+  canonicalLinkLabel,
+  linkNameSuggestions,
   type Payment,
   type Project,
   type ProjectStatus,
@@ -64,7 +66,7 @@ type ProjectDraft = { id?: string; name: string; clientId: string; billing: Bill
 type PaymentDraft = { projectId: string; label: string; amount: string; date: string }
 
 const STATUSES = CLIENT_STATUSES
-const cleanLinks = (links: Link[]) => links.filter((l) => l.url.trim()).map((l) => ({ label: l.label.trim() || hostOf(l.url), url: normalizeUrl(l.url) }))
+const cleanLinks = (links: Link[], names: string[]) => links.filter((l) => l.url.trim()).map((l) => ({ label: canonicalLinkLabel(l.label, names) || hostOf(l.url), url: normalizeUrl(l.url) }))
 const PROJECT_STATUSES: { id: ProjectStatus; label: string }[] = [
   { id: 'activo', label: 'Activo' },
   { id: 'pausado', label: 'Pausado' },
@@ -107,6 +109,7 @@ function hostOf(url: string) {
 
 export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote }: Props) {
   const [clientDraft, setClientDraft] = useState<ClientDraft | null>(null)
+  const linkNames = linkNameSuggestions(clients, projects)
   const [projectDraft, setProjectDraft] = useState<ProjectDraft | null>(null)
   const [paymentDraft, setPaymentDraft] = useState<PaymentDraft | null>(null)
   const [payForm, setPayForm] = useState<Payment | { clientId: string; bonus?: boolean } | null>(null)
@@ -163,7 +166,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
     const name = clientDraft.name.trim()
     if (!name) return setError('Ponele un nombre a la plataforma.')
     if (clients.some((c) => c.id !== clientDraft.id && c.name.toLowerCase() === name.toLowerCase())) return setError(`Ya existe una plataforma llamada “${name}”.`)
-    const links = cleanLinks(clientDraft.links)
+    const links = cleanLinks(clientDraft.links, linkNames)
     const url = clientDraft.url.trim() ? normalizeUrl(clientDraft.url) : ''
     const data = { name, color: clientDraft.color, status: clientDraft.status, url, notes: clientDraft.notes.trim(), links, since: clientDraft.since, payer: clientDraft.payer.trim(), payMethod: clientDraft.payMethod, payDay: clientDraft.payDay.trim() }
     if (clientDraft.id) {
@@ -214,7 +217,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
     const rate = billing === 'hora' || billing === 'entrega' ? parseAmount(projectDraft.rate) : 0
     const price = billing === 'fijo' ? parseAmount(projectDraft.price) : 0
     const clientId = projectDraft.clientId || null
-    const data = { name, clientId, rate, price, billing, color: projectDraft.color, status: projectDraft.status, links: cleanLinks(projectDraft.links) }
+    const data = { name, clientId, rate, price, billing, color: projectDraft.color, status: projectDraft.status, links: cleanLinks(projectDraft.links, linkNames) }
     const clientName = clients.find((c) => c.id === clientId)?.name ?? NO_CLIENT
 
     if (projectDraft.id) {
@@ -380,7 +383,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 <input value={clientDraft.payer} onChange={(e) => setClientDraft({ ...clientDraft, payer: e.target.value })} placeholder="Nombre con el que aparece el pago (ej. Scale AI, Inc.)" aria-label="Nombre del pagador" />
                 <small className="field-help">Así reconocés el pago en Airtm o tu banco y sabés quién te lo hizo.</small>
               </div>
-              <LinksEditor links={clientDraft.links} onChange={(links) => setClientDraft({ ...clientDraft, links })} urlPlaceholder="app.outlier.ai" />
+              <LinksEditor names={linkNames} links={clientDraft.links} onChange={(links) => setClientDraft({ ...clientDraft, links })} urlPlaceholder="app.outlier.ai" />
               <label>Notas rápidas<textarea rows={3} value={clientDraft.notes} onChange={(e) => setClientDraft({ ...clientDraft, notes: e.target.value })} placeholder="Próximos pasos, recordatorios cortos…" /><small className="field-help">Para instrucciones o guías largas, mejor una nota de la wiki (desde la ficha).</small></label>
               <div className="field"><span>Color</span><div className="swatches">{PALETTE.map((col) => <button type="button" key={col} className={clientDraft.color === col ? 'swatch-on' : ''} style={{ background: col }} onClick={() => setClientDraft({ ...clientDraft, color: col })} aria-label={`Color ${col}`} />)}</div></div>
             </div>
@@ -533,9 +536,13 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 <div><span>Por cobrar (presupuestos)</span><strong>US$ {fmtShort(Math.round(tot.pending * 100) / 100)}</strong></div>
               </div>
 
-              {(sheet.links?.length || sheet.notes) ? <div className="sheet-section">
-                {sheet.links?.length ? <div className="sheet-links">{sheet.links.map((l, i) => <LinkChip key={i} link={l} />)}</div> : null}
-                {sheet.notes && <p className="client-notes">{sheet.notes}</p>}
+              {sheet.links?.length ? <div className="sheet-section">
+                <h4>Links rápidos <small>{sheet.links.length}</small></h4>
+                <div className="sheet-links">{sheet.links.map((l, i) => <LinkChip key={i} link={l} />)}</div>
+              </div> : null}
+              {sheet.notes ? <div className="sheet-section">
+                <h4>Notas rápidas</h4>
+                <p className="client-notes">{sheet.notes}</p>
               </div> : null}
 
               {(() => {
@@ -625,7 +632,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
               {projectDraft.billing === 'entrega' && <label>Precio por entrega<span className="rate-input"><span>US$</span><input inputMode="decimal" value={projectDraft.rate} onChange={(e) => setProjectDraft({ ...projectDraft, rate: e.target.value })} placeholder="0" /></span></label>}
               {projectDraft.billing === 'fijo' && <label>Precio total<span className="rate-input"><span>US$</span><input inputMode="decimal" value={projectDraft.price} onChange={(e) => setProjectDraft({ ...projectDraft, price: e.target.value })} placeholder="2000" /></span></label>}
               </>}
-              <LinksEditor links={projectDraft.links} onChange={(links) => setProjectDraft({ ...projectDraft, links })} />
+              <LinksEditor names={linkNames} links={projectDraft.links} onChange={(links) => setProjectDraft({ ...projectDraft, links })} />
               <div className="field"><span>Color</span><div className="swatches">{PALETTE.map((col) => <button type="button" key={col} className={projectDraft.color === col ? 'swatch-on' : ''} style={{ background: col }} onClick={() => setProjectDraft({ ...projectDraft, color: col })} aria-label={`Color ${col}`} />)}</div></div>
             </div>
             {error && <p className="form-error">{error}</p>}

@@ -69,6 +69,33 @@ export function linkKind(l: Link): LinkKind {
   return /platform|plataforma|app\.|dashboard/.test(text) ? 'plataforma' : 'otro'
 }
 
+/** Nombres de referencia para los links rápidos: así todas las plataformas usan la misma nomenclatura. */
+export const LINK_NAMES = ['Dashboard', 'Slack', 'Manual', 'Guidelines', 'Pagos', 'Soporte', 'Comunidad', 'Onboarding', 'Meet', 'Doc de la reunión']
+
+const labelKey = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase()
+
+/** Nombres para sugerir al cargar un link: primero los que ya usás (los más repetidos arriba), después los de referencia. */
+export function linkNameSuggestions(clients: Pick<Client, 'links'>[], projects: Pick<Project, 'links'>[]): string[] {
+  const used = new Map<string, { label: string; n: number }>()
+  for (const l of [...clients, ...projects].flatMap((x) => x.links ?? [])) {
+    const label = l.label.trim().replace(/\s+/g, ' ')
+    if (!label) continue
+    const k = labelKey(label)
+    const u = used.get(k)
+    if (u) u.n++
+    else used.set(k, { label, n: 1 })
+  }
+  const out = [...used.values()].sort((a, b) => b.n - a.n || a.label.localeCompare(b.label)).map((u) => u.label)
+  for (const name of LINK_NAMES) if (!used.has(labelKey(name))) out.push(name)
+  return out
+}
+
+/** Si el nombre escrito ya existe con otras mayúsculas o espacios, usa el de la lista ("slack " → "Slack"). */
+export function canonicalLinkLabel(label: string, names: string[]): string {
+  const k = labelKey(label)
+  return names.find((n) => labelKey(n) === k) ?? label.trim().replace(/\s+/g, ' ')
+}
+
 /** Links a mano para un proyecto: los suyos primero y después los de su cliente/plataforma, sin repetir. */
 export function resourceLinks(project: Project | null | undefined, client: Client | null | undefined): Link[] {
   const seen = new Set<string>()
