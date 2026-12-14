@@ -1155,3 +1155,23 @@ button.goal-compact:hover { background: var(--soft); }
 .tone-bad { color: var(--bad, #d44c47); }
 .tone-warn { color: #9a6b00; }
 .radar .icon-button svg { width: 14px; height: 14px; }
+
+/* Revisión semanal */
+.panel-links { display: flex; gap: 12px; }
+.review-banner { border-left-color: var(--ok, #448361); }
+.review-banner svg { width: 16px; height: 16px; color: var(--ok, #448361); }
+.review-steps { list-style: none; margin: 0 0 12px; padding: 0; }
+.review-steps > li { display: flex; gap: 10px; border-top: 1px solid var(--line); padding: 10px 0; }
+.review-steps > li:first-child { border-top: 0; }
+.review-check { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border: 1.5px solid var(--line-strong); border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+.review-done .review-check { border-color: var(--ok, #448361); background: var(--ok, #448361); }
+.review-check svg { width: 12px; height: 12px; }
+.review-body { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.review-body strong { display: flex; align-items: center; gap: 6px; color: var(--strong); }
+.review-done .review-body strong { color: var(--muted); text-decoration: line-through; }
+.review-body > span { color: var(--muted); font-size: calc(13px * var(--fs)); line-height: 1.45; }
+.review-body ul { margin: 2px 0; padding-left: 18px; color: var(--text); font-size: calc(13px * var(--fs)); }
+.review-count { border-radius: 9px; padding: 0 6px; background: rgba(217,164,0,.16); color: #9a6b00; font-size: calc(11.5px * var(--fs)); font-weight: 600; }
+.review-extra input { width: 100%; }
+.review-actions { align-items: center; margin-top: 12px; }
+.review-day { display: flex; align-items: center; gap: 6px; margin-right: auto; color: var(--muted); font-size: calc(13px * var(--fs)); }

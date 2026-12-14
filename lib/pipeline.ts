@@ -1,5 +1,5 @@
 // Embudo de proyectos: postulaciones, exámenes y cuánto tardan en responder. Funciones puras.
-import { PIPELINE, isPipeline, projectStatus, type PlanItem, type Project, type ProjectStatus, type Task } from './game'
+import { PIPELINE, clientStatus, isPipeline, projectStatus, type Client, type PlanItem, type Project, type ProjectStatus, type Task } from './game'
 
 /** Días hasta el recordatorio de "ver el resultado" cuando un proyecto pasa a Esperando resultado. */
 export const FOLLOW_UP_DAYS = 5
@@ -64,3 +64,10 @@ export function entrySeconds(p: Project, tasks: Pick<Task, 'projectId' | 'date' 
   if (active?.date) return own.filter((t) => t.date < active.date).reduce((s, t) => s + t.seconds, 0)
   return wentThroughPipeline(p) && !active ? own.reduce((s, t) => s + t.seconds, 0) : 0
 }
+
+/**
+ * Procesos abiertos: proyectos postulados, en examen o esperando resultado, más plataformas donde aplicaste y no te
+ * respondieron todavía. "En vista" no cuenta: todavía no hiciste nada.
+ */
+export const openProcesses = (clients: Client[], projects: Project[]) =>
+  projects.filter(isPipeline).length + clients.filter((c) => ['aplicado', 'evaluacion', 'onboarding'].includes(clientStatus(c))).length

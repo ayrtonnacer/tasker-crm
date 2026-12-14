@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, BookPlus, Target, NotebookText, Radar as RadarIcon, Check, ChevronDown, ChevronRight, ExternalLink, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
 import {
   BILLING_LABEL,
@@ -82,6 +82,8 @@ type Props = {
   setContacts: (fn: (c: Contact[]) => Contact[]) => void
   setSignals: (fn: (s: RadarSignal[]) => RadarSignal[]) => void
   radarAlerts: number
+  /** Pedido de abrir una pestaña (desde la revisión semanal): n cambia en cada pedido. */
+  layoutRequest?: { layout: 'clientes' | 'postulaciones' | 'radar'; n: number } | null
 }
 
 type ClientDraft = { id?: string; name: string; color: string; url: string; status: ClientStatus; notes: string; links: Link[]; since: string; payer: string; payMethod: string; payDay: string }
@@ -129,7 +131,7 @@ function hostOf(url: string) {
   }
 }
 
-export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote, health, settings, setSettings, onAddPlan, contacts, signals, setContacts, setSignals, radarAlerts }: Props) {
+export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote, health, settings, setSettings, onAddPlan, contacts, signals, setContacts, setSignals, radarAlerts, layoutRequest }: Props) {
   const [clientDraft, setClientDraft] = useState<ClientDraft | null>(null)
   const linkNames = linkNameSuggestions(clients, projects)
   const [projectDraft, setProjectDraft] = useState<ProjectDraft | null>(null)
@@ -141,7 +143,8 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   // Con muchos proyectos: por defecto sólo los activos, y se puede ver una lista plana filtrada por cliente.
-  const [layout, setLayout] = useState<'clientes' | 'proyectos' | 'postulaciones' | 'radar'>('clientes')
+  const [layout, setLayout] = useState<'clientes' | 'proyectos' | 'postulaciones' | 'radar'>(layoutRequest?.layout ?? 'clientes')
+  useEffect(() => { if (layoutRequest) setLayout(layoutRequest.layout) }, [layoutRequest])
   const [projectStatus, setProjectStatus] = useState<StageFilter>('activo')
   const [clientFilter, setClientFilter] = useState<string[]>([]) // vacío = todas; 'personal' = sin plataforma
   const [sheetId, setSheetId] = useState<string | null>(null)

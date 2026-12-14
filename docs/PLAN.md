@@ -85,19 +85,19 @@ Que cada alerta diga qué hacer y cree la tarea con un clic.
 Treinta minutos por semana que mantienen todo vivo sin pensar.
 
 ### 3.1 Lógica (`lib/review.ts` + tests)
-- [ ] `weeklyReview(state, today)` arma la lista de pasos con su estado:
+- [x] `weeklyReview(state, today)` arma la lista de pasos con su estado:
   1. Semáforo: nivel y señales.
   2. Gente por revisar.
   3. Señales nuevas de la semana.
   4. Postulaciones que esperan resultado.
   5. Pagos pendientes.
   6. Meta de la semana que viene (horas y postulaciones).
-- [ ] `reviewDue(lastReview, today, weekday)`: la revisión vence el día elegido (domingo por defecto).
-- [ ] La fecha de la última revisión se guarda en el estado sincronizado. Opcional: un memo con el resumen.
+- [x] `reviewDue(lastReview, today, weekday)`: la revisión vence el día elegido (domingo por defecto).
+- [x] La fecha de la última revisión se guarda (por ahora sólo en este navegador, como los ajustes). Pendiente: sincronizarla y un memo con el resumen.
 
 ### 3.2 UI
-- [ ] Tarjeta en Inicio "Revisión semanal pendiente" cuando vence, que abre un modal paso a paso. Cada paso tiene sus botones de acción (revisar contacto, cargar señal, pasar al backlog) y "Listo".
-- [ ] Al terminar, guarda la fecha y muestra un resumen: "Agregaste 3 tareas, 2 señales".
+- [x] Tarjeta en Inicio "Revisión semanal pendiente" cuando vence, que abre un modal paso a paso. Cada paso tiene sus botones de acción (revisar contacto, cargar señal, pasar al backlog) y "Listo".
+- [x] Al terminar, guarda la fecha y muestra un resumen: "Agregaste 3 tareas, 2 señales".
 
 ## Fase 4: Noticias configurables (fuentes → señales)
 

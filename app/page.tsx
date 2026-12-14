@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, Carrot, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, Menu, ListPlus, ListTodo, Pickaxe, Play, Plus, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Carrot, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, Menu, ListPlus, ListTodo, Pickaxe, Play, Plus, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -42,6 +42,8 @@ import {
 } from '@/lib/game'
 import { incomeHealth } from '@/lib/health'
 import { radarRanking, staleContacts, troubledPlatforms } from '@/lib/radar'
+import { reviewDue, weeklyReview, WEEKDAYS as REVIEW_DAYS, type StepAction } from '@/lib/review'
+import { ReviewModal } from '@/components/tracker/review-modal'
 import { ActivityGrid } from '@/components/tracker/activity-grid'
 import { ClientsView } from '@/components/tracker/clients-view'
 import { PaymentsView } from '@/components/tracker/payments-view'
@@ -126,6 +128,9 @@ export default function Page() {
   const [wiki, setWiki] = useState<WikiNote[]>([])
   const [contacts, setContacts] = useState<Contact[]>([])
   const [signals, setSignals] = useState<Signal[]>([])
+  const [lastReview, setLastReview] = useState<string | null>(null)
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [clientsLayout, setClientsLayout] = useState<{ layout: 'clientes' | 'postulaciones' | 'radar'; n: number } | null>(null)
   const [wikiFocus, setWikiFocus] = useState<{ id: string; edit?: boolean; n: number } | null>(null)
   const [mode, setMode] = useState<Mode>(DEFAULT_MODE)
   const [loaded, setLoaded] = useState(false)
@@ -197,6 +202,7 @@ export default function Page() {
         setWiki((saved.wiki ?? []).map(migrateNote))
         setContacts(saved.contacts ?? [])
         setSignals(saved.signals ?? [])
+        if (typeof saved.lastReview === 'string') setLastReview(saved.lastReview)
         if (saved.active) setActive(saved.active)
         if (saved.draft) setDraft({ ...EMPTY_DRAFT, ...saved.draft })
         if (saved.mode) setMode({ ...DEFAULT_MODE, ...saved.mode })
@@ -219,11 +225,11 @@ export default function Page() {
   useEffect(() => {
     if (!loaded) return
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, active, draft, mode, userName, focus, distractions, soundOn, settings }))
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, lastReview, active, draft, mode, userName, focus, distractions, soundOn, settings }))
     } catch {
       // Sin almacenamiento (modo privado): la app sigue andando, sólo no recuerda.
     }
-  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, active, draft, mode, userName, focus, distractions, soundOn, settings])
+  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, lastReview, active, draft, mode, userName, focus, distractions, soundOn, settings])
 
   // El tiempo se calcula desde el inicio, así que sobrevive a pestañas en segundo plano.
   useEffect(() => {
@@ -331,6 +337,14 @@ export default function Page() {
     const day = today || dateKey()
     return staleContacts(contacts, day).length + troubledPlatforms(radarRanking({ clients, contacts, signals, today: day })).length
   }, [clients, contacts, signals, today])
+  const reviewSteps = useMemo(() => weeklyReview({ health, clients, projects, payments, plan, contacts, signals, settings, today: today || dateKey() }), [health, clients, projects, payments, plan, contacts, signals, settings, today])
+  const reviewIsDue = !!today && reviewDue(lastReview, today, settings.reviewDay)
+  const reviewPending = reviewSteps.reduce((n, s) => n + s.count, 0)
+  function goFromReview(where: StepAction) {
+    setReviewOpen(false)
+    if (where === 'semaforo' || where === 'radar' || where === 'postulaciones') { setClientsLayout((cur) => ({ layout: where === 'semaforo' ? 'clientes' : where, n: (cur?.n ?? 0) + 1 })); setActiveTab('Plataformas') }
+    else setActiveTab(where === 'pagos' ? 'Pagos' : 'Tareas')
+  }
 
   const suggestedTags = useMemo(() => {
     const count = new Map<string, number>()
@@ -766,6 +780,7 @@ export default function Page() {
           </div>
 
           <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} />
+          {loaded && reviewIsDue && (contacts.length + signals.length + clients.length + plan.length > 0) && <button className="health-banner review-banner" onClick={() => setReviewOpen(true)}><CalendarCheck /><span><b>Toca la revisión semanal</b> <small>· {reviewPending > 0 ? `${reviewPending} cosa${reviewPending === 1 ? '' : 's'} para mirar` : 'unos 20 minutos'}: semáforo, gente, mercado, postulaciones, pagos y backlog</small></span><small>Empezar →</small></button>}
 
           {loaded && health.level !== 'ok' && <button className={`health-banner health-${health.level}`} onClick={() => setActiveTab('Plataformas')}><i className="health-dot" /><span><b>{health.headline}</b> <small>· {health.signals.filter((s) => s.level !== 'info')[0]?.title}</small></span><small>Ver →</small></button>}
 
@@ -800,7 +815,7 @@ export default function Page() {
 
           <section className="workspace-grid single">
             <article className="panel">
-              <div className="panel-heading"><h3>Esta semana</h3><button className="text-button" onClick={() => setActiveTab('Estadísticas')}>Estadísticas →</button></div>
+              <div className="panel-heading"><h3>Esta semana</h3><span className="panel-links"><button className="text-button" onClick={() => setReviewOpen(true)} title={lastReview ? `Última: ${lastReview} · toca los ${REVIEW_DAYS[settings.reviewDay]}` : 'Todavía no hiciste ninguna'}>Revisión semanal</button><button className="text-button" onClick={() => setActiveTab('Estadísticas')}>Estadísticas →</button></span></div>
               <div className="mini-chart">
                 {stats.week.map((d) => {
                   const secs = d.secs + (d.isToday ? elapsed : 0)
@@ -824,7 +839,7 @@ export default function Page() {
         {activeTab === 'Estadísticas' && today && <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />}
         {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPayments} today={today} />}
         {activeTab === 'Wiki' && <WikiView key={wikiFocus?.n ?? 0} focus={wikiFocus} notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}
-        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
+        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} layoutRequest={clientsLayout} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
       </div>
 
 
@@ -856,6 +871,7 @@ export default function Page() {
 
       {focusOpen && <FocusModal focus={focus} extVersion={extVersion} blocking={blocking} onSave={(f) => { setFocus(f); setFocusOpen(false) }} onClose={() => setFocusOpen(false)} />}
 
+      {reviewOpen && <ReviewModal steps={reviewSteps} reviewDay={settings.reviewDay} setReviewDay={(d) => setSettings({ ...settings, reviewDay: d })} onTodo={(text) => upsertPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false })} onGo={goFromReview} onClose={() => setReviewOpen(false)} onFinish={({ todos }) => { setLastReview(today); setReviewOpen(false); toast('Revisión semanal lista', todos ? `Agregaste ${todos} tarea${todos === 1 ? '' : 's'} al backlog` : 'Hasta la semana que viene') }} />}
       {syncOpen && <SyncModal cfg={sync.cfg} status={sync.status} message={sync.message} lastSync={sync.lastSync} onConnect={sync.connect} onDisconnect={sync.disconnect} onSyncNow={sync.syncNow} onClose={() => setSyncOpen(false)} data={data} lastBackup={lastBackup} onBackup={() => { markBackup(); setLastBackup(Date.now()) }} onRestore={(raw) => { const d = parseBackup(raw); if (typeof d === 'string') return d; applyData(d); markBackup(); setLastBackup(Date.now()); return '' }} />}
 
       <div className="confetti" aria-hidden="true">{pieces.map((p) => <span key={p.id} className={p.round ? 'round' : ''} style={{ width: p.s, height: p.round ? p.s : p.s * 0.45, animationDelay: `${p.d}s`, ['--x' as string]: `${p.x}px`, ['--y' as string]: `${p.y}px`, ['--r' as string]: `${p.r}deg` }} />)}</div>

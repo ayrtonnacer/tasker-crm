@@ -1,7 +1,7 @@
 // ¿Es momento de buscar otra plataforma? Junta las señales de tus ingresos en un semáforo. Funciones puras.
-import { IDLE_DAYS, MIN_ACCOUNTS, accountBucket, clientStatus, isPipeline, paymentClientId, paymentKind, projectStatus, type Client, type Payment, type Project, type Settings, type Task } from './game'
+import { IDLE_DAYS, MIN_ACCOUNTS, clientStatus, paymentClientId, paymentKind, projectStatus, type Client, type Payment, type Project, type Settings, type Task } from './game'
 import { CONCENTRATION_LIMIT, concentration } from './finance'
-import { addDays, daysBetween, entrySeconds, statusDate } from './pipeline'
+import { addDays, daysBetween, entrySeconds, openProcesses, statusDate } from './pipeline'
 import { radarRanking, staleContacts, troubledPlatforms } from './radar'
 import type { Contact, Signal as RadarSignal } from './game'
 
@@ -51,7 +51,7 @@ export function incomeHealth({ clients, projects, tasks, payments, today, settin
 
   // 1. Cuántas plataformas te dieron trabajo en las últimas dos semanas.
   const working = clients.filter((c) => tasksOf(c).some((t) => t.date >= from && t.date <= today))
-  const pipelineCount = projects.filter(isPipeline).length + clients.filter((c) => accountBucket(c) === 'proceso').length
+  const pipelineCount = openProcesses(clients, projects)
   if (working.length < MIN_ACCOUNTS) {
     const none = working.length === 0
     signals.push({
