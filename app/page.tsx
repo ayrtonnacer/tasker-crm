@@ -850,7 +850,7 @@ export default function Page() {
         {activeTab === 'Estadísticas' && today && <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />}
         {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPayments} today={today} />}
         {activeTab === 'Wiki' && <WikiView key={wikiFocus?.n ?? 0} focus={wikiFocus} notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}
-        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} layoutRequest={clientsLayout} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
+        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} onNewGuide={(tag, title) => { const n = buildNote({ title, tags: [tag] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true) }} layoutRequest={clientsLayout} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
       </div>
 
 

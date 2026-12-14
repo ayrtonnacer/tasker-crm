@@ -53,6 +53,7 @@ import { followUpItem } from '@/lib/pipeline'
 import { HealthPanel } from './health-panel'
 import { PipelineView } from './pipeline-view'
 import { RadarView } from './radar-view'
+import { findGuide } from '@/lib/guides'
 import { CONCENTRATION_LIMIT, concentration, platformFinance, reconcile, type ReconRow } from '@/lib/finance'
 import { download, evidenceMarkdown, slug } from '@/lib/export'
 import { ExportMenu } from './export-menu'
@@ -82,6 +83,7 @@ type Props = {
   setContacts: (fn: (c: Contact[]) => Contact[]) => void
   setSignals: (fn: (s: RadarSignal[]) => RadarSignal[]) => void
   radarAlerts: number
+  onNewGuide: (tag: string, title: string) => void
   /** Pedido de abrir una pestaña (desde la revisión semanal): n cambia en cada pedido. */
   layoutRequest?: { layout: 'clientes' | 'postulaciones' | 'radar'; n: number } | null
 }
@@ -131,7 +133,7 @@ function hostOf(url: string) {
   }
 }
 
-export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote, health, settings, setSettings, onAddPlan, contacts, signals, setContacts, setSignals, radarAlerts, layoutRequest }: Props) {
+export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote, health, settings, setSettings, onAddPlan, contacts, signals, setContacts, setSignals, radarAlerts, onNewGuide, layoutRequest }: Props) {
   const [clientDraft, setClientDraft] = useState<ClientDraft | null>(null)
   const linkNames = linkNameSuggestions(clients, projects)
   const [projectDraft, setProjectDraft] = useState<ProjectDraft | null>(null)
@@ -441,7 +443,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
         </div>
       </div>
 
-      <HealthPanel health={health} settings={settings} setSettings={setSettings} onTodo={(text) => onAddPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false })} onFix={applyFix} />
+      <HealthPanel health={health} settings={settings} setSettings={setSettings} onTodo={(text) => onAddPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false })} onFix={applyFix} guideFor={(tag) => { const n = findGuide(wiki, tag); return n ? { id: n.id, title: noteTitle(n) } : null }} onOpenGuide={onOpenNote} />
 
       {(() => {
         const shares = concentration(clients, projects, tasks, payments, dateKey(), 90)
@@ -487,7 +489,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
       </div>}
 
       {layout === 'radar' ? (
-        <RadarView clients={clients} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} setClients={setClients} onAddPlan={onAddPlan} onOpenClient={setSheetId} today={dateKey()} />
+        <RadarView clients={clients} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} setClients={setClients} onAddPlan={onAddPlan} onOpenClient={setSheetId} wiki={wiki} onOpenNote={onOpenNote} onNewGuide={onNewGuide} today={dateKey()} />
       ) : layout === 'postulaciones' ? (
         <PipelineView projects={projects} clients={clients} tasks={tasks} today={dateKey()} onMove={moveProject} onEdit={editProject} onNew={() => newProject('', PALETTE[projects.length % PALETTE.length], 'postulado')} />
       ) : layout === 'proyectos' ? (

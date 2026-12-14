@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChevronDown, ChevronRight, ListPlus } from 'lucide-react'
+import { BookOpen, ChevronDown, ChevronRight, ListPlus } from 'lucide-react'
 import type { Settings } from '@/lib/game'
 import type { Health, Signal } from '@/lib/health'
 
@@ -11,12 +11,15 @@ type Props = {
   setSettings: (s: Settings) => void
   onTodo: (text: string) => void
   onFix: (fix: NonNullable<Signal['fix']>) => void
+  /** Abre la nota de la wiki que sirve de guía para esa etiqueta (null si todavía no la escribiste). */
+  guideFor: (tag: string) => { id: string; title: string } | null
+  onOpenGuide: (id: string) => void
 }
 
 const num = (v: string, max: number) => Math.max(0, Math.min(max, Number(v.replace(',', '.')) || 0))
 
 // ¿Es momento de buscar otra plataforma? Semáforo con el motivo de cada alerta y qué hacer.
-export function HealthPanel({ health, settings, setSettings, onTodo, onFix }: Props) {
+export function HealthPanel({ health, settings, setSettings, onTodo, onFix, guideFor, onOpenGuide }: Props) {
   const [open, setOpen] = useState(health.level !== 'ok')
   const [sent, setSent] = useState<Set<string>>(new Set())
   const alerts = health.signals.filter((s) => s.level !== 'info').length
@@ -36,6 +39,7 @@ export function HealthPanel({ health, settings, setSettings, onTodo, onFix }: Pr
             {health.signals.map((s) => (
               <li key={s.id} className={`signal signal-${s.level}`}>
                 <div><strong>{s.title}</strong><span>{s.detail}</span></div>
+                {s.guide && guideFor(s.guide) && <button className="ghost-button" onClick={() => onOpenGuide(guideFor(s.guide!)!.id)} title={guideFor(s.guide)!.title}><BookOpen /> Guía</button>}
                 {s.fix && <button className="ghost-button" onClick={() => onFix(s.fix!)}>{s.fix.label}</button>}
                 {s.todo && <button className="ghost-button" disabled={sent.has(s.id)} onClick={() => { onTodo(s.todo!); setSent((cur) => new Set(cur).add(s.id)) }} title="Anotarlo como pendiente en el backlog"><ListPlus /> {sent.has(s.id) ? 'En el backlog' : 'Al backlog'}</button>}
               </li>

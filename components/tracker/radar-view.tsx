@@ -1,8 +1,10 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Check, ExternalLink, ListPlus, Pencil, Plus, Radar, Repeat, Trash2, UserPlus, X } from 'lucide-react'
+import { BookOpen, Check, ExternalLink, ListPlus, Pencil, Plus, Radar, Repeat, Trash2, UserPlus, X } from 'lucide-react'
 import { CLIENT_STATUSES, SIGNAL_KINDS, uid, type Client, type Contact, type ContactKind, type PlanItem, type Signal, type SignalKind } from '@/lib/game'
+import { GUIDES, findGuide } from '@/lib/guides'
+import { noteTitle, type WikiNote } from '@/lib/wiki'
 import { daysSinceCheck, moveContact, platformKey, radarRanking, recentSignals, signalTodo, signalTone, staleContacts, CONTACT_STALE_DAYS, SIGNAL_WINDOW_DAYS } from '@/lib/radar'
 
 type Props = {
@@ -14,6 +16,9 @@ type Props = {
   setClients: (fn: (cur: Client[]) => Client[]) => void
   onAddPlan: (item: PlanItem) => void
   onOpenClient: (id: string) => void
+  wiki: WikiNote[]
+  onOpenNote: (id: string) => void
+  onNewGuide: (tag: string, title: string) => void
   today: string
 }
 
@@ -26,7 +31,7 @@ const kindLabel = (k: SignalKind) => SIGNAL_KINDS.find((x) => x.id === k)!.label
 const fmtDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) }
 
 // Radar: gente que seguís, señales del mercado y plataformas que todavía no probaste. Los cálculos están en lib/radar.ts.
-export function RadarView({ clients, contacts, signals, setContacts, setSignals, setClients, onAddPlan, onOpenClient, today }: Props) {
+export function RadarView({ clients, contacts, signals, setContacts, setSignals, setClients, onAddPlan, onOpenClient, wiki, onOpenNote, onNewGuide, today }: Props) {
   const [contactDraft, setContactDraft] = useState<ContactDraft | null>(null)
   const [signalDraft, setSignalDraft] = useState<SignalDraft | null>(null)
   const [moving, setMoving] = useState<{ contact: Contact; platform: string } | null>(null)
@@ -181,6 +186,23 @@ export function RadarView({ clients, contacts, signals, setContacts, setSignals,
               </ul>}
         </section>
       </div>
+
+      <section className="panel radar-section">
+        <div className="panel-heading"><h3><BookOpen /> Mis guías</h3></div>
+        <p className="field-help radar-foot">Viven en la wiki (con la etiqueta de cada una); acá sólo las abrís. Las que no escribiste todavía quedan para armar.</p>
+        <ul className="radar-guides">
+          {GUIDES.map((g) => {
+            const n = findGuide(wiki, g.tag)
+            return (
+              <li key={g.tag}>
+                {n
+                  ? <button className="ghost-button" onClick={() => onOpenNote(n.id)} title={g.help}><BookOpen /> {noteTitle(n)}</button>
+                  : <button className="ghost-button guide-missing" onClick={() => onNewGuide(g.tag, g.title)} title={g.help}><Plus /> Escribir: {g.title}</button>}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
 
       <datalist id="radar-platforms">{platformNames.map((n) => <option key={n} value={n} />)}</datalist>
 

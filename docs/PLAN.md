@@ -114,13 +114,13 @@ Treinta minutos por semana que mantienen todo vivo sin pensar.
 ## Fase 5: Wiki como manual del negocio
 
 ### 5.1 Contenido (lo hacés vos, la app sólo facilita)
-- [ ] Importar desde Notion, con el importador que ya existe: "Playbook anti-estafas", "Playbook de búsqueda laboral", "Fuentes para mi agente de noticias", "Ai trainers en LinkedIn".
-- [ ] Notas nuevas para escribir: "Guía para cuando me quedo sin tareas" (diagnóstico antes de decidir), "Cómo paso assessments" y "Checklist para una plataforma nueva" (verificar el dominio, cómo pagan, referidos).
+- [ ] (Tuyo) Importar desde Notion, con el importador que ya existe: "Playbook anti-estafas", "Playbook de búsqueda laboral", "Fuentes para mi agente de noticias", "Ai trainers en LinkedIn".
+- [ ] (Tuyo) Notas nuevas para escribir: "Guía para cuando me quedo sin tareas" (diagnóstico antes de decidir), "Cómo paso assessments" y "Checklist para una plataforma nueva" (verificar el dominio, cómo pagan, referidos).
 
 ### 5.2 Conexiones (sin copiar texto)
-- [ ] La wiki ya tiene etiquetas; acordar unas pocas fijas: `playbook`, `fuentes`, `assessment`.
-- [ ] En el Radar, un link "Playbook anti-estafas" al lado de "Postularme", si existe una nota con la etiqueta `playbook` y ese título.
-- [ ] En el semáforo, cada señal puede abrir la nota de guía que le corresponde (por ejemplo, la sequía abre la guía de cuando te quedás sin tareas), si existe.
+- [x] Etiquetas fijas, en `lib/guides.ts`: `estafas`, `sequia`, `assessments`, `checklist-plataforma`, `fuentes`.
+- [x] En el Radar, "Mis guías": abre la nota de cada guía o crea una vacía con su etiqueta.
+- [x] En el semáforo, cada señal puede abrir la nota de guía que le corresponde (por ejemplo, la sequía abre la guía de cuando te quedás sin tareas), si existe.
 
 ## Fase 6: Menos fricción (captura en un gesto)
 

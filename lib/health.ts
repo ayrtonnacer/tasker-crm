@@ -15,6 +15,8 @@ export type Signal = {
   detail: string
   /** Texto para mandar al backlog como pendiente. */
   todo?: string
+  /** Etiqueta de la guía de la wiki que ayuda con esta señal (ver lib/guides.ts). */
+  guide?: string
   /** Cambio de etapa de una plataforma que se sugiere. */
   fix?: { type: 'pause' | 'activate'; clientId: string; label: string }
 }
@@ -60,6 +62,7 @@ export function incomeHealth({ clients, projects, tasks, payments, today, settin
       title: none ? `Ninguna plataforma te dio trabajo en ${RECENT} días` : `Sólo ${working.length} plataforma${working.length === 1 ? '' : 's'} con trabajo en ${RECENT} días`,
       detail: `Conviene tener al menos ${MIN_ACCOUNTS}: las plataformas de AI training se quedan sin tareas de un día para el otro.`,
       todo: 'Postularme a 2 proyectos o plataformas nuevas',
+      guide: 'sequia',
     })
   }
   // 2. Siempre buscando: procesos abiertos (postulaciones, exámenes, plataformas aplicadas). Si te falta trabajo es alerta; si no, sugerencia.
@@ -71,6 +74,7 @@ export function incomeHealth({ clients, projects, tasks, payments, today, settin
       title: pipelineCount === 0 ? 'No tenés postulaciones en curso' : `Tenés ${pipelineCount} postulaci${pipelineCount === 1 ? 'ón' : 'ones'} en curso y te conviene tener ${minProc}`,
       detail: 'Los exámenes y las respuestas tardan días o semanas: con procesos abiertos, si una cuenta se queda sin tareas ya tenés con qué reemplazarla.',
       todo: `Postularme a ${Math.max(2, minProc - pipelineCount)} proyectos o plataformas esta semana`,
+      guide: 'checklist-plataforma',
     })
   }
 
@@ -79,7 +83,7 @@ export function incomeHealth({ clients, projects, tasks, payments, today, settin
     const st = clientStatus(c)
     const last = lastDate(tasksOf(c)) || c.since || ''
     if (st === 'activo' && last && daysBetween(last, today) >= IDLE_DAYS) {
-      signals.push({ id: `sequia-${c.id}`, level: 'warn', title: `${c.name}: ${daysBetween(last, today)} días sin tareas`, detail: 'Figura como activa pero no la estás usando. Pasarla a En pausa te muestra con cuántas cuentas contás de verdad.', fix: { type: 'pause', clientId: c.id, label: 'Pasar a En pausa' } })
+      signals.push({ id: `sequia-${c.id}`, level: 'warn', title: `${c.name}: ${daysBetween(last, today)} días sin tareas`, detail: 'Figura como activa pero no la estás usando. Pasarla a En pausa te muestra con cuántas cuentas contás de verdad.', fix: { type: 'pause', clientId: c.id, label: 'Pasar a En pausa' }, guide: 'sequia' })
     }
     if (st === 'pausado') {
       const l = lastDate(tasksOf(c))
@@ -124,7 +128,7 @@ export function incomeHealth({ clients, projects, tasks, payments, today, settin
   // 8. Exámenes que quedaron sin hacer.
   for (const p of projects.filter((x) => projectStatus(x) === 'examen')) {
     const since = statusDate(p, 'examen')
-    if (since && daysBetween(since, today) >= EXAM_ALERT) signals.push({ id: `examen-${p.id}`, level: 'info', title: `${p.name}: el examen está pendiente hace ${daysBetween(since, today)} días`, detail: 'Los cupos de los proyectos se llenan: hacelo o descartalo.', todo: `Hacer el examen de ${p.name}` })
+    if (since && daysBetween(since, today) >= EXAM_ALERT) signals.push({ id: `examen-${p.id}`, level: 'info', title: `${p.name}: el examen está pendiente hace ${daysBetween(since, today)} días`, detail: 'Los cupos de los proyectos se llenan: hacelo o descartalo.', todo: `Hacer el examen de ${p.name}`, guide: 'assessments' })
   }
 
   // 9. La tarifa de un proyecto bajó en los últimos 60 días.
@@ -138,7 +142,7 @@ export function incomeHealth({ clients, projects, tasks, payments, today, settin
 
   // 10. Radar: plataformas tuyas con señales malas y gente sin revisar.
   for (const r of troubledPlatforms(radarRanking({ clients, contacts, signals: radar, today }))) {
-    signals.push({ id: `radar-${r.key}`, level: 'warn', title: `${r.name}: ${r.negative} señales malas en 30 días`, detail: 'Bajas de tarifa, despidos o pagos atrasados que anotaste en el radar. Que no te agarre sin otra cuenta.', todo: `Sumar una plataforma por si ${r.name} se cae` })
+    signals.push({ id: `radar-${r.key}`, level: 'warn', title: `${r.name}: ${r.negative} señales malas en 30 días`, detail: 'Bajas de tarifa, despidos o pagos atrasados que anotaste en el radar. Que no te agarre sin otra cuenta.', todo: `Sumar una plataforma por si ${r.name} se cae`, guide: 'checklist-plataforma' })
   }
   const stale = staleContacts(contacts, today)
   if (stale.length) signals.push({ id: 'gente', level: 'info', title: `${stale.length} persona${stale.length === 1 ? '' : 's'} del radar sin revisar hace un mes`, detail: 'Mirá a qué plataformas se movió tu gente: es la señal más temprana de dónde hay trabajo.', todo: 'Revisar en LinkedIn a dónde se movió mi gente' })
