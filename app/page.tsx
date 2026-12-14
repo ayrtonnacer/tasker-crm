@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Carrot, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, Menu, ListPlus, ListTodo, Pickaxe, Play, Plus, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Carrot, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, Menu, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -28,6 +28,7 @@ import {
   type Client,
   type Contact,
   type Signal,
+  SIGNAL_KINDS,
   looksLikeId,
   shortRef,
   resourceLinks,
@@ -289,7 +290,7 @@ export default function Page() {
   }, [loaded, tasks, projects, clients, active, draft, plan, routines, today])
 
   // Comandos del popup: llegan como mensajes de la misma ventana, que reenvía la extensión.
-  type Cmd = { type?: string; id?: string; name?: string; projectId?: string; ref?: string; note?: string; tags?: string; billable?: boolean }
+  type Cmd = { type?: string; id?: string; name?: string; projectId?: string; ref?: string; note?: string; tags?: string; billable?: boolean; url?: string; platform?: string; title?: string; kind?: string }
   const commandRef = useRef<(c: Cmd) => void>(() => {})
   commandRef.current = (c) => {
     const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
@@ -318,6 +319,24 @@ export default function Page() {
     } else if (c.type === 'later') {
       const label = text(c.name, 140).trim() || (text(c.ref, 80).trim() ? `Task ${text(c.ref, 80).trim()}` : '')
       if (label) setPlan((cur) => [...cur, { id: uid(), date: '', text: label, projectId, hours: 0, done: false, ...(text(c.note, 20000).trim() ? { note: text(c.note, 20000).trim() } : {}) }])
+    } else if (c.type === 'radarContact' || c.type === 'radarSignal') {
+      // Desde la extensión: la pestaña actual (un perfil de LinkedIn u otra página) pasa al radar. Sólo https.
+      const url = text(c.url, 500).startsWith('https://') ? text(c.url, 500) : undefined
+      const platform = text(c.platform, 60).trim() || undefined
+      if (c.type === 'radarContact') {
+        const name = text(c.name, 80).trim()
+        if (name) {
+          setContacts((cur) => [...cur, { id: uid(), name, url, platform, kind: 'excompa', checkedAt: today, history: platform ? [{ platform, date: today }] : [] }])
+          toast('Persona anotada en el radar', name)
+        }
+      } else {
+        const title = text(c.title, 200).trim()
+        const kind = SIGNAL_KINDS.find((k) => k.id === c.kind)?.id ?? 'otro'
+        if (title) {
+          setSignals((cur) => [...cur, { id: uid(), date: today, kind, title, url, platform }])
+          toast('Señal anotada en el radar', title)
+        }
+      }
     } else if (c.type === 'stop' && running) stopTask()
     else if (c.type === 'discard' && running) {
       // El popup ya pidió confirmación.
@@ -338,6 +357,7 @@ export default function Page() {
     const day = today || dateKey()
     return staleContacts(contacts, day).length + troubledPlatforms(radarRanking({ clients, contacts, signals, today: day })).length
   }, [clients, contacts, signals, today])
+  const radarTop = useMemo(() => radarRanking({ clients, contacts, signals, today: today || dateKey() }).filter((r) => !r.mine && r.score > 0).slice(0, 3), [clients, contacts, signals, today])
   const reviewSteps = useMemo(() => weeklyReview({ health, clients, projects, payments, plan, contacts, signals, settings, today: today || dateKey() }), [health, clients, projects, payments, plan, contacts, signals, settings, today])
   const reviewIsDue = !!today && reviewDue(lastReview, today, settings.reviewDay)
   const reviewPending = reviewSteps.reduce((n, s) => n + s.count, 0)
@@ -791,6 +811,7 @@ export default function Page() {
           </div>
 
           <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} />
+          {loaded && (radarTop.length > 0 || radarAlerts > 0) && <button className="health-banner radar-banner" onClick={() => { setClientsLayout((cur) => ({ layout: 'radar', n: (cur?.n ?? 0) + 1 })); setActiveTab('Plataformas') }}><Radar /><span><b>Radar</b>{radarTop.length > 0 && <small> · para mirar: {radarTop.map((r) => `${r.name}${r.contacts.length ? ` (${r.contacts.length} ${r.contacts.length === 1 ? 'persona' : 'personas'})` : ''}`).join(', ')}</small>}{radarAlerts > 0 && <small> · {radarAlerts} cosa{radarAlerts === 1 ? '' : 's'} para revisar</small>}</span><small>Ver →</small></button>}
           {loaded && reviewIsDue && (contacts.length + signals.length + clients.length + plan.length > 0) && <button className="health-banner review-banner" onClick={() => setReviewOpen(true)}><CalendarCheck /><span><b>Toca la revisión semanal</b> <small>· {reviewPending > 0 ? `${reviewPending} cosa${reviewPending === 1 ? '' : 's'} para mirar` : 'unos 20 minutos'}: semáforo, gente, mercado, postulaciones, pagos y backlog</small></span><small>Empezar →</small></button>}
 
           {loaded && health.level !== 'ok' && <button className={`health-banner health-${health.level}`} onClick={() => setActiveTab('Plataformas')}><i className="health-dot" /><span><b>{health.headline}</b> <small>· {health.signals.filter((s) => s.level !== 'info')[0]?.title}</small></span><small>Ver →</small></button>}

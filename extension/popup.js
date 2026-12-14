@@ -17,6 +17,17 @@ let tick = null
 let message = ''
 // Lo que se está escribiendo para una tarea nueva: sobrevive a los redibujos del popup.
 const form = { name: '', ref: '', tags: '', note: '', projectId: null, billable: null, noteOpen: false }
+// Radar: guardar la pestaña actual como persona (perfil de LinkedIn) o como señal del mercado.
+const radar = { platform: '', title: '', kind: 'oportunidad', done: '' }
+const KINDS = [['oportunidad', 'Oportunidad'], ['gente', 'Gente'], ['tarifa', 'Baja de tarifa'], ['despidos', 'Despidos / pausas'], ['pagos', 'Problemas de pago'], ['estafa', 'Estafa / dudosa'], ['otro', 'Otro']]
+const isProfile = (url) => /^https:\/\/([\w-]+\.)?linkedin\.com\/in\//i.test(url || '')
+// "(3) Ana Pérez - AI Trainer | LinkedIn" → "Ana Pérez"
+const personName = (title) => (title || '').replace(/^\(\d+\)\s*/, '').split(/\s[-|–·]\s/)[0].trim()
+const cleanTitle = (title) => (title || '').replace(/^\(\d+\)\s*/, '').replace(/\s[|·–-]\s*(LinkedIn|Reddit)\s*$/i, '').trim()
+let tabInfo = null
+async function currentTab() {
+  try { const [t] = await chrome.tabs.query({ active: true, currentWindow: true }); tabInfo = t && /^https:/i.test(t.url || '') ? { url: t.url, title: t.title || '' } : null } catch { tabInfo = null }
+}
 const resetForm = () => Object.assign(form, { name: '', ref: '', tags: '', note: '', billable: null, noteOpen: false })
 
 async function find() {
@@ -193,8 +204,27 @@ async function render() {
     if (!s.projects.length) root.append($('div', { className: 'muted', textContent: 'Todavía no tenés proyectos: creá uno en la app.' }))
     setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) name.focus() }, 30)
   }
+  root.append(radarBox())
   if (message) root.append($('div', { className: message.startsWith('Guardada') ? 'ok' : 'err', textContent: message }))
   root.append($('div', { className: 'foot' }, $('span', {}, 'Hoy ', $('b', { textContent: fmtHours(s.todaySeconds + (s.running ? s.base + (Date.now() - s.startedAt) / 1000 : 0)) })), attempts ? $('span', { textContent: `${attempts} intento${attempts === 1 ? '' : 's'} de distraerte` }) : ''))
+}
+
+function radarBox() {
+  if (!tabInfo || !app.tab) return ''
+  const profile = isProfile(tabInfo.url)
+  if (!radar.title) radar.title = cleanTitle(tabInfo.title)
+  const platform = $('input', { placeholder: profile ? 'Dónde trabaja ahora (opcional)' : 'Plataforma (opcional)', maxLength: 60, value: radar.platform, oninput: () => { radar.platform = platform.value } })
+  const title = $('input', { placeholder: 'Qué pasó', maxLength: 200, value: radar.title, oninput: () => { radar.title = title.value } })
+  const kind = $('select', { onchange: () => { radar.kind = kind.value } }, KINDS.map(([id, label]) => $('option', { value: id, textContent: label, selected: id === radar.kind })))
+  const save = async (cmd, ok) => {
+    try { await post(cmd); radar.done = ok; radar.platform = ''; radar.title = ''; radar.kind = 'oportunidad' } catch { radar.done = 'No pude hablar con la app. Refrescá su pestaña.' }
+    await render()
+  }
+  const buttons = profile
+    ? [$('button', { className: 'ghost', textContent: '+ Guardar persona en el radar', onclick: () => save({ type: 'radarContact', name: personName(tabInfo.title), url: tabInfo.url, platform: radar.platform }, `Guardado: ${personName(tabInfo.title)}`) })]
+    : [kind, $('button', { className: 'ghost', textContent: '+ Señal', onclick: () => { if (!radar.title.trim()) { radar.done = 'Escribí qué pasó.'; return render() } save({ type: 'radarSignal', title: radar.title.trim(), url: tabInfo.url, platform: radar.platform, kind: radar.kind }, 'Señal guardada en el radar.') } })]
+  return $('div', { className: 'recent radar-box' }, $('h3', { textContent: profile ? `Radar · ${personName(tabInfo.title)}` : 'Radar · esta página' }),
+    profile ? '' : title, platform, $('div', { className: 'row' }, buttons), radar.done ? $('div', { className: radar.done.startsWith('No pude') || radar.done.startsWith('Escribí') ? 'err' : 'ok', textContent: radar.done }) : '')
 }
 
 document.getElementById('open').onclick = async (e) => {
@@ -218,4 +248,4 @@ setInterval(async () => {
   busy = false
 }, 1000)
 
-find().then(render)
+Promise.all([find(), currentTab()]).then(render)

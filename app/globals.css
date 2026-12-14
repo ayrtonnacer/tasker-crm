@@ -1197,3 +1197,4 @@ button.goal-compact:hover { background: var(--soft); }
 .radar-guides { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
 .radar-guides svg { width: 13px; height: 13px; }
 .guide-missing { border-style: dashed; color: var(--muted); }
+.radar-banner svg { width: 16px; height: 16px; color: var(--muted); }

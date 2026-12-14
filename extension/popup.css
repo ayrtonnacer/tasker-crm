@@ -36,3 +36,5 @@ textarea { resize: vertical; min-height: 64px; line-height: 1.45; }
 .link:hover { color: var(--text); }
 .ok { color: var(--ok); font-size: 12px; }
 .recent + .recent { margin-top: -2px; }
+.radar-box { display: flex; flex-direction: column; gap: 8px; }
+.radar-box select { flex: 1; }

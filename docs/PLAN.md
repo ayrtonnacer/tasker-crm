@@ -132,15 +132,15 @@ Treinta minutos por semana que mantienen todo vivo sin pensar.
 - [x] La lógica va en `lib/capture.ts`, con tests.
 
 ### 6.2 Extensión de Chrome
-- [ ] En un perfil de LinkedIn: botón "Guardar en el radar" que manda `{ tasker: "cmd" }` con nombre y URL. En cualquier página: "Guardar como señal".
-- [ ] Subir la versión en `extension/manifest.json` y `EXT_LATEST` en `lib/focus.ts`, y actualizar `extension/README.md`.
+- [x] En un perfil de LinkedIn: botón "Guardar en el radar" que manda `{ tasker: "cmd" }` con nombre y URL. En cualquier página: "Guardar como señal".
+- [x] Subir la versión en `extension/manifest.json` y `EXT_LATEST` en `lib/focus.ts`, y actualizar `extension/README.md`.
 
 ### 6.3 Inicio como centro de mando (orden final)
 1. Timer y próxima tarea.
 2. Backlog de hoy.
 3. Revisión semanal, si vence.
 4. Semáforo.
-5. Lo nuevo del radar (top 3).
+5. Lo nuevo del radar (resumen de una línea).
 6. Semana e ingresos.
 7. Noticias.
 

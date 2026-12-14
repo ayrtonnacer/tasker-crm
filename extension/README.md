@@ -17,6 +17,9 @@ Descargá la carpeta de nuevo, tocá ↻ en la tarjeta de la extensión en `chro
 ## Cómo funciona el popup
 La app vive en una pestaña de tu navegador (ahí están tus datos). El popup le pide el estado y le manda los comandos a esa pestaña. Si la app no está abierta, el popup ofrece **abrirla en segundo plano** (pestaña fijada). Dejala abierta mientras trabajás: de ahí corre el timer y el bloqueo.
 
+## Radar
+Con la app abierta, el popup muestra una caja **Radar** para la pestaña en la que estás: en un perfil de LinkedIn (`linkedin.com/in/…`) guarda a la persona (con la plataforma donde trabaja, si la ponés); en cualquier otra página https guarda una señal (tipo, plataforma y qué pasó). Se anotan en la pestaña Radar de Plataformas.
+
 ## Si no funciona
 - ¿El cuadro de Modo foco dice “No detecto la extensión”? Refrescá la página; si sigue igual, revisá que la extensión esté activada.
 - ¿El popup dice que abras la app? Abrila una vez con la extensión instalada y refrescá.
