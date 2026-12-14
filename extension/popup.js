@@ -1,4 +1,4 @@
-// Popup: lo mismo que la caja del timer de la app (nombre, Task ID, memo, etiquetas, facturable, por hacer, rutinas)
+// Popup: lo mismo que la caja del timer de la app (nombre, Task ID, memo, etiquetas, facturable, backlog, rutinas)
 // desde cualquier pestaña. La app vive en una pestaña; el popup le pide el estado y le manda comandos a través de content.js.
 const root = document.getElementById('root')
 const $ = (tag, props = {}, ...kids) => {
@@ -158,11 +158,11 @@ async function render() {
       resetForm()
       await send(cmd, (st) => st.running)
     } })
-    const later = $('button', { className: 'ghost', textContent: '+ Por hacer', title: 'Guardar en el backlog para hacerla después', onclick: async () => {
+    const later = $('button', { className: 'ghost', textContent: '+ Backlog', title: 'Guardar en el backlog para hacerla después', onclick: async () => {
       if (!form.name.trim() && !form.ref.trim()) { message = 'Escribí un nombre o Task ID.'; return render() }
       const cmd = { type: 'later', name: form.name.trim(), ref: form.ref.trim(), note: form.note, projectId: form.projectId }
       resetForm()
-      try { await post(cmd); message = 'Guardada en “Por hacer”.' } catch { message = 'No pude hablar con la app. Refrescá su pestaña.' }
+      try { await post(cmd); message = 'Guardada en el backlog.' } catch { message = 'No pude hablar con la app. Refrescá su pestaña.' }
       await wait(400)
       await find()
       render()
@@ -186,7 +186,7 @@ async function render() {
         $('span', { textContent: it.text || it.name }), $('span', { className: 'chip' }, p ? [dot(p.color), p.name] : '', ' ▶'))
     })) : ''
     root.append(
-      list('Por hacer', backlog, (it) => send({ type: 'startPlan', id: it.id, ...pickProject() }, (st) => st.running)),
+      list('Backlog', backlog, (it) => send({ type: 'startPlan', id: it.id, ...pickProject() }, (st) => st.running)),
       list('Rutinas de hoy', routines, (it) => send({ type: 'startRoutine', id: it.id, ...pickProject() }, (st) => st.running)),
       list('Recientes', s.recent.map((r) => ({ ...r, text: r.name })), (it) => send({ type: 'start', name: it.name, projectId: it.projectId }, (st) => st.running)),
     )

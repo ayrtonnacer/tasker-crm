@@ -188,7 +188,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
     setPlanError('')
   }
 
-  /** Tarea por hacer nueva: se crea al guardar. */
+  /** Tarea nueva del backlog: se crea al guardar. */
   function newPlan() {
     openPlan({ id: uid(), date: '', text: '', projectId: null, hours: 0, done: false })
   }
@@ -246,8 +246,8 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
       </div>
 
       <div className="day-group backlog-group">
-        <div className="day-head"><strong>Por hacer</strong><span>{backlog.length} sin empezar</span><button className="text-button" onClick={newPlan}><Plus /> Nueva tarea por hacer</button></div>
-        {backlog.length === 0 && <p className="empty-list">Nada pendiente. Anotá lo que tenés que hacer acá o con la tecla N desde Inicio.</p>}
+        <div className="day-head"><strong>Backlog</strong><span>{backlog.length} {backlog.length === 1 ? 'pendiente' : 'pendientes'}</span><button className="text-button" onClick={newPlan}><Plus /> Nueva tarea</button></div>
+        {backlog.length === 0 && <p className="empty-list">Backlog vacío. Anotá lo que tenés que hacer acá o con la tecla N desde Inicio.</p>}
         <div className="task-list">
           {prioritized(backlog, today).map((i) => {
             const p = projects.find((x) => x.id === i.projectId)
@@ -324,7 +324,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
         <div className="modal-backdrop" onClick={() => setPlanDraft(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <button className="modal-close" onClick={() => setPlanDraft(null)} aria-label="Cerrar"><X /></button>
-            <h2>{backlog.some((x) => x.id === planDraft.item.id) ? 'Tarea por hacer' : 'Nueva tarea por hacer'}</h2>
+            <h2>{backlog.some((x) => x.id === planDraft.item.id) ? 'Tarea del backlog' : 'Nueva tarea en el backlog'}</h2>
             <div className="form-grid">
               <label>Tarea<input autoFocus value={planDraft.text} onChange={(e) => setPlanDraft({ ...planDraft, text: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && savePlan()} maxLength={140} /></label>
               <div className="field"><span>Proyecto</span><ProjectPicker projects={projects} clients={clients} value={planDraft.projectId} onChange={(id) => setPlanDraft({ ...planDraft, projectId: id })} onCreateProject={onCreateProject} /></div>

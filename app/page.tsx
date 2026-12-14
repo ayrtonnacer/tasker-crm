@@ -494,7 +494,7 @@ export default function Page() {
       name, ref, seconds: elapsed, projectId: draft.projectId, billable: draft.billable,
       tags: parseTags(draft.tags), date: startDateOf(active), start: active.startTime, note, routineId: draft.routineId, projects, clients,
     }))
-    // Si venía del backlog, ya está hecha: sale de "por hacer".
+    // Si venía del backlog, ya está hecha: sale del backlog.
     if (draft.planId) removePlan(draft.planId)
     setActive({ base: 0, startedAt: null })
     setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined }))
@@ -691,7 +691,7 @@ export default function Page() {
           <section className={`timer-bar ${running ? 'is-running' : ''}`}>
             <div className="timer-name-wrap">
               {draft.ref && <span className="ref-chip"><button onClick={() => copyRef(draft.ref!)} title={`Task ID ${draft.ref} · tocá para copiar`}><Copy /> {shortRef(draft.ref)}</button><button onClick={() => setDraft({ ...draft, ref: undefined })} aria-label="Quitar Task ID" title="Quitar Task ID"><X /></button></span>}
-              <input className="timer-name" value={draft.name} onChange={(e) => { setDraft({ ...draft, name: e.target.value, planId: undefined, routineId: undefined }); setSuggestOpen(true) }} onPaste={(e) => { const text = e.clipboardData.getData('text'); if (!draft.name.trim() && !draft.ref && looksLikeId(text)) { e.preventDefault(); setDraft({ ...draft, ref: text.trim() }) } }} onFocus={() => setSuggestOpen(true)} onBlur={() => setSuggestOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') setSuggestOpen(false); if (e.key === 'Enter') { setSuggestOpen(false); if (running) stopTask(); else startTask() } }} maxLength={140} placeholder={draft.ref ? '¿Qué tarea es? (opcional)' : ['¿En qué estás trabajando? Nombre o Task ID', backlog.length ? `${backlog.length} por hacer` : '', routinesToday.length ? `${routinesToday.length} rutina${routinesToday.length === 1 ? '' : 's'} hoy` : ''].filter(Boolean).join(' · ')} aria-label="Nombre de tarea" autoComplete="off" />
+              <input className="timer-name" value={draft.name} onChange={(e) => { setDraft({ ...draft, name: e.target.value, planId: undefined, routineId: undefined }); setSuggestOpen(true) }} onPaste={(e) => { const text = e.clipboardData.getData('text'); if (!draft.name.trim() && !draft.ref && looksLikeId(text)) { e.preventDefault(); setDraft({ ...draft, ref: text.trim() }) } }} onFocus={() => setSuggestOpen(true)} onBlur={() => setSuggestOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') setSuggestOpen(false); if (e.key === 'Enter') { setSuggestOpen(false); if (running) stopTask(); else startTask() } }} maxLength={140} placeholder={draft.ref ? '¿Qué tarea es? (opcional)' : ['¿En qué estás trabajando? Nombre o Task ID', backlog.length ? `${backlog.length} en el backlog` : '', routinesToday.length ? `${routinesToday.length} rutina${routinesToday.length === 1 ? '' : 's'} hoy` : ''].filter(Boolean).join(' · ')} aria-label="Nombre de tarea" autoComplete="off" />
               {suggestOpen && !running && (routineMatches.length > 0 || backlogMatches.length > 0 || templates.length > 0) && (
                 // Elegir una sugerencia sólo la carga en la caja: después se arranca con ▶.
                 <div className="suggest-menu" onMouseDown={(e) => e.preventDefault()}>
@@ -700,7 +700,7 @@ export default function Page() {
                     const p = projects.find((x) => x.id === r.projectId)
                     return <button className={`suggest-item ${draft.routineId === r.id ? 'suggest-on' : ''}`} key={r.id} onClick={() => pickSuggestion(routineDraft(r))}><span>{r.text}</span>{p && <small><i className="dot" style={{ background: p.color }} /> {p.name}</small>}</button>
                   })}
-                  {backlogMatches.length > 0 && <div className="suggest-title"><ListTodo /> Por hacer</div>}
+                  {backlogMatches.length > 0 && <div className="suggest-title"><ListTodo /> Backlog</div>}
                   {backlogMatches.map((i) => {
                     const p = projects.find((x) => x.id === i.projectId)
                     return <button className={`suggest-item ${draft.planId === i.id ? 'suggest-on' : ''}`} key={i.id} onClick={() => pickSuggestion(planDraft(i))}><span>{i.text}</span>{p && <small><i className="dot" style={{ background: p.color }} /> {p.name}</small>}</button>

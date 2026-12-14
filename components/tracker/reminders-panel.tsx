@@ -19,7 +19,7 @@ type Props = {
 /** Id del campo de captura rápida: la tecla N lo enfoca desde cualquier pestaña. */
 export const QUICK_ADD_ID = 'quick-add'
 
-// Inicio: tu próxima tarea, la lista de Hoy con cuánto planeaste, y dónde anotar un pendiente sin cortar lo que hacés.
+// Inicio: el backlog: tu próxima tarea, la lista de Hoy con cuánto planeaste, y dónde anotar un pendiente sin cortar lo que hacés.
 export function RemindersPanel({ plan, projects, today, running, onStart, onDone, onSetToday, onAdd }: Props) {
   const [text, setText] = useState('')
   const list = todayList(plan, today)
@@ -43,9 +43,9 @@ export function RemindersPanel({ plan, projects, today, running, onStart, onDone
   }
 
   return (
-    <section className="reminders" aria-label="Hoy">
-      <h3><CalendarClock /> Hoy
-        <small>{[list.length ? `${list.length} por hacer` : '', done ? `${done} hecha${done === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'nada planeado'}</small>
+    <section className="reminders" aria-label="Backlog">
+      <h3><CalendarClock /> Backlog
+        <small>{[list.length ? `${list.length} para hoy` : '', done ? `${done} hecha${done === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'nada para hoy'}</small>
       </h3>
 
       {next && (
@@ -68,6 +68,8 @@ export function RemindersPanel({ plan, projects, today, running, onStart, onDone
       )}
 
       {rest.length > 0 && (
+        <>
+        <p className="reminders-sub">Para hoy</p>
         <ul>
           {rest.map((i) => (
             <li key={i.id} className={`reminder-${toneOf(i)}`}>
@@ -80,6 +82,7 @@ export function RemindersPanel({ plan, projects, today, running, onStart, onDone
             </li>
           ))}
         </ul>
+        </>
       )}
 
       <form className="quick-add" onSubmit={(e) => { e.preventDefault(); submit(false) }}>
@@ -90,7 +93,7 @@ export function RemindersPanel({ plan, projects, today, running, onStart, onDone
 
       {later.length > 0 && (
         <>
-          <p className="reminders-sub">Más adelante</p>
+          <p className="reminders-sub">Resto del backlog</p>
           <ul>
             {later.slice(0, 4).map((i) => (
               <li key={i.id} className={`reminder-${toneOf(i)}`}>
