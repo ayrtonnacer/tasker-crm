@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, withStatus, type Client, type Payment, type Project, type Task } from '../game'
+import { DEFAULT_SETTINGS, withRate, withStatus, type Client, type Payment, type Project, type Task } from '../game'
 import { incomeHealth } from '../health'
 import { entrySeconds, followUpItem, funnel, addDays, daysInStage } from '../pipeline'
 
@@ -65,9 +65,33 @@ describe('semáforo de ingresos', () => {
     expect(h.signals.map((s) => s.id)).toContain('cuentas')
     expect(h.signals.map((s) => s.id)).toContain('pipeline')
   })
-  it('con una postulación en curso no pide más', () => {
-    const h = health({ clients: [client('a'), client('b', 'aplicado')], projects: [project('pa', 'a')], tasks: [task(1, 'pa', '2026-11-01')], settings: { weeklyHours: 0 } })
-    expect(h.signals.map((s) => s.id)).not.toContain('pipeline')
+  it('siempre buscando: pide postulaciones hasta llegar al mínimo', () => {
+    const one = health({ clients: [client('a'), client('b', 'aplicado')], projects: [project('pa', 'a')], tasks: [task(1, 'pa', '2026-11-01')], settings: { weeklyHours: 0 } })
+    expect(one.signals.find((s) => s.id === 'pipeline')).toMatchObject({ level: 'warn', title: 'Tenés 1 postulación en curso y te conviene tener 3', todo: 'Postularme a 2 proyectos o plataformas esta semana' })
+    const three3 = health({ clients: [client('a'), client('b', 'aplicado'), client('c', 'evaluacion'), client('d', 'onboarding')], projects: [project('pa', 'a')], tasks: [task(1, 'pa', '2026-11-01')], settings: { weeklyHours: 0 } })
+    expect(three3.signals.map((s) => s.id)).not.toContain('pipeline')
+    expect(health({ clients: [client('a')], projects: [project('pa', 'a')], tasks: [task(1, 'pa', '2026-11-01')], settings: { weeklyHours: 0, minProcesses: 0 } }).signals.map((s) => s.id)).not.toContain('pipeline')
+  })
+  it('con trabajo en 3 plataformas, faltar postulaciones es sólo sugerencia', () => {
+    const h = health({ clients: three, projects: projs, tasks: busy, settings: { weeklyHours: 0 } })
+    expect(h.signals.find((s) => s.id === 'pipeline')?.level).toBe('info')
+  })
+  it('baja de tarifa reciente avisa; una suba o una vieja no', () => {
+    const down = withRate(project('pa', 'a', { rate: 20 }), 15, '2026-12-01')
+    const h = health({ clients: [client('a')], projects: [down, withRate(project('pb', 'a'), 30, T), withRate(project('pc', 'a'), 10, '2026-09-01')], tasks: [], settings: { weeklyHours: 0 } })
+    expect(h.signals.filter((s) => s.id.startsWith('baja-tarifa')).map((s) => s.title)).toEqual(['proy pa: la tarifa bajó de 20 a 15 US$/h'])
+    expect(withRate(down, 15, T)).toBe(down)
+  })
+  it('examen pendiente hace una semana', () => {
+    const p = withStatus(project('px', 'a'), 'examen', '2026-12-01')
+    expect(health({ clients: [client('a')], projects: [p], tasks: [], settings: { weeklyHours: 0 } }).signals.find((s) => s.id === 'examen-px')).toMatchObject({ level: 'info', todo: 'Hacer el examen de proy px' })
+  })
+  it('radar: señales malas de una plataforma tuya y gente sin revisar', () => {
+    const h = incomeHealth({ clients: [client('a')], projects: [], tasks: [], payments: [], today: T, settings: { ...DEFAULT_SETTINGS, weeklyHours: 0 },
+      contacts: [{ id: 'c', name: 'Ana', checkedAt: '2026-10-01' }],
+      radar: [{ id: '1', date: '2026-12-10', kind: 'tarifa', platform: 'A', title: 'x' }, { id: '2', date: '2026-12-11', kind: 'despidos', platform: 'a', title: 'y' }] })
+    expect(h.signals.find((s) => s.id === 'radar-a')?.title).toBe('A: 2 señales malas en 30 días')
+    expect(h.signals.find((s) => s.id === 'gente')?.level).toBe('info')
   })
   it('plataforma activa sin tareas hace 14 días sugiere pasarla a En pausa', () => {
     const h = health({ clients: [client('a')], projects: [project('pa', 'a')], tasks: [task(1, 'pa', '2026-11-20')], settings: { weeklyHours: 0 } })

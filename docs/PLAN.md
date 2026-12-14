@@ -66,19 +66,19 @@ Sirve para enterarte de oportunidades antes de necesitarlas. Es tu idea del *cop
 Que cada alerta diga qué hacer y cree la tarea con un clic.
 
 ### 2.1 Historial de tarifa
-- [ ] `Project.rateHistory?: { rate: number; date: string }[]`, que se registra al editar la tarifa. Los datos viejos se leen sin historial.
+- [x] `Project.rateHistory?: { rate: number; date: string }[]`, que se registra al editar la tarifa. Los datos viejos se leen sin historial.
 - [ ] Mostrar el historial en el modal del proyecto.
 
 ### 2.2 Señales nuevas (`lib/health.ts` + tests)
-- [ ] `procesos`: menos de 3 postulaciones abiertas, con la acción "Postulate a 2 o 3 esta semana". Usa la regla de la comunidad: con menos de 3 procesos activos, postulate a 5.
-- [ ] `baja-tarifa-<id>`: la tarifa de un proyecto bajó respecto de la anterior (warn).
-- [ ] `radar-<id>`: una plataforma donde vos trabajás acumula 2 o más señales negativas en 30 días (warn). Ejemplos: despidos, pagos o baja de tarifa.
-- [ ] `gente`: contactos sin revisar hace más de 30 días (info, con "Revisar gente").
-- [ ] `examenes`: postulaciones en `examen` desde hace más de 7 días sin hacerlo (info).
-- [ ] Revisar los textos: cada señal tiene título, explicación de una línea y acción.
+- [x] `pipeline`: menos de 3 postulaciones abiertas, con la acción "Postulate a 2 o 3 esta semana". Usa la regla de la comunidad: con menos de 3 procesos activos, postulate a 5.
+- [x] `baja-tarifa-<id>`: la tarifa de un proyecto bajó respecto de la anterior (warn).
+- [x] `radar-<id>`: una plataforma donde vos trabajás acumula 2 o más señales negativas en 30 días (warn). Ejemplos: despidos, pagos o baja de tarifa.
+- [x] `gente`: contactos sin revisar hace más de 30 días (info, con "Revisar gente").
+- [x] `examen-<id>`: postulaciones en `examen` desde hace más de 7 días sin hacerlo (info).
+- [x] Revisar los textos: cada señal tiene título, explicación de una línea y acción.
 
 ### 2.3 Ajustes
-- [ ] En `Settings`: `minProcesses` (3) y `idleDays` (14), editables en el panel de salud. Se guardan sólo en localStorage, como `rateFloor`.
+- [x] En `Settings`: `minProcesses` (3), editable; `idleDays` (14) sigue fijo por ahora, editables en el panel de salud. Se guardan sólo en localStorage, como `rateFloor`.
 
 ## Fase 3: Revisión semanal (el ritual "siempre buscando")
 

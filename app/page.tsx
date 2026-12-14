@@ -325,7 +325,7 @@ export default function Page() {
   }, [])
 
   // ¿Hay que buscar otra plataforma? Se evalúa con lo que hay cargado; sin día todavía (primer render) no se calcula.
-  const health = useMemo(() => incomeHealth({ clients, projects, tasks, payments, today: today || dateKey(), settings }), [clients, projects, tasks, payments, today, settings])
+  const health = useMemo(() => incomeHealth({ clients, projects, tasks, payments, today: today || dateKey(), settings, contacts, radar: signals }), [clients, projects, tasks, payments, today, settings, contacts, signals])
   // Lo que pide atención en el radar: gente sin revisar y plataformas tuyas con señales malas.
   const radarAlerts = useMemo(() => {
     const day = today || dateKey()

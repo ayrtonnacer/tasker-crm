@@ -44,7 +44,8 @@ export function HealthPanel({ health, settings, setSettings, onTodo, onFix }: Pr
           <div className="health-settings">
             <label>Tu piso de tarifa<span className="rate-input"><span>US$</span><input inputMode="decimal" value={settings.rateFloor || ''} onChange={(e) => setSettings({ ...settings, rateFloor: num(e.target.value, 1000) })} placeholder="sin piso" /><span>/h</span></span></label>
             <label>Horas por semana que querés trabajar<span className="rate-input"><input inputMode="decimal" value={settings.weeklyHours || ''} onChange={(e) => setSettings({ ...settings, weeklyHours: num(e.target.value, 100) })} placeholder="sin meta" /><span>h</span></span></label>
-            <small className="field-help">Con el piso, una plataforma que te rinde menos (contando exámenes y onboarding sin pago) avisa. Quedan sólo en este navegador. Vacío = no avisa.</small>
+            <label>Postulaciones abiertas mínimas<span className="rate-input"><input inputMode="numeric" value={settings.minProcesses || ''} onChange={(e) => setSettings({ ...settings, minProcesses: Math.round(num(e.target.value, 20)) })} placeholder="no avisar" /></span></label>
+            <small className="field-help">Con el piso, una plataforma que te rinde menos (contando exámenes y onboarding sin pago) avisa. Con menos postulaciones abiertas que el mínimo, te sugiere postularte (siempre buscando). Quedan sólo en este navegador. Vacío = no avisa.</small>
           </div>
         </div>
       )}

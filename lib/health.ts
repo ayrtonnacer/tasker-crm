@@ -2,6 +2,8 @@
 import { IDLE_DAYS, MIN_ACCOUNTS, accountBucket, clientStatus, isPipeline, paymentClientId, paymentKind, projectStatus, type Client, type Payment, type Project, type Settings, type Task } from './game'
 import { CONCENTRATION_LIMIT, concentration } from './finance'
 import { addDays, daysBetween, entrySeconds, statusDate } from './pipeline'
+import { radarRanking, staleContacts, troubledPlatforms } from './radar'
+import type { Contact, Signal as RadarSignal } from './game'
 
 export type Level = 'ok' | 'warn' | 'bad'
 
@@ -24,8 +26,9 @@ const RATE_WINDOW = 60
 const WAIT_ALERT = 7
 const LATE_PAYMENT = 14
 const MIN_RATE_SECONDS = 2 * 3600
+const EXAM_ALERT = 7
 
-type Input = { clients: Client[]; projects: Project[]; tasks: Task[]; payments: Payment[]; today: string; settings: Settings }
+type Input = { clients: Client[]; projects: Project[]; tasks: Task[]; payments: Payment[]; today: string; settings: Settings; contacts?: Contact[]; radar?: RadarSignal[] }
 
 const r1 = (n: number) => Math.round(n * 10) / 10
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -33,7 +36,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 const num = (n: number) => String(n).replace('.', ',')
 const hrs = (s: number) => `${num(r1(s / 3600))} h`
 
-export function incomeHealth({ clients, projects, tasks, payments, today, settings }: Input): Health {
+export function incomeHealth({ clients, projects, tasks, payments, today, settings, contacts = [], radar = [] }: Input): Health {
   // Un dispositivo nuevo, sin plataformas ni tareas, no tiene nada que evaluar.
   if (clients.length === 0 && tasks.length === 0) return { level: 'ok', headline: 'Todavía no hay datos para evaluar', signals: [], working: 0 }
 
@@ -58,8 +61,17 @@ export function incomeHealth({ clients, projects, tasks, payments, today, settin
       detail: `Conviene tener al menos ${MIN_ACCOUNTS}: las plataformas de AI training se quedan sin tareas de un día para el otro.`,
       todo: 'Postularme a 2 proyectos o plataformas nuevas',
     })
-    // 2. Y si además no hay nada en camino.
-    if (pipelineCount === 0) signals.push({ id: 'pipeline', level: 'warn', title: 'No tenés postulaciones en curso', detail: 'Si una cuenta se queda sin tareas no hay nada esperando para reemplazarla. Los exámenes y respuestas tardan días: conviene tener siempre alguna en marcha.', todo: 'Buscar y postularme a una plataforma o proyecto nuevo' })
+  }
+  // 2. Siempre buscando: procesos abiertos (postulaciones, exámenes, plataformas aplicadas). Si te falta trabajo es alerta; si no, sugerencia.
+  const minProc = settings.minProcesses ?? 3
+  if (minProc > 0 && pipelineCount < minProc) {
+    signals.push({
+      id: 'pipeline',
+      level: working.length < MIN_ACCOUNTS ? 'warn' : 'info',
+      title: pipelineCount === 0 ? 'No tenés postulaciones en curso' : `Tenés ${pipelineCount} postulaci${pipelineCount === 1 ? 'ón' : 'ones'} en curso y te conviene tener ${minProc}`,
+      detail: 'Los exámenes y las respuestas tardan días o semanas: con procesos abiertos, si una cuenta se queda sin tareas ya tenés con qué reemplazarla.',
+      todo: `Postularme a ${Math.max(2, minProc - pipelineCount)} proyectos o plataformas esta semana`,
+    })
   }
 
   // 3. Plataformas "activas" que se quedaron sin tareas; y pausadas que volvieron a andar.
@@ -109,7 +121,29 @@ export function incomeHealth({ clients, projects, tasks, payments, today, settin
     if (since && daysBetween(since, today) >= WAIT_ALERT) signals.push({ id: `espera-${p.id}`, level: 'info', title: `${p.name}: ${daysBetween(since, today)} días esperando resultado`, detail: 'Escribile a soporte o revisá el panel de la plataforma.' })
   }
 
-  // 8. Pagos que no llegaron.
+  // 8. Exámenes que quedaron sin hacer.
+  for (const p of projects.filter((x) => projectStatus(x) === 'examen')) {
+    const since = statusDate(p, 'examen')
+    if (since && daysBetween(since, today) >= EXAM_ALERT) signals.push({ id: `examen-${p.id}`, level: 'info', title: `${p.name}: el examen está pendiente hace ${daysBetween(since, today)} días`, detail: 'Los cupos de los proyectos se llenan: hacelo o descartalo.', todo: `Hacer el examen de ${p.name}` })
+  }
+
+  // 9. La tarifa de un proyecto bajó en los últimos 60 días.
+  for (const p of projects) {
+    const last = p.rateChanges?.[p.rateChanges.length - 1]
+    if (last && (p.billing ?? 'hora') === 'hora' && last.to < last.from && daysBetween(last.date, today) <= RATE_WINDOW) {
+      const owner = clients.find((c) => c.id === p.clientId)
+      signals.push({ id: `baja-tarifa-${p.id}`, level: 'warn', title: `${p.name}: la tarifa bajó de ${num(last.from)} a ${num(last.to)} US$/h`, detail: 'Pagar menos por el mismo trabajo suele anticipar el cierre del proyecto o una baja general.', todo: `Buscar reemplazo para ${p.name}${owner ? ` (${owner.name})` : ''}` })
+    }
+  }
+
+  // 10. Radar: plataformas tuyas con señales malas y gente sin revisar.
+  for (const r of troubledPlatforms(radarRanking({ clients, contacts, signals: radar, today }))) {
+    signals.push({ id: `radar-${r.key}`, level: 'warn', title: `${r.name}: ${r.negative} señales malas en 30 días`, detail: 'Bajas de tarifa, despidos o pagos atrasados que anotaste en el radar. Que no te agarre sin otra cuenta.', todo: `Sumar una plataforma por si ${r.name} se cae` })
+  }
+  const stale = staleContacts(contacts, today)
+  if (stale.length) signals.push({ id: 'gente', level: 'info', title: `${stale.length} persona${stale.length === 1 ? '' : 's'} del radar sin revisar hace un mes`, detail: 'Mirá a qué plataformas se movió tu gente: es la señal más temprana de dónde hay trabajo.', todo: 'Revisar en LinkedIn a dónde se movió mi gente' })
+
+  // 11. Pagos que no llegaron.
   const late = payments.filter((p) => !p.paid && p.amount > 0 && p.date && daysBetween(p.date, today) > LATE_PAYMENT)
   if (late.length) signals.push({ id: 'pagos', level: 'warn', title: `${late.length} pago${late.length === 1 ? '' : 's'} sin cobrar hace más de ${LATE_PAYMENT} días`, detail: `Suman US$ ${num(r2(late.reduce((s, p) => s + p.amount, 0)))}. Reclamalo antes de seguir trabajando para esa plataforma.`, todo: 'Reclamar pagos atrasados' })
 

@@ -45,6 +45,7 @@ import {
   PROJECT_STAGES,
   isPipeline,
   projectStatus as stageOf,
+  withRate,
   withStatus,
 } from '@/lib/game'
 import type { Health, Signal } from '@/lib/health'
@@ -250,7 +251,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
       // Cambiar la tarifa no toca el pasado salvo que el usuario lo pida.
       const reprice = own.length > 0 && hourlyNow !== oldHourly &&
         window.confirm(`Cambiaste la tarifa por hora de ${fmtMoney(oldHourly)} a ${fmtMoney(hourlyNow)} USD/h.\n\n¿Recalcular también las ${own.length} tarea(s) ya registradas de este proyecto?\n\nAceptar = recalcular · Cancelar = sólo tareas nuevas`)
-      setProjects((cur) => cur.map((p) => (p.id === id ? withStatus({ ...p, ...data, status: stageOf(p) }, data.status, dateKey()) : p)))
+      setProjects((cur) => cur.map((p) => (p.id === id ? withStatus(withRate({ ...p, ...data, rate: p.rate, status: stageOf(p) }, data.rate, dateKey()), data.status, dateKey()) : p)))
       if (data.status === 'espera' && stageOf(old) !== 'espera') onAddPlan(followUpItem({ id, name }, clients.find((c) => c.id === clientId)?.name ?? null, dateKey(), uid()))
       setTasks((cur) => cur.map((t) => {
         if (t.projectId !== id) return t

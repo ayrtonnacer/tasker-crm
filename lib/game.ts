@@ -139,6 +139,12 @@ export const projectStatus = (p: { status?: ProjectStatus } | null | undefined):
 export const isPipeline = (p: { status?: ProjectStatus } | null | undefined): boolean => PIPELINE.includes(projectStatus(p))
 
 /** Cambia la etapa y deja la fecha del cambio en el historial. Sin cambio de etapa devuelve el mismo proyecto. */
+/** Registra un cambio de tarifa por hora (no hace nada si no cambió). */
+export function withRate(p: Project, rate: number, today: string): Project {
+  if (rate === p.rate) return p
+  return { ...p, rate, rateChanges: [...(p.rateChanges ?? []), { from: p.rate, to: rate, date: today }] }
+}
+
 export function withStatus(p: Project, status: ProjectStatus, today: string): Project {
   if (projectStatus(p) === status) return p
   return { ...p, status, history: [...(p.history ?? []), { status, date: today }] }
@@ -172,12 +178,12 @@ export const SIGNAL_KINDS: { id: SignalKind; label: string; tone: 1 | 0 | -1; he
 ]
 export type Signal = { id: string; date: string; kind: SignalKind; platform?: string; title: string; url?: string; note?: string; contactId?: string }
 
-export type Settings = { rateFloor: number; weeklyHours: number }
+export type Settings = { rateFloor: number; weeklyHours: number; minProcesses: number }
 /** rateFloor: US$/h por debajo de los que una plataforma no conviene (0 = sin piso). weeklyHours: horas por semana que querés trabajar (0 = sin meta). */
-export const DEFAULT_SETTINGS: Settings = { rateFloor: 15, weeklyHours: 30 }
+export const DEFAULT_SETTINGS: Settings = { rateFloor: 15, weeklyHours: 30, minProcesses: 3 }
 
 /** Proyecto. clientId null = sin cliente. rate = USD/h (hora) o USD por entrega (entrega). price = total (fijo). */
-export type Project = { id: string; name: string; clientId: string | null; rate: number; color: string; billing?: Billing; price?: number; status?: ProjectStatus; links?: Link[]; history?: { status: ProjectStatus; date: string }[] /* cada cambio de etapa, con su fecha */ }
+export type Project = { id: string; name: string; clientId: string | null; rate: number; color: string; billing?: Billing; price?: number; status?: ProjectStatus; links?: Link[]; history?: { status: ProjectStatus; date: string }[] /* cada cambio de etapa, con su fecha */; rateChanges?: { from: number; to: number; date: string }[] /* cambios de tarifa por hora, con su fecha */ }
 
 /**
  * - cobro: adelanto, hito o entrega de un proyecto por presupuesto o entrega (suma a lo ganado y a lo cobrado).
