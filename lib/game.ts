@@ -166,6 +166,18 @@ export type Contact = {
   checkedAt?: string // AAAA-MM-DD: última vez que revisaste su perfil
   history?: { platform: string; date: string }[]
 }
+/**
+ * Contenido para tu marca personal: ideas que salen de lo que aprendés (señales, notas, tareas) y su avance hasta publicarse.
+ * Es un registro con fecha: el texto largo (guion, post) vive en la wiki y acá sólo se enlaza.
+ */
+export type ContentStatus = 'idea' | 'guion' | 'grabado' | 'publicado'
+export const CONTENT_STATUSES: { id: ContentStatus; label: string; help: string }[] = [
+  { id: 'idea', label: 'Idea', help: 'Algo que vale la pena contar' },
+  { id: 'guion', label: 'Guion', help: 'Lo estás escribiendo o ya está escrito' },
+  { id: 'grabado', label: 'Listo', help: 'Grabado o armado, falta publicarlo' },
+  { id: 'publicado', label: 'Publicado', help: 'Ya salió' },
+]
+export type ContentIdea = { id: string; date: string; title: string; status: ContentStatus; channel?: string; url?: string; noteId?: string; source?: string; publishedAt?: string }
 export type SignalKind = 'gente' | 'oportunidad' | 'tarifa' | 'despidos' | 'pagos' | 'estafa' | 'otro'
 export const SIGNAL_KINDS: { id: SignalKind; label: string; tone: 1 | 0 | -1; help: string }[] = [
   { id: 'oportunidad', label: 'Oportunidad', tone: 1, help: 'Proyecto nuevo, aviso, plataforma que contrata' },

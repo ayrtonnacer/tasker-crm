@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Carrot, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, Menu, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Carrot, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, Megaphone, Menu, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -27,6 +27,7 @@ import {
   uid,
   type Client,
   type Contact,
+  type ContentIdea,
   type Signal,
   SIGNAL_KINDS,
   looksLikeId,
@@ -43,6 +44,7 @@ import {
 } from '@/lib/game'
 import { incomeHealth } from '@/lib/health'
 import { radarRanking, staleContacts, troubledPlatforms } from '@/lib/radar'
+import { ideaFromSignal } from '@/lib/content'
 import { parseCapture } from '@/lib/capture'
 import { reviewDue, weeklyReview, WEEKDAYS as REVIEW_DAYS, type StepAction } from '@/lib/review'
 import { ReviewModal } from '@/components/tracker/review-modal'
@@ -52,6 +54,7 @@ import { PaymentsView } from '@/components/tracker/payments-view'
 import { LinkChip } from '@/components/tracker/link-chip'
 import { AutoTextarea } from '@/components/tracker/memo'
 import { ProjectPicker } from '@/components/tracker/project-picker'
+import { ContentView } from '@/components/tracker/content-view'
 import { WikiView } from '@/components/tracker/wiki-view'
 import { QUICK_ADD_ID, RemindersPanel } from '@/components/tracker/reminders-panel'
 import { markDone } from '@/lib/plan'
@@ -77,6 +80,7 @@ const TABS: { id: string; icon: typeof Home }[] = [
   { id: 'Inicio', icon: Home },
   { id: 'Tareas', icon: ListChecks },
   { id: 'Wiki', icon: BookOpen },
+  { id: 'Contenido', icon: Megaphone },
   { id: 'Plataformas', icon: Users },
   { id: 'Pagos', icon: Landmark },
   { id: 'Estadísticas', icon: BarChart3 },
@@ -130,6 +134,7 @@ export default function Page() {
   const [wiki, setWiki] = useState<WikiNote[]>([])
   const [contacts, setContacts] = useState<Contact[]>([])
   const [signals, setSignals] = useState<Signal[]>([])
+  const [ideas, setIdeas] = useState<ContentIdea[]>([])
   const [lastReview, setLastReview] = useState<string | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [clientsLayout, setClientsLayout] = useState<{ layout: 'clientes' | 'postulaciones' | 'radar'; n: number } | null>(null)
@@ -158,7 +163,7 @@ export default function Page() {
   const running = active.startedAt !== null
 
   // Los datos que se guardan como .md en GitHub (el timer en curso queda sólo en este navegador).
-  const data = useMemo(() => ({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals }), [tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals])
+  const data = useMemo(() => ({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas }), [tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas])
   const applyData = (d: AppData) => {
     setTasks(d.tasks.map(migrateTask))
     setClients(d.clients)
@@ -170,6 +175,7 @@ export default function Page() {
     setWiki((d.wiki ?? []).map(migrateNote))
     if (d.contacts) setContacts(d.contacts)
     if (d.signals) setSignals(d.signals)
+    if (d.ideas) setIdeas(d.ideas)
   }
   const sync = useGitSync({ loaded, data, apply: applyData })
   // Al borrar un proyecto o una plataforma, sus notas pasan a General. Sin datos todavía (carga, sync) no se toca nada.
@@ -204,6 +210,7 @@ export default function Page() {
         setWiki((saved.wiki ?? []).map(migrateNote))
         setContacts(saved.contacts ?? [])
         setSignals(saved.signals ?? [])
+        setIdeas(saved.ideas ?? [])
         if (typeof saved.lastReview === 'string') setLastReview(saved.lastReview)
         if (saved.active) setActive(saved.active)
         if (saved.draft) setDraft({ ...EMPTY_DRAFT, ...saved.draft })
@@ -227,11 +234,11 @@ export default function Page() {
   useEffect(() => {
     if (!loaded) return
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, lastReview, active, draft, mode, userName, focus, distractions, soundOn, settings }))
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas, lastReview, active, draft, mode, userName, focus, distractions, soundOn, settings }))
     } catch {
       // Sin almacenamiento (modo privado): la app sigue andando, sólo no recuerda.
     }
-  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, lastReview, active, draft, mode, userName, focus, distractions, soundOn, settings])
+  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas, lastReview, active, draft, mode, userName, focus, distractions, soundOn, settings])
 
   // El tiempo se calcula desde el inicio, así que sobrevive a pestañas en segundo plano.
   useEffect(() => {
@@ -870,8 +877,9 @@ export default function Page() {
         {activeTab === 'Tareas' && <TasksView tasks={tasks} backlog={backlog} routines={routines} setRoutines={setRoutines} onStartRoutine={startRoutine} onCreateProject={(p) => setProjects((cur) => [...cur, p])} projects={projects} clients={clients} onStartPlan={startPlanItem} onRemovePlan={removePlan} onUpdatePlan={upsertPlan} onDonePlan={donePlan} onSetPlanToday={setPlanToday} today={today} onDelete={deleteTask} onDeleteMany={deleteMany} onSetBillable={setBillable} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} onAddManual={openManual} />}
         {activeTab === 'Estadísticas' && today && <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />}
         {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPayments} today={today} />}
+        {activeTab === 'Contenido' && today && <ContentView ideas={ideas} setIdeas={setIdeas} wiki={wiki} onOpenNote={openNote} onNewScript={(title) => { const n = buildNote({ title, tags: ['guion'] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true); return n.id }} today={today} />}
         {activeTab === 'Wiki' && <WikiView key={wikiFocus?.n ?? 0} focus={wikiFocus} notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}
-        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} onNewGuide={(tag, title) => { const n = buildNote({ title, tags: [tag] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true) }} layoutRequest={clientsLayout} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
+        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} onNewIdea={(sig) => { setIdeas((cur) => [...cur, ideaFromSignal(sig, uid(), today)]); toast('Idea anotada en Contenido', sig.title) }} onNewGuide={(tag, title) => { const n = buildNote({ title, tags: [tag] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true) }} layoutRequest={clientsLayout} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
       </div>
 
 

@@ -76,6 +76,15 @@ describe('radar en el repo y el backup', () => {
     expect(merged.contacts?.map((c) => c.id)).toEqual(['a'])
     expect(merged.signals?.map((s) => s.id)).toEqual(['s'])
   })
+  it('ideas de contenido: ida y vuelta, conflicto y backup viejo', () => {
+    const ideas = [{ id: 'i1', date: T, title: 'Cómo detecto una estafa', status: 'idea' as const }]
+    const files = serialize({ ...base, ideas })
+    expect(parseFiles(files).data.ideas).toEqual(ideas)
+    expect(serialize(base)['contenido.md']).toBeUndefined()
+    const theirs = serialize({ ...base, ideas: [{ id: 'i2', date: T, title: 'otra', status: 'guion' as const }] })['contenido.md']
+    expect(parseFiles({ 'contenido.md': mergeConflict('contenido.md', files['contenido.md'], theirs)! }).data.ideas?.map((i) => i.id).sort()).toEqual(['i1', 'i2'])
+    expect(parseBackup(JSON.stringify({ app: 'tasker-crm', data: { tasks: [], clients: [], projects: [] } }))).toMatchObject({ ideas: [] })
+  })
   it('backups viejos sin radar se leen', () => {
     const d = parseBackup(JSON.stringify({ app: 'tasker-crm', data: { tasks: [], clients: [], projects: [] } }))
     expect(d).toMatchObject({ contacts: [], signals: [] })

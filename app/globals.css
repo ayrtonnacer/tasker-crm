@@ -1198,3 +1198,17 @@ button.goal-compact:hover { background: var(--soft); }
 .radar-guides svg { width: 13px; height: 13px; }
 .guide-missing { border-style: dashed; color: var(--muted); }
 .radar-banner svg { width: 16px; height: 16px; color: var(--muted); }
+
+/* Contenido */
+.content-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.content-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border-top: 1px solid var(--line); padding: 10px 2px; }
+.content-list li:first-child { border-top: 0; }
+.content-main { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 220px; }
+.content-main strong { color: var(--strong); font-weight: 550; }
+.content-main small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--muted); font-size: calc(12px * var(--fs)); }
+.content-main small a { color: inherit; }
+.content-idea { color: var(--muted); background: var(--soft); }
+.content-guion { color: #9a6b00; background: rgba(217,164,0,.14); }
+.content-grabado { color: #2f6fb0; background: rgba(47,111,176,.12); }
+.content-publicado { color: var(--ok, #448361); background: rgba(68,131,97,.12); }
+.content-view .quick-add { margin-bottom: 4px; }

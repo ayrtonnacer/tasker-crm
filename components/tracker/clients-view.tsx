@@ -84,6 +84,7 @@ type Props = {
   setSignals: (fn: (s: RadarSignal[]) => RadarSignal[]) => void
   radarAlerts: number
   onNewGuide: (tag: string, title: string) => void
+  onNewIdea: (s: RadarSignal) => void
   /** Pedido de abrir una pestaña (desde la revisión semanal): n cambia en cada pedido. */
   layoutRequest?: { layout: 'clientes' | 'postulaciones' | 'radar'; n: number } | null
 }
@@ -133,7 +134,7 @@ function hostOf(url: string) {
   }
 }
 
-export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote, health, settings, setSettings, onAddPlan, contacts, signals, setContacts, setSignals, radarAlerts, onNewGuide, layoutRequest }: Props) {
+export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote, health, settings, setSettings, onAddPlan, contacts, signals, setContacts, setSignals, radarAlerts, onNewGuide, onNewIdea, layoutRequest }: Props) {
   const [clientDraft, setClientDraft] = useState<ClientDraft | null>(null)
   const linkNames = linkNameSuggestions(clients, projects)
   const [projectDraft, setProjectDraft] = useState<ProjectDraft | null>(null)
@@ -489,7 +490,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
       </div>}
 
       {layout === 'radar' ? (
-        <RadarView clients={clients} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} setClients={setClients} onAddPlan={onAddPlan} onOpenClient={setSheetId} wiki={wiki} onOpenNote={onOpenNote} onNewGuide={onNewGuide} today={dateKey()} />
+        <RadarView clients={clients} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} setClients={setClients} onAddPlan={onAddPlan} onOpenClient={setSheetId} wiki={wiki} onOpenNote={onOpenNote} onNewGuide={onNewGuide} onNewIdea={onNewIdea} today={dateKey()} />
       ) : layout === 'postulaciones' ? (
         <PipelineView projects={projects} clients={clients} tasks={tasks} today={dateKey()} onMove={moveProject} onEdit={editProject} onNew={() => newProject('', PALETTE[projects.length % PALETTE.length], 'postulado')} />
       ) : layout === 'proyectos' ? (

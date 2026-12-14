@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { BookOpen, Check, ExternalLink, ListPlus, Pencil, Plus, Radar, Repeat, Trash2, UserPlus, X } from 'lucide-react'
+import { BookOpen, Check, ExternalLink, ListPlus, Megaphone, Pencil, Plus, Radar, Repeat, Trash2, UserPlus, X } from 'lucide-react'
 import { CLIENT_STATUSES, SIGNAL_KINDS, uid, type Client, type Contact, type ContactKind, type PlanItem, type Signal, type SignalKind } from '@/lib/game'
 import { GUIDES, findGuide } from '@/lib/guides'
 import { noteTitle, type WikiNote } from '@/lib/wiki'
@@ -19,6 +19,7 @@ type Props = {
   wiki: WikiNote[]
   onOpenNote: (id: string) => void
   onNewGuide: (tag: string, title: string) => void
+  onNewIdea: (s: Signal) => void
   today: string
 }
 
@@ -31,7 +32,7 @@ const kindLabel = (k: SignalKind) => SIGNAL_KINDS.find((x) => x.id === k)!.label
 const fmtDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) }
 
 // Radar: gente que seguís, señales del mercado y plataformas que todavía no probaste. Los cálculos están en lib/radar.ts.
-export function RadarView({ clients, contacts, signals, setContacts, setSignals, setClients, onAddPlan, onOpenClient, wiki, onOpenNote, onNewGuide, today }: Props) {
+export function RadarView({ clients, contacts, signals, setContacts, setSignals, setClients, onAddPlan, onOpenClient, wiki, onOpenNote, onNewGuide, onNewIdea, today }: Props) {
   const [contactDraft, setContactDraft] = useState<ContactDraft | null>(null)
   const [signalDraft, setSignalDraft] = useState<SignalDraft | null>(null)
   const [moving, setMoving] = useState<{ contact: Contact; platform: string } | null>(null)
@@ -178,6 +179,7 @@ export function RadarView({ clients, contacts, signals, setContacts, setSignals,
                       </div>
                       <div className="pipeline-actions">
                         <button className="ghost-button" onClick={() => onAddPlan(signalTodo(s, uid()))} title="Crear una tarea en el backlog"><ListPlus /> Al backlog</button>
+                        <button className="ghost-button" onClick={() => onNewIdea(s)} title="Anotarla como idea de contenido para tu marca"><Megaphone /> Idea</button>
                         <button className="icon-button" onClick={() => { setError(''); setSignalDraft({ id: s.id, date: s.date, kind: s.kind, platform: s.platform ?? '', title: s.title, url: s.url ?? '', note: s.note ?? '' }) }} aria-label="Editar señal" title="Editar"><Pencil /></button>
                       </div>
                     </li>

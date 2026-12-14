@@ -3,9 +3,9 @@
 // el dato exacto: ese bloque es la fuente de verdad al leer. Editar la tabla a mano no
 // cambia nada; para corregir algo, usá la app (o editá el bloque de datos).
 import { migrateNote, importMarkdown, type WikiNote } from './wiki'
-import { PAYMENT_KIND_LABEL, clientStatus, fmtClock, fmtMoney, paymentClientId, paymentKind, type Client, type Contact, type Goal, type Payment, type PlanItem, type Project, type Routine, type Signal, type Task } from './game'
+import { PAYMENT_KIND_LABEL, clientStatus, fmtClock, fmtMoney, paymentClientId, paymentKind, type Client, type Contact, type ContentIdea, type Goal, type Payment, type PlanItem, type Project, type Routine, type Signal, type Task } from './game'
 
-export type AppData = { tasks: Task[]; clients: Client[]; projects: Project[]; payments: Payment[]; goal: Goal | null; plan: PlanItem[]; routines: Routine[]; wiki: WikiNote[]; contacts?: Contact[]; signals?: Signal[] }
+export type AppData = { tasks: Task[]; clients: Client[]; projects: Project[]; payments: Payment[]; goal: Goal | null; plan: PlanItem[]; routines: Routine[]; wiki: WikiNote[]; contacts?: Contact[]; signals?: Signal[]; ideas?: ContentIdea[] }
 export type SyncConfig = { repo: string; branch: string; dir: string; token: string }
 export type Change = { path: string; content: string | null } // null = borrar
 
@@ -15,6 +15,7 @@ const CLIENTS_FILE = 'clientes.md'
 const GOALS_FILE = 'metas.md'
 const WIKI_DIR = 'wiki'
 const RADAR_FILE = 'radar.md'
+const CONTENT_FILE = 'contenido.md'
 const DAY_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S']
 
 export class SyncError extends Error {
@@ -118,6 +119,14 @@ function radarFile(d: AppData) {
   return out.join('\n')
 }
 
+function contentFile(d: AppData) {
+  const ideas = [...(d.ideas ?? [])].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
+  const out = ['# Contenido', '']
+  if (ideas.length) out.push('| Fecha | Estado | Idea | Canal | Publicado |', '|---|---|---|---|---|', ...ideas.map((i) => `| ${i.date} | ${i.status} | ${cell(i.title)} | ${cell(i.channel ?? '')} | ${i.publishedAt ?? ''} |`), '')
+  out.push(block(`{\n"ideas": ${lines(ideas)}\n}`))
+  return out.join('\n')
+}
+
 // Cada nota de la wiki es un .md legible (título + texto, se abre igual en Obsidian). Los datos van en el bloque del final.
 // Un .md suelto en wiki/ sin bloque (por ejemplo, uno que escribió Claude) se lee igual como nota.
 const wikiPath = (id: string) => `${WIKI_DIR}/${id}.md`
@@ -152,6 +161,7 @@ export function parseWikiFile(path: string, text: string): WikiNote | null {
 export function serialize(d: AppData): Record<string, string> {
   const files: Record<string, string> = { [CLIENTS_FILE]: clientsFile(d), [GOALS_FILE]: goalsFile(d) }
   if (d.contacts?.length || d.signals?.length) files[RADAR_FILE] = radarFile(d)
+  if (d.ideas?.length) files[CONTENT_FILE] = contentFile(d)
   d.wiki.forEach((n) => { files[wikiPath(n.id)] = wikiFile(n) })
   const months = new Map<string, Task[]>()
   d.tasks.forEach((t) => months.set(t.date.slice(0, 7), [...(months.get(t.date.slice(0, 7)) ?? []), t]))
@@ -184,6 +194,8 @@ export function parseFiles(files: Record<string, string>) {
     data.contacts = radar.contacts ?? []
     data.signals = radar.signals ?? []
   }
+  const content = files[CONTENT_FILE] ? readBlock(files[CONTENT_FILE]) : null
+  if (content) { found = true; data.ideas = content.ideas ?? [] }
   const wikiFiles = Object.keys(files).filter((p) => p.startsWith(`${WIKI_DIR}/`) && p.endsWith('.md'))
   if (wikiFiles.length) {
     // Sólo se reemplaza la wiki local si el repo tiene notas: un repo anterior a la wiki no debe borrarlas.
@@ -226,6 +238,7 @@ export function mergeData(base: AppData, over: AppData): AppData {
     wiki: mergeById(base.wiki ?? [], over.wiki ?? []),
     contacts: mergeById(base.contacts ?? [], over.contacts ?? []),
     signals: mergeById(base.signals ?? [], over.signals ?? []),
+    ideas: mergeById(base.ideas ?? [], over.ideas ?? []),
   }
 }
 
@@ -247,6 +260,7 @@ export function mergeConflict(path: string, local: string, remote: string): stri
   const r = readBlock(remote)
   if (!l || !r) return null
   if (path === CLIENTS_FILE) return clientsFile({ ...EMPTY, clients: mergeById(r.clients ?? [], l.clients ?? []), projects: mergeById(r.projects ?? [], l.projects ?? []), payments: mergeById(r.payments ?? [], l.payments ?? []) })
+  if (path === CONTENT_FILE) return contentFile({ ...EMPTY, ideas: mergeById(r.ideas ?? [], l.ideas ?? []) })
   if (path === RADAR_FILE) return radarFile({ ...EMPTY, contacts: mergeById(r.contacts ?? [], l.contacts ?? []), signals: mergeById(r.signals ?? [], l.signals ?? []) })
   if (path === GOALS_FILE) return goalsFile({ ...EMPTY, goal: l.goal ?? r.goal ?? null, plan: mergeById(r.plan ?? [], l.plan ?? []), routines: mergeById(r.routines ?? [], l.routines ?? []) })
   if (path.startsWith(`${TASKS_DIR}/`) && Array.isArray(l) && Array.isArray(r)) return tasksFile(path.slice(TASKS_DIR.length + 1).replace(/\.md$/, ''), mergeById<Task>(r, l))

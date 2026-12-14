@@ -148,11 +148,11 @@ Treinta minutos por semana que mantienen todo vivo sin pensar.
 
 ## Fase 7: Marca personal y contenido (más adelante, sólo diseño ahora)
 
-- [ ] Una entidad `ContentIdea { id, date, title, source (señal / nota / tarea), status: idea | guion | grabado | publicado, url? }`. Es un registro con fecha, no va en la wiki.
-- [ ] "→ idea de contenido" desde una señal o una nota: lo que aprendés del mercado es material para tu marca.
-- [ ] Integración con code-reel-studio: exportar una idea con su snippet o guion en un formato que ese proyecto lea.
-- [ ] Publicación automática: decidir el canal (LinkedIn o Instagram) y la herramienta. Es fuera de la app y con credenciales, así que va en una sesión aparte.
-- [ ] Métrica en Estadísticas: ideas publicadas por semana.
+- [x] Una entidad `ContentIdea { id, date, title, source (señal / nota / tarea), status: idea | guion | grabado | publicado, url? }`. Es un registro con fecha, no va en la wiki.
+- [x] "→ idea de contenido" desde una señal o una nota: lo que aprendés del mercado es material para tu marca.
+- [ ] (Pendiente) Integración con code-reel-studio: exportar una idea con su snippet o guion en un formato que ese proyecto lea.
+- [ ] (Pendiente, sesión aparte) Publicación automática: decidir el canal (LinkedIn o Instagram) y la herramienta. Es fuera de la app y con credenciales, así que va en una sesión aparte.
+- [x] Métrica: publicadas en 30 días y por semana (arriba de la pestaña Contenido; falta llevarla a Estadísticas).
 
 ## Fase 8: Calidad (en cada fase)
 
