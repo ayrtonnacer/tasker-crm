@@ -26,6 +26,8 @@ import {
   timeKey,
   uid,
   type Client,
+  type Contact,
+  type Signal,
   looksLikeId,
   shortRef,
   resourceLinks,
@@ -39,6 +41,7 @@ import {
   DEFAULT_SETTINGS,
 } from '@/lib/game'
 import { incomeHealth } from '@/lib/health'
+import { radarRanking, staleContacts, troubledPlatforms } from '@/lib/radar'
 import { ActivityGrid } from '@/components/tracker/activity-grid'
 import { ClientsView } from '@/components/tracker/clients-view'
 import { PaymentsView } from '@/components/tracker/payments-view'
@@ -121,6 +124,8 @@ export default function Page() {
   const [plan, setPlan] = useState<PlanItem[]>([])
   const [routines, setRoutines] = useState<Routine[]>([])
   const [wiki, setWiki] = useState<WikiNote[]>([])
+  const [contacts, setContacts] = useState<Contact[]>([])
+  const [signals, setSignals] = useState<Signal[]>([])
   const [wikiFocus, setWikiFocus] = useState<{ id: string; edit?: boolean; n: number } | null>(null)
   const [mode, setMode] = useState<Mode>(DEFAULT_MODE)
   const [loaded, setLoaded] = useState(false)
@@ -146,7 +151,7 @@ export default function Page() {
   const running = active.startedAt !== null
 
   // Los datos que se guardan como .md en GitHub (el timer en curso queda sólo en este navegador).
-  const data = useMemo(() => ({ tasks, clients, projects, payments, goal, plan, routines, wiki }), [tasks, clients, projects, payments, goal, plan, routines, wiki])
+  const data = useMemo(() => ({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals }), [tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals])
   const applyData = (d: AppData) => {
     setTasks(d.tasks.map(migrateTask))
     setClients(d.clients)
@@ -156,6 +161,8 @@ export default function Page() {
     setPlan(d.plan)
     setRoutines(d.routines ?? [])
     setWiki((d.wiki ?? []).map(migrateNote))
+    if (d.contacts) setContacts(d.contacts)
+    if (d.signals) setSignals(d.signals)
   }
   const sync = useGitSync({ loaded, data, apply: applyData })
   // Al borrar un proyecto o una plataforma, sus notas pasan a General. Sin datos todavía (carga, sync) no se toca nada.
@@ -188,6 +195,8 @@ export default function Page() {
         setPlan(saved.plan ?? [])
         setRoutines(saved.routines ?? [])
         setWiki((saved.wiki ?? []).map(migrateNote))
+        setContacts(saved.contacts ?? [])
+        setSignals(saved.signals ?? [])
         if (saved.active) setActive(saved.active)
         if (saved.draft) setDraft({ ...EMPTY_DRAFT, ...saved.draft })
         if (saved.mode) setMode({ ...DEFAULT_MODE, ...saved.mode })
@@ -210,11 +219,11 @@ export default function Page() {
   useEffect(() => {
     if (!loaded) return
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, wiki, active, draft, mode, userName, focus, distractions, soundOn, settings }))
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, active, draft, mode, userName, focus, distractions, soundOn, settings }))
     } catch {
       // Sin almacenamiento (modo privado): la app sigue andando, sólo no recuerda.
     }
-  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, wiki, active, draft, mode, userName, focus, distractions, soundOn, settings])
+  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, active, draft, mode, userName, focus, distractions, soundOn, settings])
 
   // El tiempo se calcula desde el inicio, así que sobrevive a pestañas en segundo plano.
   useEffect(() => {
@@ -317,6 +326,11 @@ export default function Page() {
 
   // ¿Hay que buscar otra plataforma? Se evalúa con lo que hay cargado; sin día todavía (primer render) no se calcula.
   const health = useMemo(() => incomeHealth({ clients, projects, tasks, payments, today: today || dateKey(), settings }), [clients, projects, tasks, payments, today, settings])
+  // Lo que pide atención en el radar: gente sin revisar y plataformas tuyas con señales malas.
+  const radarAlerts = useMemo(() => {
+    const day = today || dateKey()
+    return staleContacts(contacts, day).length + troubledPlatforms(radarRanking({ clients, contacts, signals, today: day })).length
+  }, [clients, contacts, signals, today])
 
   const suggestedTags = useMemo(() => {
     const count = new Map<string, number>()
@@ -779,7 +793,7 @@ export default function Page() {
                 <Flame className="streak-flame" />
                 <div><strong>{streak}</strong><span>{streak === 1 ? 'día de racha' : 'días de racha'}</span></div>
               </div>
-              <ActivityGrid secsByDay={stats.secsByDay} today={today} liveSecs={elapsed} />
+              {today && <ActivityGrid secsByDay={stats.secsByDay} today={today} liveSecs={elapsed} />}
               <div className="card-foot"><span>{workedToday ? <>Hoy <b>{fmtHours(stats.todaySeconds + elapsed)}</b></> : streak > 0 ? 'Registrá algo hoy para no perder la racha' : 'Registrá una tarea para empezar tu racha'}</span></div>
             </article>
           </section>
@@ -810,7 +824,7 @@ export default function Page() {
         {activeTab === 'Estadísticas' && today && <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />}
         {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPayments} today={today} />}
         {activeTab === 'Wiki' && <WikiView key={wikiFocus?.n ?? 0} focus={wikiFocus} notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}
-        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
+        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
       </div>
 
 

@@ -145,6 +145,33 @@ export function withStatus(p: Project, status: ProjectStatus, today: string): Pr
 }
 
 /** Ajustes propios del usuario para decidir cuándo buscar otra plataforma (se guardan sólo en este navegador). */
+/**
+ * Radar: gente que seguís (ex compañeros, referentes) y señales del mercado de plataformas.
+ * La plataforma va como nombre libre: muchas veces todavía no la tenés cargada en Plataformas.
+ */
+export type ContactKind = 'excompa' | 'referente'
+export type Contact = {
+  id: string
+  name: string
+  url?: string
+  kind?: ContactKind
+  platform?: string // dónde trabaja ahora
+  note?: string
+  checkedAt?: string // AAAA-MM-DD: última vez que revisaste su perfil
+  history?: { platform: string; date: string }[]
+}
+export type SignalKind = 'gente' | 'oportunidad' | 'tarifa' | 'despidos' | 'pagos' | 'estafa' | 'otro'
+export const SIGNAL_KINDS: { id: SignalKind; label: string; tone: 1 | 0 | -1; help: string }[] = [
+  { id: 'oportunidad', label: 'Oportunidad', tone: 1, help: 'Proyecto nuevo, aviso, plataforma que contrata' },
+  { id: 'gente', label: 'Gente', tone: 1, help: 'Alguien que conocés se pasó a esa plataforma' },
+  { id: 'tarifa', label: 'Baja de tarifa', tone: -1, help: 'Pagan menos por el mismo trabajo' },
+  { id: 'despidos', label: 'Despidos / pausas', tone: -1, help: 'Cortes, cuentas suspendidas, proyectos pausados' },
+  { id: 'pagos', label: 'Problemas de pago', tone: -1, help: 'Pagos atrasados o retenidos' },
+  { id: 'estafa', label: 'Estafa / dudosa', tone: -1, help: 'Red flags: te cobran, contacto por Telegram, dominio raro' },
+  { id: 'otro', label: 'Otro', tone: 0, help: 'Dato para tener en cuenta' },
+]
+export type Signal = { id: string; date: string; kind: SignalKind; platform?: string; title: string; url?: string; note?: string; contactId?: string }
+
 export type Settings = { rateFloor: number; weeklyHours: number }
 /** rateFloor: US$/h por debajo de los que una plataforma no conviene (0 = sin piso). weeklyHours: horas por semana que querés trabajar (0 = sin meta). */
 export const DEFAULT_SETTINGS: Settings = { rateFloor: 15, weeklyHours: 30 }

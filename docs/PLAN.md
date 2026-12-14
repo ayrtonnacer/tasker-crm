@@ -32,34 +32,34 @@ Las demás secciones muestran referencias (chips, contadores, links) y nunca cop
 Sirve para enterarte de oportunidades antes de necesitarlas. Es tu idea del *copy trading* con los ex compañeros de Scale.
 
 ### 1.1 Modelo de datos (`lib/game.ts`)
-- [ ] El tipo `Contact`: `{ id, name, url?, platformId?, platformName?, note?, checkedAt?, history?: { platform: string; date: string }[] }`. Guarda la plataforma actual y los cambios con fecha.
-- [ ] El tipo `Signal`: `{ id, date, kind, clientId?, platformName?, title, url?, note?, contactId? }`, con `kind` en `'gente' | 'tarifa' | 'despidos' | 'oportunidad' | 'pagos' | 'estafa' | 'otro'`.
-- [ ] Usar el estado de plataforma `vista` como "en el radar": plataformas que todavía no probaste. No hace falta un tipo nuevo.
-- [ ] Constantes: `CONTACT_STALE_DAYS = 30` y `SIGNAL_WINDOW_DAYS = 30`.
+- [x] El tipo `Contact`: `{ id, name, url?, platformId?, platformName?, note?, checkedAt?, history?: { platform: string; date: string }[] }`. Guarda la plataforma actual y los cambios con fecha.
+- [x] El tipo `Signal`: `{ id, date, kind, clientId?, platformName?, title, url?, note?, contactId? }`, con `kind` en `'gente' | 'tarifa' | 'despidos' | 'oportunidad' | 'pagos' | 'estafa' | 'otro'`.
+- [x] Usar el estado de plataforma `vista` como "en el radar": plataformas que todavía no probaste. No hace falta un tipo nuevo.
+- [x] Constantes: `CONTACT_STALE_DAYS = 30` y `SIGNAL_WINDOW_DAYS = 30`.
 
 ### 1.2 Lógica pura (`lib/radar.ts` + `lib/__tests__/radar.test.ts`)
-- [ ] `moveContact(contact, platform, today)` actualiza la plataforma, agrega el cambio a `history` y devuelve también la `Signal` de tipo `gente`. Si es la misma plataforma, no hace nada.
-- [ ] `staleContacts(contacts, today)`: los contactos que hace más de 30 días que no revisás.
-- [ ] `radarRanking({ clients, contacts, signals, today })`: por plataforma, cuántos contactos hay ahí, cuántas señales hubo en los últimos 30 días (positivas y negativas) y si ya estás en ella. Ordena primero las que no probaste y tienen más señales positivas.
-- [ ] `signalTone(kind)`: `oportunidad` y `gente` suman, mientras que `despidos`, `tarifa`, `pagos` y `estafa` restan.
-- [ ] Tests: cambio de plataforma, contactos vencidos, ranking y empates.
+- [x] `moveContact(contact, platform, today)` actualiza la plataforma, agrega el cambio a `history` y devuelve también la `Signal` de tipo `gente`. Si es la misma plataforma, no hace nada.
+- [x] `staleContacts(contacts, today)`: los contactos que hace más de 30 días que no revisás.
+- [x] `radarRanking({ clients, contacts, signals, today })`: por plataforma, cuántos contactos hay ahí, cuántas señales hubo en los últimos 30 días (positivas y negativas) y si ya estás en ella. Ordena primero las que no probaste y tienen más señales positivas.
+- [x] `signalTone(kind)`: `oportunidad` y `gente` suman, mientras que `despidos`, `tarifa`, `pagos` y `estafa` restan.
+- [x] Tests: cambio de plataforma, contactos vencidos, ranking y empates.
 
 ### 1.3 Guardado y sincronización
-- [ ] Estado `contacts` y `signals` en `app/page.tsx`, guardado en `localStorage` (`tiempo-oro-v1`). Si el dato viejo no los tiene, arrancan vacíos.
-- [ ] `lib/sync.ts`: serializarlos en el bloque `tasker:data`, una línea JSON por ítem, igual que los proyectos. Que un `.md` viejo sin estos campos se siga leyendo.
-- [ ] `lib/backup.ts` y `lib/export.ts`: incluirlos.
-- [ ] Tests de ida y vuelta en sync y backup.
+- [x] Estado `contacts` y `signals` en `app/page.tsx`, guardado en `localStorage` (`tiempo-oro-v1`). Si el dato viejo no los tiene, arrancan vacíos.
+- [x] `lib/sync.ts`: serializarlos en el bloque `tasker:data`, una línea JSON por ítem, igual que los proyectos. Que un `.md` viejo sin estos campos se siga leyendo.
+- [x] `lib/backup.ts` y `lib/export.ts`: incluirlos.
+- [x] Tests de ida y vuelta en sync y backup.
 
 ### 1.4 UI: pestaña "Radar" en Plataformas (`components/tracker/radar-view.tsx`)
-- [ ] **Gente:** lista con nombre, link, plataforma actual y "revisado hace N días". Botones "Revisé" (actualiza `checkedAt`) y "Se mudó a…" (llama a `moveContact`). Los vencidos van arriba.
-- [ ] **Señales:** formulario corto (tipo, plataforma, título, link) y lista por fecha. Cada señal tiene "Al backlog", que crea un `PlanItem` del tipo "Revisar X".
-- [ ] **Plataformas en el radar:** el ranking, con "Postularme", que crea la plataforma en `vista`, la postulación en `postulado` y la tarea en el backlog.
+- [x] **Gente:** lista con nombre, link, plataforma actual y "revisado hace N días". Botones "Revisé" (actualiza `checkedAt`) y "Se mudó a…" (llama a `moveContact`). Los vencidos van arriba.
+- [x] **Señales:** formulario corto (tipo, plataforma, título, link) y lista por fecha. Cada señal tiene "Al backlog", que crea un `PlanItem` del tipo "Revisar X".
+- [x] **Plataformas en el radar:** el ranking, con "Postularme", que crea la plataforma en `vista`, la postulación en `postulado` y la tarea en el backlog.
 - [ ] Chip en la tarjeta de cada plataforma: "3 contactos · 2 señales".
-- [ ] Estilos en `app/globals.css`, para claro y oscuro.
+- [x] Estilos en `app/globals.css`, para claro y oscuro.
 
 ### 1.5 Cierre
-- [ ] Documentar `lib/radar.ts` en `CLAUDE.md`.
-- [ ] Revisión visual con Playwright (datos de prueba sólo en el test).
+- [x] Documentar `lib/radar.ts` en `CLAUDE.md`.
+- [x] Revisión visual con Playwright (datos de prueba sólo en el test).
 
 ## Fase 2: Semáforo 2.0 (señales accionables)
 

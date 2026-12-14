@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { AlertTriangle, BookPlus, Target, NotebookText, Check, ChevronDown, ChevronRight, ExternalLink, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { AlertTriangle, BookPlus, Target, NotebookText, Radar as RadarIcon, Check, ChevronDown, ChevronRight, ExternalLink, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
 import {
   BILLING_LABEL,
   CLIENT_STATUSES,
@@ -31,6 +31,7 @@ import {
   type Billing,
   type Client,
   type ClientStatus,
+  type Contact,
   type Link,
   canonicalLinkLabel,
   linkNameSuggestions,
@@ -39,6 +40,7 @@ import {
   type Project,
   type ProjectStatus,
   type Settings,
+  type Signal as RadarSignal,
   type Task,
   PROJECT_STAGES,
   isPipeline,
@@ -49,6 +51,7 @@ import type { Health, Signal } from '@/lib/health'
 import { followUpItem } from '@/lib/pipeline'
 import { HealthPanel } from './health-panel'
 import { PipelineView } from './pipeline-view'
+import { RadarView } from './radar-view'
 import { CONCENTRATION_LIMIT, concentration, platformFinance, reconcile, type ReconRow } from '@/lib/finance'
 import { download, evidenceMarkdown, slug } from '@/lib/export'
 import { ExportMenu } from './export-menu'
@@ -73,6 +76,11 @@ type Props = {
   settings: Settings
   setSettings: (s: Settings) => void
   onAddPlan: (item: PlanItem) => void
+  contacts: Contact[]
+  signals: RadarSignal[]
+  setContacts: (fn: (c: Contact[]) => Contact[]) => void
+  setSignals: (fn: (s: RadarSignal[]) => RadarSignal[]) => void
+  radarAlerts: number
 }
 
 type ClientDraft = { id?: string; name: string; color: string; url: string; status: ClientStatus; notes: string; links: Link[]; since: string; payer: string; payMethod: string; payDay: string }
@@ -120,7 +128,7 @@ function hostOf(url: string) {
   }
 }
 
-export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote, health, settings, setSettings, onAddPlan }: Props) {
+export function ClientsView({ clients, projects, tasks, payments, setClients, setProjects, setTasks, setPayments, wiki, onOpenNote, onNewNote, health, settings, setSettings, onAddPlan, contacts, signals, setContacts, setSignals, radarAlerts }: Props) {
   const [clientDraft, setClientDraft] = useState<ClientDraft | null>(null)
   const linkNames = linkNameSuggestions(clients, projects)
   const [projectDraft, setProjectDraft] = useState<ProjectDraft | null>(null)
@@ -132,7 +140,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   // Con muchos proyectos: por defecto sólo los activos, y se puede ver una lista plana filtrada por cliente.
-  const [layout, setLayout] = useState<'clientes' | 'proyectos' | 'postulaciones'>('clientes')
+  const [layout, setLayout] = useState<'clientes' | 'proyectos' | 'postulaciones' | 'radar'>('clientes')
   const [projectStatus, setProjectStatus] = useState<StageFilter>('activo')
   const [clientFilter, setClientFilter] = useState<string[]>([]) // vacío = todas; 'personal' = sin plataforma
   const [sheetId, setSheetId] = useState<string | null>(null)
@@ -464,16 +472,19 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
           <button role="tab" aria-selected={layout === 'clientes'} className={layout === 'clientes' ? 'seg-on' : ''} onClick={() => setLayout('clientes')}><Users /> Por plataforma</button>
           <button role="tab" aria-selected={layout === 'proyectos'} className={layout === 'proyectos' ? 'seg-on' : ''} onClick={() => setLayout('proyectos')}><LayoutList /> Proyectos</button>
           <button role="tab" aria-selected={layout === 'postulaciones'} className={layout === 'postulaciones' ? 'seg-on' : ''} onClick={() => setLayout('postulaciones')}><Target /> Postulaciones <small>{projects.filter(isPipeline).length}</small></button>
+          <button role="tab" aria-selected={layout === 'radar'} className={layout === 'radar' ? 'seg-on' : ''} onClick={() => setLayout('radar')} title="Gente que seguís, señales del mercado y plataformas por probar"><RadarIcon /> Radar {radarAlerts > 0 && <small>{radarAlerts}</small>}</button>
         </div>
         <label className="search-input clients-search"><Search /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar plataforma o proyecto" aria-label="Buscar plataforma o proyecto" />{query && <button className="icon-button" onClick={() => setQuery('')} aria-label="Limpiar búsqueda"><X /></button>}</label>
       </div>
-      {layout !== 'postulaciones' && <div className="task-filters">
+      {layout !== 'postulaciones' && layout !== 'radar' && <div className="task-filters">
         <MultiFilter options={[...clients.map((c) => ({ id: c.id, label: c.name })), { id: 'personal', label: PERSONAL_FILTER }]} value={clientFilter} onChange={setClientFilter} allLabel="Todas las plataformas" noun="plataformas" />
         <select value={projectStatus} onChange={(e) => setProjectStatus(e.target.value as StageFilter)} aria-label="Estado de los proyectos"><option value="activo">Proyectos activos</option><option value="proceso">En proceso (postulaciones)</option><option value="sin_tareas">Sin tareas</option><option value="pausado">Proyectos pausados</option><option value="rechazado">Proyectos rechazados</option><option value="terminado">Proyectos terminados</option><option value="">Todos los proyectos</option></select>
         {(clientFilter.length > 0 || projectStatus !== 'activo' || statusFilter) && <button className="text-button" onClick={() => { setClientFilter([]); setProjectStatus('activo'); setStatusFilter('') }}><X /> Limpiar</button>}
       </div>}
 
-      {layout === 'postulaciones' ? (
+      {layout === 'radar' ? (
+        <RadarView clients={clients} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} setClients={setClients} onAddPlan={onAddPlan} onOpenClient={setSheetId} today={dateKey()} />
+      ) : layout === 'postulaciones' ? (
         <PipelineView projects={projects} clients={clients} tasks={tasks} today={dateKey()} onMove={moveProject} onEdit={editProject} onNew={() => newProject('', PALETTE[projects.length % PALETTE.length], 'postulado')} />
       ) : layout === 'proyectos' ? (
         <div className="client-card project-list">
