@@ -184,8 +184,11 @@ export type Action = { id: string; text: string; done: boolean }
  */
 export type Goal = { baseline: number; pct: number; months: number; start: string; milestones: number[]; actions: Action[]; fixed?: number }
 
-/** date vacío = backlog: tarea pendiente sin día asignado. */
-export type PlanItem = { id: string; date: string; text: string; projectId: string | null; hours: number; done: boolean; note?: string; due?: string /* AAAA-MM-DD: fecha límite */ }
+/**
+ * date vacío = backlog; date <= hoy = va en la lista de Hoy (si quedó de un día anterior, se arrastra sola).
+ * hours = estimación en horas (0 = sin estimar). doneAt = día en que se marcó hecha sin cronometrar.
+ */
+export type PlanItem = { id: string; date: string; text: string; projectId: string | null; hours: number; done: boolean; note?: string; due?: string /* AAAA-MM-DD: fecha límite */; doneAt?: string }
 
 /** Tarea que se repite ciertos días de la semana (0 = domingo … 6 = sábado). */
 export type Routine = { id: string; text: string; projectId: string | null; days: number[]; tags: string[] }

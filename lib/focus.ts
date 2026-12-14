@@ -1,6 +1,8 @@
 // Modo foco: sitios que no querés abrir mientras corre el timer. La app no puede bloquear otras
 // pestañas; lo hace la extensión de /extension, que lee estos atributos del <html> de la app.
 
+import { prioritized } from './plan'
+
 export type Focus = { on: boolean; sites: string[] }
 export const DEFAULT_FOCUS: Focus = { on: false, sites: [] }
 
@@ -82,7 +84,7 @@ export function buildExtState(input: {
   clients: { id: string; name: string }[]
   active: { base: number; startedAt: number | null }
   draft: { name: string; projectId: string | null; ref?: string; note: string; tags: string; billable: boolean }
-  plan: { id: string; text: string; projectId: string | null; note?: string; done: boolean }[]
+  plan: { id: string; text: string; projectId: string | null; note?: string; done: boolean; date?: string; due?: string }[]
   routines: { id: string; text: string; projectId: string | null; days: number[] }[]
   weekday: number
   today: string
@@ -117,7 +119,7 @@ export function buildExtState(input: {
       return { id: p.id, name: p.name, color: p.color, client: client?.name ?? input.personal, canBill, billableDefault: !!client && canBill }
     }),
     recent,
-    backlog: input.plan.filter((i) => !i.done).slice(0, 8).map((i) => ({ id: i.id, text: i.text, projectId: i.projectId, note: i.note ?? '' })),
+    backlog: prioritized(input.plan, input.today).slice(0, 8).map((i) => ({ id: i.id, text: i.text, projectId: i.projectId, note: i.note ?? '' })),
     routines: input.routines.filter((r) => r.days.includes(input.weekday) && !doneToday.has(r.id)).slice(0, 5).map((r) => ({ id: r.id, text: r.text, projectId: r.projectId })),
   }
 }

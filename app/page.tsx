@@ -43,7 +43,8 @@ import { LinkChip } from '@/components/tracker/link-chip'
 import { AutoTextarea } from '@/components/tracker/memo'
 import { ProjectPicker } from '@/components/tracker/project-picker'
 import { WikiView } from '@/components/tracker/wiki-view'
-import { RemindersPanel } from '@/components/tracker/reminders-panel'
+import { QUICK_ADD_ID, RemindersPanel } from '@/components/tracker/reminders-panel'
+import { markDone } from '@/lib/plan'
 import { NewsPanel } from '@/components/tracker/news-panel'
 import { buildNote, fixOrphans, memoToNote, migrateNote, noteTitle, notesForProject, type WikiNote } from '@/lib/wiki'
 import { StatsView } from '@/components/tracker/stats-view'
@@ -441,6 +442,42 @@ export default function Page() {
     setPlan((cur) => cur.filter((x) => x.id !== id))
   }
 
+  /** Guarda un pendiente: si ya existe lo reemplaza, si no lo agrega (así se crean desde Tareas). */
+  function upsertPlan(item: PlanItem) {
+    setPlan((cur) => (cur.some((x) => x.id === item.id) ? cur.map((x) => (x.id === item.id ? item : x)) : [...cur, item]))
+  }
+
+  /** Hecho sin cronometrar: queda marcado con el día, no se borra. */
+  function donePlan(item: PlanItem) {
+    setPlan((cur) => cur.map((x) => (x.id === item.id ? markDone(x, today) : x)))
+    if (draft.planId === item.id) setDraft((d) => ({ ...d, planId: undefined }))
+    toast('Hecha', item.text)
+  }
+
+  function setPlanToday(item: PlanItem, on: boolean) {
+    setPlan((cur) => cur.map((x) => (x.id === item.id ? { ...x, date: on ? today : '' } : x)))
+  }
+
+  /** Captura rápida: anota un pendiente sin tocar lo que está corriendo. */
+  function addPlan(text: string, toToday: boolean) {
+    setPlan((cur) => [...cur, { id: uid(), date: toToday ? today : '', text, projectId: null, hours: 0, done: false }])
+    toast(toToday ? 'Anotada para hoy' : 'Anotada en el backlog', text)
+  }
+
+  // Tecla N: salta al campo de captura rápida (si no estás escribiendo en otro campo).
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (e.key.toLowerCase() !== 'n' || e.ctrlKey || e.metaKey || e.altKey) return
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return
+      e.preventDefault()
+      setActiveTab('Inicio')
+      window.setTimeout(() => document.getElementById(QUICK_ADD_ID)?.focus(), 30)
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
+
   function discardTask() {
     if (elapsed > 0 && !window.confirm('¿Descartar la tarea en curso sin registrar el tiempo?')) return
     setActive({ base: 0, startedAt: null })
@@ -651,10 +688,6 @@ export default function Page() {
             ? <form className="name-form" onSubmit={(e) => { e.preventDefault(); setUserName(nameEdit.trim().slice(0, 40)); setNameEdit(null) }}><h1>{greetingFor(hour)},</h1><input autoFocus value={nameEdit} onChange={(e) => setNameEdit(e.target.value)} onBlur={() => { setUserName(nameEdit.trim().slice(0, 40)); setNameEdit(null) }} placeholder="tu nombre" aria-label="Tu nombre" maxLength={40} /></form>
             : <h1><button className="greeting" onClick={() => setNameEdit(userName)} title="Cambiar tu nombre">{greetingFor(hour)}{userName ? `, ${userName}` : ''}</button>{!userName && <button className="text-button name-ask" onClick={() => setNameEdit('')}>¿Cómo te llamás?</button>}</h1>}</section>
 
-          <RemindersPanel plan={plan} projects={projects} today={today} onPick={(i) => pickSuggestion(planDraft(i))} />
-
-          <NewsPanel />
-
           <section className={`timer-bar ${running ? 'is-running' : ''}`}>
             <div className="timer-name-wrap">
               {draft.ref && <span className="ref-chip"><button onClick={() => copyRef(draft.ref!)} title={`Task ID ${draft.ref} · tocá para copiar`}><Copy /> {shortRef(draft.ref)}</button><button onClick={() => setDraft({ ...draft, ref: undefined })} aria-label="Quitar Task ID" title="Quitar Task ID"><X /></button></span>}
@@ -710,6 +743,8 @@ export default function Page() {
             {!running && suggestedTags.length > 0 && <span className="tag-suggestions">{suggestedTags.map((t) => <button key={t} onClick={() => addTag(t)}>+ {t}</button>)}</span>}
           </div>
 
+          <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} />
+
           <section className="hud-grid">
             <article className="card earnings-card">
               <div className="card-label"><span>Ganado en {monthName} <small title="Horas × tarifa más cobros y bonus. Lo que te pagaron de verdad está abajo.">(estimado)</small></span>{stats.monthTarget ? <span>Meta del mes US$ {fmtShort(stats.monthTarget)}</span> : <button className="text-button" onClick={() => { setActiveTab('Estadísticas'); window.setTimeout(() => document.getElementById('meta')?.scrollIntoView({ behavior: 'smooth' }), 50) }}>Definir meta</button>}</div>
@@ -757,9 +792,11 @@ export default function Page() {
             <div className="task-list">{recent.length === 0 && <p className="empty-list">Todavía no registraste nada. Escribí una tarea y tocá ▶.</p>}{recent.map((task) => <TaskRow key={task.id} task={task} dateLabel={dayLabel(task.date, today)} onDelete={deleteTask} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} billable={canBill(task.projectId, projects)} />)}</div>
             <button className="text-button add-manual" onClick={openManual}><Plus /> Cargar tiempo a mano</button>
           </section>
+
+          <NewsPanel />
         </>}
 
-        {activeTab === 'Tareas' && <TasksView tasks={tasks} backlog={backlog} routines={routines} setRoutines={setRoutines} onStartRoutine={startRoutine} onCreateProject={(p) => setProjects((cur) => [...cur, p])} projects={projects} clients={clients} onStartPlan={startPlanItem} onRemovePlan={removePlan} onUpdatePlan={(item) => setPlan((cur) => cur.map((x) => (x.id === item.id ? item : x)))} today={today} onDelete={deleteTask} onDeleteMany={deleteMany} onSetBillable={setBillable} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} onAddManual={openManual} />}
+        {activeTab === 'Tareas' && <TasksView tasks={tasks} backlog={backlog} routines={routines} setRoutines={setRoutines} onStartRoutine={startRoutine} onCreateProject={(p) => setProjects((cur) => [...cur, p])} projects={projects} clients={clients} onStartPlan={startPlanItem} onRemovePlan={removePlan} onUpdatePlan={upsertPlan} onDonePlan={donePlan} onSetPlanToday={setPlanToday} today={today} onDelete={deleteTask} onDeleteMany={deleteMany} onSetBillable={setBillable} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} onAddManual={openManual} />}
         {activeTab === 'Estadísticas' && today && <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />}
         {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPayments} today={today} />}
         {activeTab === 'Wiki' && <WikiView key={wikiFocus?.n ?? 0} focus={wikiFocus} notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}

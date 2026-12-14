@@ -1,12 +1,12 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import { CalendarDays, Check, List, Pencil, Play, Plus, Repeat, Search, StickyNote, Trash2, X } from 'lucide-react'
+import { CalendarDays, CalendarPlus, Check, List, Pencil, Play, Plus, Repeat, Search, StickyNote, Trash2, Undo2, X } from 'lucide-react'
 import { PERSONAL, PERSONAL_FILTER, canBill, dateKey, fmtHours, fmtMoney, parseTags, uid, type Client, type PlanItem, type Project, type Routine, type Task } from '@/lib/game'
 import { CalendarView } from './calendar-view'
 import { ExportMenu } from './export-menu'
 import { MultiFilter } from './multi-filter'
-import { byDue, dueLabel } from '@/lib/plan'
+import { dueLabel, fmtMinutes, prioritized } from '@/lib/plan'
 import { ProjectPicker } from './project-picker'
 import { TaskRow } from './task-row'
 
@@ -18,7 +18,7 @@ const WEEKDAYS_ONLY = [1, 2, 3, 4, 5]
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
 
 type RoutineDraft = { id?: string; text: string; projectId: string | null; days: number[]; tags: string }
-type PlanDraft = { item: PlanItem; text: string; projectId: string | null; note: string; due: string }
+type PlanDraft = { item: PlanItem; text: string; projectId: string | null; note: string; due: string; forToday: boolean; minutes: string }
 
 function daysLabel(days: number[]) {
   if (days.length === 7) return 'Todos los días'
@@ -71,6 +71,8 @@ type Props = {
   onStartPlan: (item: PlanItem) => void
   onRemovePlan: (id: string) => void
   onUpdatePlan: (item: PlanItem) => void
+  onDonePlan: (item: PlanItem) => void
+  onSetPlanToday: (item: PlanItem, on: boolean) => void
   today: string
   onDelete: (id: number) => void
   onDeleteMany: (ids: number[]) => void
@@ -81,7 +83,7 @@ type Props = {
   onAddManual: () => void
 }
 
-export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutine, onCreateProject, projects, clients, onStartPlan, onRemovePlan, onUpdatePlan, today, onDelete, onDeleteMany, onSetBillable, onRepeat, onEdit, onToggleBillable, onAddManual }: Props) {
+export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutine, onCreateProject, projects, clients, onStartPlan, onRemovePlan, onUpdatePlan, onDonePlan, onSetPlanToday, today, onDelete, onDeleteMany, onSetBillable, onRepeat, onEdit, onToggleBillable, onAddManual }: Props) {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [query, setQuery] = useState('')
   const [range, setRange] = useState<Range>('todo')
@@ -172,15 +174,23 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
     if (!text) { setPlanError('Ponele un nombre a la tarea.'); return null }
     const note = planDraft.note.trim()
     const { note: _old, due: _oldDue, ...rest } = planDraft.item
-    const item: PlanItem = { ...rest, text, projectId: planDraft.projectId, ...(note ? { note } : {}), ...(planDraft.due ? { due: planDraft.due } : {}) }
+    const minutes = Math.max(0, Math.min(960, Math.round(Number(planDraft.minutes) || 0)))
+    // "Para hoy" marca el día; sin marcar se conserva un día futuro ya elegido y, si no, vuelve al backlog.
+    const date = planDraft.forToday ? today : rest.date > today ? rest.date : ''
+    const item: PlanItem = { ...rest, text, projectId: planDraft.projectId, date, hours: minutes / 60, ...(note ? { note } : {}), ...(planDraft.due ? { due: planDraft.due } : {}) }
     onUpdatePlan(item)
     setPlanDraft(null)
     return item
   }
 
   function openPlan(i: PlanItem) {
-    setPlanDraft({ item: i, text: i.text, projectId: i.projectId, note: i.note ?? '', due: i.due ?? '' })
+    setPlanDraft({ item: i, text: i.text, projectId: i.projectId, note: i.note ?? '', due: i.due ?? '', forToday: !!i.date && i.date <= today, minutes: i.hours > 0 ? String(Math.round(i.hours * 60)) : '' })
     setPlanError('')
+  }
+
+  /** Tarea por hacer nueva: se crea al guardar. */
+  function newPlan() {
+    openPlan({ id: uid(), date: '', text: '', projectId: null, hours: 0, done: false })
   }
 
   function removeRoutine(x: Routine) {
@@ -235,30 +245,32 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
         )}
       </div>
 
-      {backlog.length > 0 && (
-        <div className="day-group backlog-group">
-          <div className="day-head"><strong>Por hacer</strong><span>{backlog.length} sin empezar</span></div>
-          <div className="task-list">
-            {[...backlog].sort(byDue).map((i) => {
-              const p = projects.find((x) => x.id === i.projectId)
-              return (
-                <div className="task-row" key={i.id}>
-                  <button className="task-info" onClick={() => openPlan(i)} title="Editar">
-                    <strong>{i.text}</strong>
-                    <span><i className="dot" style={{ background: p?.color ?? 'var(--faint)' }} /> {p?.name ?? 'Elegí un proyecto'}{i.due && <b className={`due-tag ${i.due < today ? 'due-late' : i.due === today ? 'due-today' : ''}`}> · {dueLabel(i.due, today)}</b>}</span>
-                    {i.note && <em className="task-note" title={i.note}><StickyNote /> {i.note}</em>}
-                  </button>
-                  <div className="row-actions">
-                    <button className="icon-button hide-mobile" onClick={() => openPlan(i)} aria-label={`Editar “${i.text}”`} title="Editar"><Pencil /></button>
-                    <button className="icon-button" onClick={() => onStartPlan(i)} aria-label={`Empezar “${i.text}”`} title="Empezar"><Play /></button>
-                    <button className="icon-button danger" onClick={() => onRemovePlan(i.id)} aria-label={`Quitar “${i.text}”`} title="Quitar"><Trash2 /></button>
-                  </div>
+      <div className="day-group backlog-group">
+        <div className="day-head"><strong>Por hacer</strong><span>{backlog.length} sin empezar</span><button className="text-button" onClick={newPlan}><Plus /> Nueva tarea por hacer</button></div>
+        {backlog.length === 0 && <p className="empty-list">Nada pendiente. Anotá lo que tenés que hacer acá o con la tecla N desde Inicio.</p>}
+        <div className="task-list">
+          {prioritized(backlog, today).map((i) => {
+            const p = projects.find((x) => x.id === i.projectId)
+            const forToday = !!i.date && i.date <= today
+            return (
+              <div className="task-row" key={i.id}>
+                <button className="icon-button row-check" onClick={() => onDonePlan(i)} aria-label={`Marcar “${i.text}” como hecha`} title="Hecha, sin cronometrar"><Check /></button>
+                <button className="task-info" onClick={() => openPlan(i)} title="Editar">
+                  <strong>{i.text}</strong>
+                  <span><i className="dot" style={{ background: p?.color ?? 'var(--faint)' }} /> {p?.name ?? 'Elegí un proyecto'}{forToday && <b> · Hoy</b>}{i.hours > 0 && <span className="plan-hours"> · {fmtMinutes(Math.round(i.hours * 60))}</span>}{i.due && <b className={`due-tag ${i.due < today ? 'due-late' : i.due === today ? 'due-today' : ''}`}> · {dueLabel(i.due, today)}</b>}</span>
+                  {i.note && <em className="task-note" title={i.note}><StickyNote /> {i.note}</em>}
+                </button>
+                <div className="row-actions">
+                  <button className="icon-button" onClick={() => onSetPlanToday(i, !forToday)} aria-label={forToday ? `Sacar “${i.text}” de hoy` : `Pasar “${i.text}” a hoy`} title={forToday ? 'Sacar de hoy' : 'Pasar a hoy'}>{forToday ? <Undo2 /> : <CalendarPlus />}</button>
+                  <button className="icon-button hide-mobile" onClick={() => openPlan(i)} aria-label={`Editar “${i.text}”`} title="Editar"><Pencil /></button>
+                  <button className="icon-button" onClick={() => onStartPlan(i)} aria-label={`Empezar “${i.text}”`} title="Empezar"><Play /></button>
+                  <button className="icon-button danger" onClick={() => onRemovePlan(i.id)} aria-label={`Quitar “${i.text}”`} title="Quitar"><Trash2 /></button>
                 </div>
-              )
-            })}
-          </div>
+              </div>
+            )
+          })}
         </div>
-      )}
+      </div>
 
       <div className="list-toolbar">
         <div className="segmented small" role="tablist" aria-label="Modo de vista">
@@ -312,11 +324,13 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
         <div className="modal-backdrop" onClick={() => setPlanDraft(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <button className="modal-close" onClick={() => setPlanDraft(null)} aria-label="Cerrar"><X /></button>
-            <h2>Tarea por hacer</h2>
+            <h2>{backlog.some((x) => x.id === planDraft.item.id) ? 'Tarea por hacer' : 'Nueva tarea por hacer'}</h2>
             <div className="form-grid">
               <label>Tarea<input autoFocus value={planDraft.text} onChange={(e) => setPlanDraft({ ...planDraft, text: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && savePlan()} maxLength={140} /></label>
               <div className="field"><span>Proyecto</span><ProjectPicker projects={projects} clients={clients} value={planDraft.projectId} onChange={(id) => setPlanDraft({ ...planDraft, projectId: id })} onCreateProject={onCreateProject} /></div>
               <label>Fecha límite<span className="due-field"><input type="date" value={planDraft.due} onChange={(e) => setPlanDraft({ ...planDraft, due: e.target.value })} />{planDraft.due && <button type="button" className="text-button" onClick={() => setPlanDraft({ ...planDraft, due: '' })}>Quitar</button>}</span></label>
+              <label>Estimación (min)<input type="number" min={0} max={960} step={5} value={planDraft.minutes} onChange={(e) => setPlanDraft({ ...planDraft, minutes: e.target.value })} placeholder="Opcional" /></label>
+              <label className="check-line"><input type="checkbox" checked={planDraft.forToday} onChange={(e) => setPlanDraft({ ...planDraft, forToday: e.target.checked })} /> Hacerla hoy</label>
               <label>Nota<textarea rows={3} value={planDraft.note} onChange={(e) => setPlanDraft({ ...planDraft, note: e.target.value })} maxLength={20000} placeholder="Qué hay que hacer, links, detalles…" /></label>
             </div>
             {planError && <p className="form-error">{planError}</p>}

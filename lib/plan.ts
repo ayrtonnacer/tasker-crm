@@ -37,3 +37,47 @@ export function dueLabel(due: string, today: string): string {
   const [, m, day] = due.split('-')
   return `vence el ${+day}/${+m}`
 }
+
+// ---- Hoy y "tu próxima tarea" ----
+
+type Plannable = { date?: string; due?: string; done?: boolean }
+const validDay = (d?: string) => (d && DAY.test(d) ? d : '')
+
+/** 0 vencida · 1 vence hoy · 2 planeada para hoy (o de un día anterior que no se hizo) · 3 con fecha límite futura · 4 sin fecha. */
+export function rank(i: Plannable, today: string): number {
+  const due = validDay(i.due)
+  if (due && due < today) return 0
+  if (due && due === today) return 1
+  const date = validDay(i.date)
+  if (date && date <= today) return 2
+  return due ? 3 : 4
+}
+
+/** Los pendientes en el orden en que conviene hacerlos. A igual prioridad, el más cercano de fecha límite y después el que se anotó primero. */
+export function prioritized<T extends Plannable>(plan: T[], today: string): T[] {
+  return plan
+    .filter((i) => !i.done)
+    .map((item, n) => ({ item, n, r: rank(item, today), due: validDay(item.due) || '9999-99-99' }))
+    .sort((a, b) => a.r - b.r || a.due.localeCompare(b.due) || a.n - b.n)
+    .map((x) => x.item)
+}
+
+/** Lo de Hoy: vencido, con fecha límite hoy o planeado para hoy. */
+export const todayList = <T extends Plannable>(plan: T[], today: string): T[] => prioritized(plan, today).filter((i) => rank(i, today) <= 2)
+
+/** Lo que conviene hacer ahora: el primero de Hoy o, si no hay nada, el primero del backlog. */
+export const nextTask = <T extends Plannable>(plan: T[], today: string): T | null => prioritized(plan, today)[0] ?? null
+
+/** Minutos estimados de una lista de pendientes. */
+export const plannedMinutes = (list: { hours?: number }[]): number => Math.round(list.reduce((s, i) => s + Math.max(0, i.hours || 0), 0) * 60)
+
+export function fmtMinutes(m: number): string {
+  if (m < 60) return `${m}m`
+  return m % 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m / 60}h`
+}
+
+/** Marca como hecho sin cronometrar: queda el día en que se hizo. */
+export const markDone = (i: PlanItem, today: string): PlanItem => ({ ...i, done: true, doneAt: today })
+
+/** Cuántos pendientes se marcaron como hechos hoy. */
+export const doneTodayCount = (plan: PlanItem[], today: string): number => plan.filter((i) => i.done && i.doneAt === today).length

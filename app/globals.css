@@ -1061,3 +1061,25 @@ button.goal-compact:hover { background: var(--soft); }
 .due-tag { font-weight: 500; }
 .reminders-more { margin: 6px 8px 0; color: var(--muted); font-size: calc(12px * var(--fs)); }
 .due-field { display: flex; align-items: center; gap: 10px; }
+
+/* Inicio: próxima tarea, capacidad del día y captura rápida */
+.next-task { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; border: 1px solid var(--line); border-left: 3px solid var(--strong); border-radius: 8px; padding: 10px 12px; background: var(--hover); }
+.next-task.reminder-late { border-left-color: var(--bad, #d44c47); }
+.next-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.next-main small { color: var(--muted); font-size: calc(11px * var(--fs)); text-transform: uppercase; letter-spacing: .04em; }
+.next-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--strong); font-size: calc(16px * var(--fs)); }
+.next-main span { color: var(--muted); font-size: calc(12px * var(--fs)); }
+.capacity { margin: 0 0 8px; }
+.capacity-track { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.capacity-track div { height: 100%; background: var(--ok, #448361); }
+.capacity-track div.over { background: var(--warn, #d9730d); }
+.capacity small { color: var(--muted); font-size: calc(12px * var(--fs)); }
+.reminder-main:disabled { cursor: default; opacity: .6; }
+.reminder-main.static { cursor: default; }
+.reminders-sub { margin: 10px 8px 2px; color: var(--muted); font-size: calc(12px * var(--fs)); }
+.quick-add { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; border: 1px dashed var(--line); border-radius: 8px; padding: 4px 10px; }
+.quick-add:focus-within { border-style: solid; border-color: var(--muted); }
+.quick-add svg { width: 14px; height: 14px; color: var(--muted); flex: none; }
+.quick-add input { flex: 1; min-width: 0; border: 0; padding: 6px 0; background: none; color: var(--text); font: inherit; outline: none; }
+.row-check { color: var(--ok, #448361); }
+.plan-hours { color: var(--muted); }
