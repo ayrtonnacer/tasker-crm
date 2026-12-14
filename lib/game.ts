@@ -178,9 +178,9 @@ export const SIGNAL_KINDS: { id: SignalKind; label: string; tone: 1 | 0 | -1; he
 ]
 export type Signal = { id: string; date: string; kind: SignalKind; platform?: string; title: string; url?: string; note?: string; contactId?: string }
 
-export type Settings = { rateFloor: number; weeklyHours: number; minProcesses: number; reviewDay: number /* 0 = domingo */ }
+export type Settings = { rateFloor: number; weeklyHours: number; minProcesses: number; reviewDay: number /* 0 = domingo */; newsFeeds: { url: string; label: string }[] /* feeds RSS/Atom propios */; anthropicNews: boolean }
 /** rateFloor: US$/h por debajo de los que una plataforma no conviene (0 = sin piso). weeklyHours: horas por semana que querés trabajar (0 = sin meta). */
-export const DEFAULT_SETTINGS: Settings = { rateFloor: 15, weeklyHours: 30, minProcesses: 3, reviewDay: 0 }
+export const DEFAULT_SETTINGS: Settings = { rateFloor: 15, weeklyHours: 30, minProcesses: 3, reviewDay: 0, newsFeeds: [], anthropicNews: true }
 
 /** Proyecto. clientId null = sin cliente. rate = USD/h (hora) o USD por entrega (entrega). price = total (fijo). */
 export type Project = { id: string; name: string; clientId: string | null; rate: number; color: string; billing?: Billing; price?: number; status?: ProjectStatus; links?: Link[]; history?: { status: ProjectStatus; date: string }[] /* cada cambio de etapa, con su fecha */; rateChanges?: { from: number; to: number; date: string }[] /* cambios de tarifa por hora, con su fecha */ }

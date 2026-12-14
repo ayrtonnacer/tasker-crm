@@ -1029,6 +1029,7 @@ button.goal-compact:hover { background: var(--soft); }
 .news-panel { margin-bottom: 16px; }
 .news-loading { margin: 0; color: var(--muted); font-size: calc(13px * var(--fs)); }
 .news-meta { color: var(--muted); font-size: calc(12px * var(--fs)); }
+.news-main .news-meta { display: inline-flex; align-items: center; gap: 4px; }
 .news-main { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 12px; color: var(--text); text-decoration: none; }
 .news-main strong { color: var(--strong); font-size: calc(17px * var(--fs)); font-weight: 650; letter-spacing: -.01em; }
 .news-main:hover strong { text-decoration: underline; }
@@ -1175,3 +1176,21 @@ button.goal-compact:hover { background: var(--soft); }
 .review-extra input { width: 100%; }
 .review-actions { align-items: center; margin-top: 12px; }
 .review-day { display: flex; align-items: center; gap: 6px; margin-right: auto; color: var(--muted); font-size: calc(13px * var(--fs)); }
+
+/* Noticias con fuentes propias */
+.news-main-row { display: flex; align-items: flex-start; gap: 10px; }
+.news-main-row .news-main { flex: 1; min-width: 0; }
+.news-signal { display: inline-flex; flex: none; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; background: none; color: var(--muted); font: inherit; font-size: calc(12px * var(--fs)); cursor: pointer; }
+.news-signal:hover:not(:disabled) { background: var(--hover); color: var(--strong); }
+.news-signal:disabled { opacity: .6; cursor: default; }
+.news-signal svg { width: 12px; height: 12px; }
+.news-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.news-list li a { flex: 1; min-width: 0; }
+.news-chip { border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; background: none; color: var(--muted); font: inherit; font-size: calc(12px * var(--fs)); cursor: pointer; }
+.news-chip.on { border-color: var(--line-strong); background: var(--soft); color: var(--strong); }
+.news-sources { display: grid; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.news-source { display: flex; align-items: center; gap: 8px; }
+.news-source small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.news-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.news-add input:first-child { flex: 2 1 220px; }
+.news-add input:nth-child(2) { flex: 1 1 140px; }

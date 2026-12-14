@@ -102,14 +102,14 @@ Treinta minutos por semana que mantienen todo vivo sin pensar.
 ## Fase 4: Noticias configurables (fuentes → señales)
 
 ### 4.1 Lector de feeds
-- [ ] `lib/news.ts`: un parser genérico de RSS y Atom (título, link, fecha, resumen) con tests sobre XML de ejemplo. El parser HTML de Anthropic se mantiene como una fuente más.
-- [ ] `app/api/news/route.ts`: recibe la lista de feeds (`?feeds=` o POST), con timeout, caché y límite de cantidad. Sólo acepta `https://`.
-- [ ] En `Settings`: `newsFeeds: { url, label }[]`, editable. Arranca con las fuentes de Anthropic de hoy y no se agregan otras solas.
+- [x] `lib/news.ts`: un parser genérico de RSS y Atom (título, link, fecha, resumen) con tests sobre XML de ejemplo. El parser HTML de Anthropic se mantiene como una fuente más.
+- [x] `app/api/news/route.ts`: recibe la lista de feeds (`?feeds=` o POST), con timeout, caché y límite de cantidad. Sólo acepta `https://`.
+- [x] En `Settings`: `newsFeeds: { url, label }[]`, editable. Arranca con las fuentes de Anthropic de hoy y no se agregan otras solas.
 
 ### 4.2 UI
-- [ ] El panel de noticias muestra tus fuentes, con un filtro por fuente.
-- [ ] Botón "→ señal" en cada noticia: abre el formulario de señal ya completado con título, link y fecha.
-- [ ] Sugerencias para cargar a mano, si publican RSS: Breaking Even y aitrainer.work (en Buttondown), el blog de Scale y otros. Hay que verificar cada feed antes.
+- [x] El panel de noticias muestra tus fuentes, con un filtro por fuente.
+- [x] Botón "→ señal" en cada noticia: abre el formulario de señal ya completado con título, link y fecha.
+- [ ] Cargar a mano tus feeds (Breaking Even, aitrainer.work en Buttondown, subreddits con `/.rss`): yo no pude verificarlos desde acá. No hay feeds precargados.
 
 ## Fase 5: Wiki como manual del negocio
 
