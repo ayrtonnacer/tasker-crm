@@ -69,6 +69,9 @@ import { TasksView, dayLabel } from '@/components/tracker/tasks-view'
 import { STATUS_LABEL, SyncModal } from '@/components/tracker/sync-modal'
 import { useGitSync } from '@/lib/use-sync'
 import { playChime, unlockAudio } from '@/lib/sound'
+import { EMPTY_LOOT, dropOfTask, canRest, migrateLoot, summarize, type LootState } from '@/lib/loot'
+import { LootPanel } from '@/components/tracker/loot-panel'
+import { DropFx, type Fx } from '@/components/tracker/drop-fx'
 import { DEFAULT_FOCUS, buildExtState, mergeDistractions, treeStage, type Distraction, type Focus } from '@/lib/focus'
 import { FocusModal } from '@/components/tracker/focus-modal'
 import type { AppData } from '@/lib/sync'
@@ -157,6 +160,8 @@ export default function Page() {
   const [manual, setManual] = useState<Manual | null>(null)
   const [manualError, setManualError] = useState('')
   const [pieces, setPieces] = useState<Piece[]>([])
+  const [loot, setLoot] = useState<LootState>(EMPTY_LOOT)
+  const [fx, setFx] = useState<Fx | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [syncOpen, setSyncOpen] = useState(false)
   const [suggestOpen, setSuggestOpen] = useState(false)
@@ -214,6 +219,7 @@ export default function Page() {
         setContacts(saved.contacts ?? [])
         setSignals(saved.signals ?? [])
         setIdeas(saved.ideas ?? [])
+        if (saved.loot) setLoot(migrateLoot(saved.loot))
         if (typeof saved.lastReview === 'string') setLastReview(saved.lastReview)
         if (saved.active) setActive(saved.active)
         if (saved.draft) setDraft({ ...EMPTY_DRAFT, ...saved.draft })
@@ -237,11 +243,11 @@ export default function Page() {
   useEffect(() => {
     if (!loaded) return
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas, lastReview, active, draft, mode, userName, focus, distractions, soundOn, settings }))
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas, lastReview, loot, active, draft, mode, userName, focus, distractions, soundOn, settings }))
     } catch {
       // Sin almacenamiento (modo privado): la app sigue andando, sólo no recuerda.
     }
-  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas, lastReview, active, draft, mode, userName, focus, distractions, soundOn, settings])
+  }, [loaded, tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas, lastReview, loot, active, draft, mode, userName, focus, distractions, soundOn, settings])
 
   // El tiempo se calcula desde el inicio, así que sobrevive a pestañas en segundo plano.
   useEffect(() => {
@@ -412,12 +418,12 @@ export default function Page() {
       todaySeconds, todayGold, secsByDay, week, weekSeconds,
       weekMax: Math.max(3600, ...week.map((w) => w.secs)) * 1.1,
       weekDays: week.filter((w) => w.secs > 0).length,
-      streak: streakFor(dates),
+      streak: streakFor(new Set([...dates, ...loot.rests])),
       monthEarned: monthEarnings(month, tasks, payments),
       monthCollected: monthCollected(month, payments),
       monthTarget: goalTarget(goal, month),
     }
-  }, [tasks, payments, goal, today])
+  }, [tasks, payments, goal, today, loot.rests])
 
   function toast(title: string, text: string) {
     const id = Date.now() + Math.random()
@@ -462,6 +468,8 @@ export default function Page() {
     setTasks((cur) => [task, ...cur])
     celebrate()
     if (soundOn) playChime()
+    // La moneda "?" gira y, con ~50 % de chances, aparece un premio (ver lib/loot.ts).
+    setFx({ key: Date.now(), drop: dropOfTask([task, ...tasks], task.id, settings.maxWeeklyHours) })
     toast(`Tarea terminada · ${fmtHours(task.seconds)}`, `${task.amount > 0 ? `+US$ ${fmtMoney(task.amount)} · ` : ''}${task.project}`)
   }
 
@@ -718,6 +726,14 @@ export default function Page() {
   const weekAvg = weekWorked / Math.max(1, stats.weekDays + (elapsed > 0 && !stats.week.find((d) => d.isToday)?.secs ? 1 : 0))
   const workedToday = stats.todaySeconds + elapsed > 0
   const streak = stats.streak + (elapsed > 0 && stats.todaySeconds === 0 ? 1 : 0)
+  const lootSummary = useMemo(() => summarize(tasks, loot, today, settings.maxWeeklyHours), [tasks, loot, today, settings.maxWeeklyHours])
+  // Ayer sin registrar y con una racha andando: se ofrece un corazón para salvarla.
+  const restDate = (() => {
+    if (!today) return null
+    const day = (back: number) => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - back); return dateKey(d) }
+    const had = new Set([...tasks.map((t) => t.date), ...loot.rests])
+    return had.has(day(2)) && canRest(day(1), today, new Set(tasks.map((t) => t.date)), loot, lootSummary.wallet.hearts) ? day(1) : null
+  })()
 
   // Barra de ganancias del mes: con meta, hasta la meta; sin meta, hasta el próximo número redondo.
   const monthLive = stats.monthEarned + liveGold
@@ -858,6 +874,8 @@ export default function Page() {
             </article>
           </section>
 
+          {loaded && today && <LootPanel summary={lootSummary} state={loot} setState={setLoot} soundOn={soundOn} restDate={restDate} streak={stats.streak} />}
+
           <section className="workspace-grid single">
             <article className="panel">
               <div className="panel-heading"><h3>Esta semana</h3><span className="panel-links"><button className="text-button" onClick={() => setReviewOpen(true)} title={lastReview ? `Última: ${lastReview} · toca los ${REVIEW_DAYS[settings.reviewDay]}` : 'Todavía no hiciste ninguna'}>Revisión semanal</button><button className="text-button" onClick={() => setActiveTab('Estadísticas')}>Estadísticas →</button></span></div>
@@ -920,6 +938,7 @@ export default function Page() {
       {reviewOpen && <ReviewModal steps={reviewSteps} reviewDay={settings.reviewDay} setReviewDay={(d) => setSettings({ ...settings, reviewDay: d })} onTodo={(text) => upsertPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false })} onGo={goFromReview} onClose={() => setReviewOpen(false)} onFinish={({ todos }) => { setLastReview(today); setReviewOpen(false); toast('Revisión semanal lista', todos ? `Agregaste ${todos} tarea${todos === 1 ? '' : 's'} al backlog` : 'Hasta la semana que viene') }} />}
       {syncOpen && <SyncModal cfg={sync.cfg} status={sync.status} message={sync.message} lastSync={sync.lastSync} onConnect={sync.connect} onDisconnect={sync.disconnect} onSyncNow={sync.syncNow} onClose={() => setSyncOpen(false)} data={data} lastBackup={lastBackup} onBackup={() => { markBackup(); setLastBackup(Date.now()) }} onRestore={(raw) => { const d = parseBackup(raw); if (typeof d === 'string') return d; applyData(d); markBackup(); setLastBackup(Date.now()); return '' }} />}
 
+      <DropFx fx={fx} soundOn={soundOn} onDone={() => setFx(null)} />
       <div className="confetti" aria-hidden="true">{pieces.map((p) => <span key={p.id} className={p.round ? 'round' : ''} style={{ width: p.s, height: p.round ? p.s : p.s * 0.45, animationDelay: `${p.d}s`, ['--x' as string]: `${p.x}px`, ['--y' as string]: `${p.y}px`, ['--r' as string]: `${p.r}deg` }} />)}</div>
       <div className="toast-stack" role="status" aria-live="polite">{toasts.map((t) => <div className="toast" key={t.id}><strong>{t.title}</strong><span>{t.text}</span></div>)}</div>
     </main>
