@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Carrot, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, Megaphone, Menu, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, Megaphone, Menu, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -68,9 +68,11 @@ import { TaskRow } from '@/components/tracker/task-row'
 import { TasksView, dayLabel } from '@/components/tracker/tasks-view'
 import { STATUS_LABEL, SyncModal } from '@/components/tracker/sync-modal'
 import { useGitSync } from '@/lib/use-sync'
-import { playChime, unlockAudio } from '@/lib/sound'
-import { EMPTY_LOOT, dropOfTask, canRest, migrateLoot, summarize, type LootState } from '@/lib/loot'
-import { LootPanel } from '@/components/tracker/loot-panel'
+import { playChime, playChestFound, playCoins, unlockAudio } from '@/lib/sound'
+import { EMPTY_LOOT, MAX_HEARTS, addDays, coinsSoFar, livesFor, dropOfTask, migrateLoot, milestoneDrops, milestoneMarks, settleDays, summarize, type LootState } from '@/lib/loot'
+import { LevelBadge, LootPanel, TIER_COLOR, chestSprite } from '@/components/tracker/loot-panel'
+import { GameHud } from '@/components/tracker/game-hud'
+import { Sprite } from '@/components/tracker/sprite'
 import { DropFx, type Fx } from '@/components/tracker/drop-fx'
 import { DEFAULT_FOCUS, buildExtState, mergeDistractions, treeStage, type Distraction, type Focus } from '@/lib/focus'
 import { FocusModal } from '@/components/tracker/focus-modal'
@@ -162,6 +164,9 @@ export default function Page() {
   const [pieces, setPieces] = useState<Piece[]>([])
   const [loot, setLoot] = useState<LootState>(EMPTY_LOOT)
   const [fx, setFx] = useState<Fx | null>(null)
+  const [pops, setPops] = useState<number[]>([]) // monedas que saltan del reloj
+  const lastCoins = useRef(-1)
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
   const [toasts, setToasts] = useState<Toast[]>([])
   const [syncOpen, setSyncOpen] = useState(false)
   const [suggestOpen, setSuggestOpen] = useState(false)
@@ -418,12 +423,12 @@ export default function Page() {
       todaySeconds, todayGold, secsByDay, week, weekSeconds,
       weekMax: Math.max(3600, ...week.map((w) => w.secs)) * 1.1,
       weekDays: week.filter((w) => w.secs > 0).length,
-      streak: streakFor(new Set([...dates, ...loot.rests])),
+      streak: streakFor(new Set([...dates, ...loot.shields])),
       monthEarned: monthEarnings(month, tasks, payments),
       monthCollected: monthCollected(month, payments),
       monthTarget: goalTarget(goal, month),
     }
-  }, [tasks, payments, goal, today, loot.rests])
+  }, [tasks, payments, goal, today, loot.shields])
 
   function toast(title: string, text: string) {
     const id = Date.now() + Math.random()
@@ -469,7 +474,7 @@ export default function Page() {
     celebrate()
     if (soundOn) playChime()
     // La moneda "?" gira y, con ~50 % de chances, aparece un premio (ver lib/loot.ts).
-    setFx({ key: Date.now(), drop: dropOfTask([task, ...tasks], task.id, settings.maxWeeklyHours) })
+    setFx({ key: Date.now(), drop: dropOfTask([task, ...tasks], task.id, loot, today, settings.maxWeeklyHours) })
     toast(`Tarea terminada · ${fmtHours(task.seconds)}`, `${task.amount > 0 ? `+US$ ${fmtMoney(task.amount)} · ` : ''}${task.project}`)
   }
 
@@ -727,19 +732,68 @@ export default function Page() {
   const workedToday = stats.todaySeconds + elapsed > 0
   const streak = stats.streak + (elapsed > 0 && stats.todaySeconds === 0 ? 1 : 0)
   const lootSummary = useMemo(() => summarize(tasks, loot, today, settings.maxWeeklyHours), [tasks, loot, today, settings.maxWeeklyHours])
-  // Ayer sin registrar y con una racha andando: se ofrece un corazón para salvarla.
-  const restDate = (() => {
-    if (!today) return null
-    const day = (back: number) => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - back); return dateKey(d) }
-    const had = new Set([...tasks.map((t) => t.date), ...loot.rests])
-    return had.has(day(2)) && canRest(day(1), today, new Set(tasks.map((t) => t.date)), loot, lootSummary.wallet.hearts) ? day(1) : null
-  })()
 
   // Barra de ganancias del mes: con meta, hasta la meta; sin meta, hasta el próximo número redondo.
   const monthLive = stats.monthEarned + liveGold
   const barTarget = stats.monthTarget || Math.max(100, Math.ceil((monthLive + 1) / 500) * 500)
   const steps = stats.monthTarget ? milestonesFor(goal, stats.monthTarget) : []
   const nextStep = [...steps, stats.monthTarget].find((m) => m > monthLive) ?? 0
+
+  // ---- botín ----
+  // Al abrir la app (o pasar la medianoche) se repasan los días sin registrar: gema si hay, si no se pierde una vida.
+  useEffect(() => {
+    if (!loaded || !today) return
+    const next = settleDays(tasks, loot, today)
+    if (next === loot) return
+    if (loot.since && loot.settled) {
+      const active = new Set(tasks.map((t) => t.date))
+      const saved = next.shields.filter((d) => !loot.shields.includes(d)).length
+      // Vidas al empezar el primer día sin repasar vs. al empezar hoy: lo que de verdad se perdió.
+      const lives = livesFor(active, new Set(next.shields), next.since ?? today, today)
+      const before = lives.atStart.get(addDays(loot.settled, 1)) ?? MAX_HEARTS
+      const after = lives.atStart.get(today) ?? MAX_HEARTS
+      if (saved) toast(`Tus gemas protegieron la racha`, `${saved} ${saved === 1 ? 'día' : 'días'} sin registrar: ${saved === 1 ? 'se gastó 1 gema' : `se gastaron ${saved} gemas`}`)
+      if (after < before) toast(after === 0 ? 'Te quedaste sin vidas' : `Perdiste ${before - after === 1 ? 'una vida' : `${before - after} vidas`}`, after === 0 ? 'Hoy no caen cofres. Registrá algo y mañana recuperás una.' : 'Cada día sin registrar cuesta una. Registrá hoy y recuperás una.')
+    }
+    setLoot(next)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, today])
+
+  // Cofres de las metas del mes: al pasar cada micro objetivo (y la meta) se gana uno y queda guardado.
+  useEffect(() => {
+    if (!loaded || !today || !stats.monthTarget) return
+    const got = milestoneDrops(today.slice(0, 7), stats.monthEarned, steps, stats.monthTarget, today).filter((d) => !loot.extra.some((x) => x.id === d.id))
+    if (!got.length) return
+    setLoot((cur) => ({ ...cur, extra: [...cur.extra, ...got.filter((d) => !cur.extra.some((x) => x.id === d.id))] }))
+    toast(got.some((d) => d.tier === 'legendario') ? '¡Meta del mes! Cofre legendario' : 'Micro objetivo cumplido: ganaste un cofre', 'Abrilo en Inicio, en tus cofres')
+    if (soundOn) playChestFound()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, today, stats.monthEarned, stats.monthTarget])
+
+  // Mientras corre el timer, cada moneda nueva (1 por dólar, o cada 5 min si no se cobra) salta del reloj.
+  const liveCoins = running ? coinsSoFar(elapsed, liveGold) : 0
+  useEffect(() => {
+    if (!running) { lastCoins.current = -1; return }
+    if (lastCoins.current < 0) { lastCoins.current = liveCoins; return } // al recargar no se festeja lo ya ganado
+    if (liveCoins <= lastCoins.current) return
+    const n = Math.min(3, liveCoins - lastCoins.current)
+    lastCoins.current = liveCoins
+    const ids = Array.from({ length: n }, (_, i) => Date.now() + i)
+    setPops((cur) => [...cur, ...ids])
+    timers.current.push(window.setTimeout(() => setPops((cur) => cur.filter((x) => !ids.includes(x))), 1100))
+    if (soundOn) playCoins(1, 0.05)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, liveCoins])
+
+  useEffect(() => { setTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') }, [])
+  function toggleTheme() {
+    const t = theme === 'dark' ? 'light' : 'dark'
+    setTheme(t)
+    document.documentElement.dataset.theme = t
+    try { window.localStorage.setItem('tasker-theme', t) } catch { /* sin almacenamiento */ }
+  }
+  const marks = milestoneMarks(steps, stats.monthTarget)
+  const nextMark = marks.find((m) => m.value > monthLive)
   const monthName = today ? MONTHS[Number(today.slice(5, 7)) - 1] : ''
 
   const [navOpen, setNavOpen] = useState(false)
@@ -766,7 +820,9 @@ export default function Page() {
             {TABS.map(({ id, icon: Icon }) => <button key={id} role="menuitem" className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null); setNavOpen(false) }}><Icon />{id}</button>)}
           </nav>}
         </div>
+        {loaded && today && <GameHud streak={streak} lit={workedToday} wallet={lootSummary.wallet} liveCoins={liveCoins} onOpen={() => { setActiveTab('Inicio'); window.setTimeout(() => document.getElementById('botin')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60) }} />}
         <div className="header-actions">
+          <button className="sync-button" onClick={toggleTheme} title={theme === 'dark' ? 'Pasar al tema claro' : 'Pasar al tema oscuro'} aria-label={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>{theme === 'dark' ? <Sun /> : <Moon />}</button>
           <button className="sync-button" onClick={() => { const next = !soundOn; setSoundOn(next); if (next) { unlockAudio(); playChime() } }} title={soundOn ? 'Sonido al terminar una tarea: activado' : 'Sonido al terminar una tarea: silenciado'} aria-label={soundOn ? 'Silenciar el sonido' : 'Activar el sonido'} aria-pressed={soundOn}>{soundOn ? <Volume2 /> : <VolumeX />}</button>
           {running && activeTab !== 'Inicio' && <button className="running-pill" onClick={() => setActiveTab('Inicio')}><i /> {fmtClock(shown)}</button>}
           {/* Sin GitHub y con el aviso de backup a la vista, el aviso ya ofrece conectarlo: no se repite acá. */}
@@ -779,9 +835,9 @@ export default function Page() {
           {backupNag && (
             <div className="backup-reminder" role="status"><span><b>Tus datos viven solo en este navegador.</b> {lastBackup ? `Hace ${backupAgeDays(lastBackup)} días que no hacés un backup.` : 'Todavía no hiciste ningún backup.'}</span><button className="ghost-button" onClick={() => { downloadBackup(data); markBackup(); setLastBackup(Date.now()) }}>Descargar backup</button><button className="text-button" onClick={() => setSyncOpen(true)}>Guardar en GitHub</button></div>
           )}
-          <section className="welcome-row"><p className="eyebrow">{headerDate}</p>{nameEdit !== null
+          <section className="welcome-row"><div className="welcome-text"><p className="eyebrow">{headerDate}</p>{nameEdit !== null
             ? <form className="name-form" onSubmit={(e) => { e.preventDefault(); setUserName(nameEdit.trim().slice(0, 40)); setNameEdit(null) }}><h1>{greetingFor(hour)},</h1><input autoFocus value={nameEdit} onChange={(e) => setNameEdit(e.target.value)} onBlur={() => { setUserName(nameEdit.trim().slice(0, 40)); setNameEdit(null) }} placeholder="tu nombre" aria-label="Tu nombre" maxLength={40} /></form>
-            : <h1><button className="greeting" onClick={() => setNameEdit(userName)} title="Cambiar tu nombre">{greetingFor(hour)}{userName ? `, ${userName}` : ''}</button>{!userName && <button className="text-button name-ask" onClick={() => setNameEdit('')}>¿Cómo te llamás?</button>}</h1>}</section>
+            : <h1><button className="greeting" onClick={() => setNameEdit(userName)} title="Cambiar tu nombre">{greetingFor(hour)}{userName ? `, ${userName}` : ''}</button>{!userName && <button className="text-button name-ask" onClick={() => setNameEdit('')}>¿Cómo te llamás?</button>}</h1>}</div>{loaded && today && <LevelBadge level={lootSummary.level} />}</section>
 
           <section className={`timer-bar ${running ? 'is-running' : ''}`}>
             <div className="timer-name-wrap">
@@ -811,7 +867,7 @@ export default function Page() {
               <button className={`billable-toggle ${noteOpen || draft.note.trim() ? 'billable-on' : ''}`} onClick={() => setNoteOpen((o) => !o)} aria-pressed={noteOpen} title={draft.note.trim() ? 'Memo de la tarea' : 'Memo: pegá las indicaciones de la tarea o anotá qué hiciste'} aria-label="Memo"><StickyNote /></button>
               {draftCanBill && <button className={`billable-toggle ${draft.billable ? 'billable-on' : ''}`} onClick={() => setDraft({ ...draft, billable: !draft.billable })} aria-pressed={draft.billable} title={draft.billable ? (info.rate > 0 ? `Facturable a ${info.rate} USD/h` : 'Facturable: horas taskeadas en la plataforma') : 'No facturable'} aria-label="Facturable"><DollarSign /></button>}
               <button className={`billable-toggle ${mode.down ? 'billable-on' : ''}`} onClick={() => setMode((m) => ({ ...m, down: !m.down }))} disabled={running} aria-pressed={mode.down} title={mode.down ? 'Cuenta regresiva: tocá para contar hacia arriba' : 'Contando hacia arriba: tocá para usar cuenta regresiva'} aria-label="Modo del timer">{mode.down ? <ArrowDown /> : <ArrowUp />}</button>
-              <span className="timer-clock" aria-live="off">{fmtClock(shown)}</span>
+              <span className="clock-wrap"><span className="timer-clock" aria-live="off">{fmtClock(shown)}</span>{pops.map((id, k) => <span key={id} className="coin-pop" style={{ ['--dx' as string]: `${(k - 1) * 14}px` }}><Sprite name="coin-oro" play scale={2} duration={0.45} /></span>)}</span>
               {!running && draft.name.trim() && !draft.planId && <button className="icon-button" onClick={saveForLater} aria-label="Guardar en el backlog" title="Guardar en el backlog para hacerla después"><ListPlus /></button>}
               <button className={`play-button ${running ? 'stop' : ''}`} onClick={running ? stopTask : startTask} aria-label={running ? 'Terminar y registrar' : 'Empezar'} title={running ? 'Terminar y registrar' : 'Empezar'}>{running ? <Square /> : <Play />}</button>
               {elapsed > 0 && <button className="icon-button" onClick={discardTask} aria-label="Descartar" title="Descartar sin registrar"><X /></button>}
@@ -832,12 +888,14 @@ export default function Page() {
             </button>}
             {running && active.target && <span>Cuenta regresiva de {fmtHours(active.target)}: al llegar a cero se registra sola</span>}
             {running && liveGold > 0 && <span>+US$ {fmtMoney(liveGold)} · {info.rate} USD/h</span>}
+            {running && liveCoins > 0 && <span className="live-coins"><Sprite name="coin-oro" scale={1} /> +{liveCoins} {liveCoins === 1 ? 'moneda' : 'monedas'}</span>}
             {running && info.billing !== 'hora' && <span>{info.billing === 'interno' ? 'Personal: suma tiempo, no plata' : 'Se cobra por pagos: el tiempo te muestra cuánto rinde la hora'}</span>}
             {resourceLinks(info.project, info.client).map((l, i) => <LinkChip key={i} link={l} />)}
             {projectNotes.slice(0, 4).map((n) => <button key={n.id} className="link-chip wiki-chip" onClick={() => openNote(n.id)} title="Nota de la wiki"><NotebookText /> {noteTitle(n)}</button>)}
             {!running && suggestedTags.length > 0 && <span className="tag-suggestions">{suggestedTags.map((t) => <button key={t} onClick={() => addTag(t)}>+ {t}</button>)}</span>}
           </div>
 
+          {loaded && today && <LootPanel summary={lootSummary} setState={setLoot} soundOn={soundOn} />}
           {loaded && <TodayPlatforms rows={todayRows} running={running} onToggleEmpty={(id) => setClients((cur) => cur.map((c) => (c.id === id ? toggleEmpty(c, today) : c)))} onPick={(id) => pickProject(id)} guide={routineGuide} onOpenGuide={openNote} />}
           <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} />
           {loaded && (radarTop.length > 0 || radarAlerts > 0) && <button className="health-banner radar-banner" onClick={() => { setClientsLayout((cur) => ({ layout: 'radar', n: (cur?.n ?? 0) + 1 })); setActiveTab('Plataformas') }}><Radar /><span><b>Radar</b>{radarTop.length > 0 && <small> · para mirar: {radarTop.map((r) => `${r.name}${r.contacts.length ? ` (${r.contacts.length} ${r.contacts.length === 1 ? 'persona' : 'personas'})` : ''}`).join(', ')}</small>}{radarAlerts > 0 && <small> · {radarAlerts} cosa{radarAlerts === 1 ? '' : 's'} para revisar</small>}</span><small>Ver →</small></button>}
@@ -851,15 +909,19 @@ export default function Page() {
               <div className="hero-number">US$ {fmtMoney(monthLive)}</div>
               <div className="carrot-track">
                 <div className="carrot-fill" style={{ width: `${Math.min(100, (monthLive / barTarget) * 100)}%` }} />
-                {steps.map((m, i) => <span key={m} className={`track-step ${monthLive >= m ? 'done' : ''}`} style={{ left: `${(m / barTarget) * 100}%` }}><i /><em className="step-tip">Micro objetivo {i + 1}: US$ {fmtShort(m)}</em></span>)}
-                {nextStep > 0 && <span className="carrot" style={{ left: `${Math.min(100, (nextStep / barTarget) * 100)}%` }}><Carrot /><em className="step-tip">Próximo: US$ {fmtShort(nextStep)}</em></span>}
+                {marks.map((m, i) => {
+                  const done = monthLive >= m.value
+                  const isNext = m === nextMark
+                  const name = i === marks.length - 1 ? 'Meta del mes' : `Micro objetivo ${i + 1}`
+                  return <span key={m.value} className={`track-chest ${done ? 'done' : ''} ${isNext ? 'next' : ''}`} style={{ left: `${Math.min(100, (m.value / barTarget) * 100)}%`, ['--tier' as string]: TIER_COLOR[m.tier] }}><Sprite name={chestSprite(m)} scale={isNext ? 2 : 1} frame={done ? 3 : 0} /><em className="step-tip">{name}: US$ {fmtShort(m.value)}{done ? ' · cofre ganado' : isNext ? ' · el próximo cofre' : ''}</em></span>
+                })}
               </div>
               <div className="step-labels" aria-hidden="true">
                 {steps.map((m) => <span key={m} className={monthLive >= m ? 'done' : ''} style={{ left: `${(m / barTarget) * 100}%` }}>{fmtShort(m)}</span>)}
                 {stats.monthTarget > 0 && <span className="step-end" style={{ left: '100%' }}>{fmtShort(stats.monthTarget)}</span>}
               </div>
               <div className="card-foot">
-                {nextStep > 0 ? <span>Faltan <b>US$ {fmtShort(Math.ceil((nextStep - monthLive) * 100) / 100)}</b> para llegar a {fmtShort(nextStep)}</span> : stats.monthTarget ? <span><b>¡Meta del mes cumplida!</b></span> : <span>Con una meta vas a ver micro objetivos en esta barra.</span>}
+                {nextStep > 0 ? <span>Faltan <b>US$ {fmtShort(Math.ceil((nextStep - monthLive) * 100) / 100)}</b> para el próximo cofre, en {fmtShort(nextStep)}</span> : stats.monthTarget ? <span><b>¡Meta del mes cumplida!</b></span> : <span>Con una meta vas a ver micro objetivos en esta barra.</span>}
                 <span>Hoy US$ {fmtMoney(stats.todayGold + liveGold)}</span>
               </div>
               {payments.some((p) => p.paid) && <div className="card-foot"><span>Cobrado en {monthName} <b>US$ {fmtMoney(stats.monthCollected)}</b></span>{stats.monthEarned > 0 && <span>{stats.monthCollected >= stats.monthEarned ? 'Al día' : `Falta cobrar US$ ${fmtShort(Math.round(stats.monthEarned - stats.monthCollected))}`}</span>}</div>}
@@ -870,11 +932,13 @@ export default function Page() {
                 <div><strong>{streak}</strong><span>{streak === 1 ? 'día de racha' : 'días de racha'}</span></div>
               </div>
               {today && <ActivityGrid secsByDay={stats.secsByDay} today={today} liveSecs={elapsed} />}
+              {loaded && today && <div className="streak-guard" title="Como el protector de racha de Duolingo: un día sin registrar gasta una gema sola y no perdés ni la racha ni una vida">
+                <Sprite name="gem-azul" scale={2} />
+                <span>{lootSummary.wallet.gems > 0 ? <><b>{lootSummary.wallet.gems} {lootSummary.wallet.gems === 1 ? 'gema protege' : 'gemas protegen'}</b> tu racha</> : <>Sin gemas: un día sin registrar corta la racha y cuesta una vida</>}</span>
+              </div>}
               <div className="card-foot"><span>{workedToday ? <>Hoy <b>{fmtHours(stats.todaySeconds + elapsed)}</b></> : streak > 0 ? 'Registrá algo hoy para no perder la racha' : 'Registrá una tarea para empezar tu racha'}</span></div>
             </article>
           </section>
-
-          {loaded && today && <LootPanel summary={lootSummary} state={loot} setState={setLoot} soundOn={soundOn} restDate={restDate} streak={stats.streak} />}
 
           <section className="workspace-grid single">
             <article className="panel">

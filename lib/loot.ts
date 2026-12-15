@@ -1,23 +1,29 @@
-// Recompensas por registrar tiempo: monedas, cofres, misiones del día y niveles.
+// Recompensas por registrar tiempo: monedas, cofres, misiones del día, vidas, gemas y niveles.
 //
 // Diseño (recompensa variable, Skinner / Sapolsky): al terminar una tarea hay ~50 % de probabilidad de premio, la máxima
-// incertidumbre; con premio seguro o muy probable el efecto baja. El premio base (monedas por tiempo y por dejar la tarea
-// bien anotada) es seguro y chico; lo que engancha es el premio extra, de tamaño y rareza variables.
+// incertidumbre; con premio seguro o muy probable el efecto baja. El premio base (1 moneda por dólar ganado, o por cada
+// 5 minutos si la tarea no se cobra) es seguro; lo que engancha es el premio extra, de tamaño y rareza variables.
+//
+// Vidas y gemas, como en Duolingo: cada día sin registrar perdés una vida (de 5) y cada día que registrás recuperás una.
+// Sin vidas no caen cofres. Una gema es un protector de racha: si un día no registrás, se gasta sola y no perdés ni la
+// racha ni la vida.
 //
 // Todo se DERIVA de las tareas con una semilla por id: recargar la página no cambia el resultado ni deja "volver a tirar".
-// Lo único que se guarda es lo que decidís vos (cofres abiertos, misiones reclamadas, días de descanso).
+// Lo único que se guarda es lo que pasó y no se puede recalcular (cofres abiertos, misiones reclamadas, días protegidos,
+// cofres de las metas del mes).
 import type { Task } from './game'
 import type { SpriteName } from './sprites'
 
 export type Tier = 'comun' | 'poco' | 'raro' | 'epico' | 'legendario'
-export const TIERS: { id: Tier; label: string; weight: number; chest: SpriteName | null; coins: [number, number]; gemChance: number; stars: [number, number]; heartChance: number }[] = [
-  { id: 'comun', label: 'Común', weight: 55, chest: null, coins: [3, 8], gemChance: 0, stars: [0, 0], heartChance: 0 },
-  { id: 'poco', label: 'Poco común', weight: 25, chest: 'chest-verde', coins: [12, 24], gemChance: 0.25, stars: [0, 0], heartChance: 0.05 },
-  { id: 'raro', label: 'Raro', weight: 13, chest: 'chest-azul', coins: [30, 70], gemChance: 0.55, stars: [0, 1], heartChance: 0.1 },
-  { id: 'epico', label: 'Épico', weight: 6, chest: 'chest-roja', coins: [80, 150], gemChance: 1, stars: [1, 2], heartChance: 0.25 },
-  { id: 'legendario', label: 'Legendario', weight: 1, chest: 'chestgold-roja', coins: [200, 400], gemChance: 1, stars: [3, 3], heartChance: 1 },
+export const TIERS: { id: Tier; label: string; weight: number; chest: SpriteName | null; coins: [number, number]; gems: number; gemChance: number; stars: [number, number] }[] = [
+  { id: 'comun', label: 'Común', weight: 55, chest: null, coins: [5, 15], gems: 0, gemChance: 0, stars: [0, 0] },
+  { id: 'poco', label: 'Poco común', weight: 25, chest: 'chest-verde', coins: [15, 35], gems: 1, gemChance: 0.3, stars: [0, 0] },
+  { id: 'raro', label: 'Raro', weight: 13, chest: 'chest-azul', coins: [40, 90], gems: 1, gemChance: 0.65, stars: [0, 1] },
+  { id: 'epico', label: 'Épico', weight: 6, chest: 'chest-roja', coins: [100, 200], gems: 1, gemChance: 1, stars: [1, 2] },
+  { id: 'legendario', label: 'Legendario', weight: 1, chest: 'chestgold-roja', coins: [250, 500], gems: 2, gemChance: 1, stars: [3, 3] },
 ]
 export const tierInfo = (t: Tier) => TIERS.find((x) => x.id === t)!
+export const tierRank = (t: Tier) => TIERS.findIndex((x) => x.id === t)
 
 /** Probabilidad de premio por tarea: 50 % es donde más engancha la incertidumbre. */
 export const DROP_CHANCE = 0.5
@@ -27,6 +33,7 @@ export const PITY = 4
 export const MIN_DROP_SECONDS = 300
 /** Probabilidad de "golpe de suerte": el premio sale triplicado. */
 export const CRIT_CHANCE = 0.08
+export const MAX_HEARTS = 5
 
 // ---- azar determinista ----
 
@@ -67,6 +74,19 @@ function rollTier(r: () => number, seconds: number): Tier {
   return 'comun'
 }
 
+// ---- fechas ----
+
+export function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T12:00:00`)
+  d.setDate(d.getDate() + n)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function mondayOf(date: string): string {
+  const d = new Date(`${date}T12:00:00`)
+  return addDays(date, -((d.getDay() + 6) % 7))
+}
+
 // ---- gemas ----
 
 export const GEM_SHAPES = ['gem', 'gemrect', 'gemdiamond'] as const
@@ -74,49 +94,54 @@ export const GEM_COLORS = ['azul', 'rosa', 'verde', 'rojo'] as const
 export type GemId = `${(typeof GEM_SHAPES)[number]}-${(typeof GEM_COLORS)[number]}`
 export const ALL_GEMS: GemId[] = GEM_SHAPES.flatMap((s) => GEM_COLORS.map((c) => `${s}-${c}` as GemId))
 
-// ---- premios ----
+// ---- monedas seguras ----
 
-export type DropSource = 'tarea' | 'misiones'
-/** Premio de una tarea o de las misiones. Sin cofre: monedas al instante. Con cofre: queda para abrir. */
-export type Drop = { id: string; tier: Tier; date: string; source: DropSource; chest: boolean; coins: number; crit: boolean }
-export type Contents = { coins: number; crit: boolean; gem: GemId | null; stars: number; hearts: number }
+/**
+ * Monedas que va dando el tiempo: 1 por dólar ganado; si la tarea no se cobra, 1 cada 5 minutos (hasta 30).
+ * Es lo que saltan del reloj mientras corre el timer.
+ */
+export function coinsSoFar(seconds: number, amount: number): number {
+  if (amount > 0) return Math.floor(amount)
+  return Math.min(30, Math.floor(seconds / 300))
+}
 
-/** Monedas seguras de una tarea: 1 cada 5 min (hasta 30), +2 si dejaste una nota, +1 si cargaste el Task ID, +3 por la primera del día. */
-export function taskCoins(t: Pick<Task, 'seconds' | 'note' | 'ref'>, firstOfDay: boolean): number {
-  const mins = Math.floor(t.seconds / 60)
-  let c = Math.min(30, Math.floor(mins / 5))
+/** Monedas seguras de una tarea: las del tiempo, +2 si dejaste una nota, +1 si cargaste el Task ID, +3 por la primera del día. */
+export function taskCoins(t: Pick<Task, 'seconds' | 'note' | 'ref'> & { amount?: number }, firstOfDay: boolean): number {
+  let c = coinsSoFar(t.seconds, t.amount ?? 0)
   if (t.note?.trim()) c += 2
   if (t.ref?.trim()) c += 1
-  if (firstOfDay && mins >= 1) c += 3
+  if (firstOfDay && t.seconds >= 60) c += 3
   return c
 }
 
-function mondayOf(date: string): string {
-  const d = new Date(`${date}T12:00:00`)
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
-  return d.toISOString().slice(0, 10)
-}
+// ---- premios ----
+
+export type DropSource = 'tarea' | 'misiones' | 'meta'
+/** Premio de una tarea, de las misiones o de una meta del mes. Sin cofre: monedas al instante. Con cofre: queda para abrir. */
+export type Drop = { id: string; tier: Tier; date: string; source: DropSource; chest: boolean; coins: number; crit: boolean }
+export type Contents = { coins: number; crit: boolean; gems: GemId[]; stars: number }
 
 const byTime = (a: Task, b: Task) => a.date.localeCompare(b.date) || a.id - b.id
 
-/** Premio de una tarea según su id (sin el piso de mala suerte: eso depende de las tareas anteriores). */
-function rollDrop(t: Task, force: boolean): Drop | null {
+function rollDrop(t: Task, force: boolean, chestsAllowed: boolean): Drop | null {
   const r = rng(`tarea:${t.id}`)
   const hit = r() < DROP_CHANCE
   if (!hit && !force) return null
-  const tier = rollTier(r, t.seconds)
-  const info = tierInfo(tier)
-  const chest = info.chest !== null && tier !== 'poco'
+  let tier = rollTier(r, t.seconds)
   const crit = r() < CRIT_CHANCE
-  const coins = chest ? 0 : between(r, info.coins) * (crit ? 3 : 1)
+  // Sin vidas no caen cofres: lo que iba a ser un cofre llega como un puñado de monedas.
+  if (!chestsAllowed && tier !== 'comun') tier = 'poco'
+  const chest = tierInfo(tier).chest !== null && tier !== 'poco'
+  const coins = chest ? 0 : between(r, tierInfo(tier).coins) * (crit ? 3 : 1)
   return { id: `t:${t.id}`, tier, date: t.date, source: 'tarea', chest, coins, crit: chest ? false : crit }
 }
 
 /**
  * Monedas seguras y premios de todas las tareas, en orden cronológico. `maxWeeklyHours` (0 = sin techo): pasado el techo
- * de la semana ya no hay monedas ni premios, para que el juego no empuje a trabajar de más.
+ * de la semana ya no hay monedas ni premios, para que el juego no empuje a trabajar de más. `noChestDays`: días que
+ * arrancaste sin vidas.
  */
-export function lootFromTasks(tasks: Task[], maxWeeklyHours = 0): { baseCoins: number; drops: Drop[]; rested: Set<number> } {
+export function lootFromTasks(tasks: Task[], maxWeeklyHours = 0, noChestDays: Set<string> = new Set()): { baseCoins: number; drops: Drop[]; rested: Set<number> } {
   const sorted = [...tasks].sort(byTime)
   const seenDays = new Set<string>()
   const weekSecs = new Map<string, number>()
@@ -133,7 +158,7 @@ export function lootFromTasks(tasks: Task[], maxWeeklyHours = 0): { baseCoins: n
     if (maxWeeklyHours > 0 && before >= maxWeeklyHours * 3600) { rested.add(t.id); continue }
     baseCoins += taskCoins(t, first)
     if (t.seconds < MIN_DROP_SECONDS) continue
-    const drop = rollDrop(t, misses >= PITY)
+    const drop = rollDrop(t, misses >= PITY, !noChestDays.has(t.date))
     if (drop) { drops.push(drop); misses = 0 } else misses++
   }
   return { baseCoins, drops, rested }
@@ -145,15 +170,28 @@ export function openChest(drop: Pick<Drop, 'id' | 'tier'>): Contents {
   const r = rng(`cofre:${drop.id}`)
   const crit = r() < CRIT_CHANCE
   const coins = between(r, info.coins) * (crit ? 3 : 1)
-  let gem: GemId | null = null
+  const gems: GemId[] = []
   if (r() < info.gemChance) {
     const shape = drop.tier === 'epico' || drop.tier === 'legendario' ? 'gemdiamond' : drop.tier === 'raro' ? 'gemrect' : 'gem'
-    gem = `${shape}-${GEM_COLORS[Math.floor(r() * GEM_COLORS.length)]}`
+    for (let i = 0; i < info.gems; i++) gems.push(`${i === 0 ? shape : 'gem'}-${GEM_COLORS[Math.floor(r() * GEM_COLORS.length)]}`)
   }
   // Estrellas: siempre en épico y legendario; en raro, 4 de cada 10 cofres.
   const stars = info.stars[1] === 0 ? 0 : info.stars[0] > 0 || r() < 0.4 ? between(r, info.stars) : 0
-  const hearts = r() < info.heartChance ? 1 : 0
-  return { coins, crit, gem, stars, hearts }
+  return { coins, crit, gems, stars }
+}
+
+/**
+ * Cofres de las metas del mes (antes, la zanahoria): uno por cada micro objetivo que pasaste y uno legendario por la meta.
+ * El último micro objetivo da un épico; los demás, uno raro.
+ */
+export function milestoneMarks(steps: number[], target: number): { value: number; tier: Tier }[] {
+  if (target <= 0) return []
+  const marks = [...steps.filter((s) => s < target), target]
+  return marks.map((value, i) => ({ value, tier: i === marks.length - 1 ? 'legendario' : i === marks.length - 2 ? 'epico' : 'raro' }))
+}
+
+export function milestoneDrops(month: string, earned: number, steps: number[], target: number, date: string): Drop[] {
+  return milestoneMarks(steps, target).flatMap((m, i) => (earned < m.value ? [] : [{ id: `m:${month}:${i}`, tier: m.tier, date, source: 'meta' as const, chest: true, coins: 0, crit: false }]))
 }
 
 // ---- misiones del día ----
@@ -172,7 +210,7 @@ const QUEST_POOL: QuestDef[] = [
 ]
 
 export const QUESTS_PER_DAY = 3
-export const QUEST_COINS = 5
+export const QUEST_COINS = 10
 
 export type Quest = { id: QuestId; key: string; label: string; target: number; progress: number; done: boolean; claimed: boolean; unit?: (n: number) => string }
 
@@ -203,10 +241,10 @@ export function questStatus(date: string, tasks: Task[], claimed: string[] = [])
 export const LEVEL_TITLES: { from: number; title: string }[] = [
   { from: 1, title: 'Novato' }, { from: 3, title: 'Tasker' }, { from: 5, title: 'Pro' }, { from: 8, title: 'Veterano' }, { from: 12, title: 'Leyenda' },
 ]
-const XP_STEP = 40
+const XP_STEP = 100
 export type Level = { n: number; title: string; xp: number; from: number; to: number; pct: number }
 
-/** Nivel n arranca en 40·(n−1)² XP (la XP es todo lo ganado en monedas, lo gastes o no). */
+/** Nivel n arranca en 100·(n−1)² XP (la XP es todo lo ganado en monedas). */
 export function levelFor(xp: number): Level {
   const n = Math.floor(Math.sqrt(Math.max(0, xp) / XP_STEP)) + 1
   const from = XP_STEP * (n - 1) ** 2
@@ -215,19 +253,88 @@ export function levelFor(xp: number): Level {
   return { n, title, xp, from, to, pct: Math.round(((xp - from) / (to - from)) * 100) }
 }
 
-// ---- estado guardado y resumen ----
+// ---- estado guardado ----
 
-/** Lo único que se guarda: cofres abiertos, misiones reclamadas y días de descanso (cada uno gasta un corazón). */
-export type LootState = { opened: string[]; claimed: string[]; rests: string[] }
-export const EMPTY_LOOT: LootState = { opened: [], claimed: [], rests: [] }
+/**
+ * Lo que se guarda: cofres abiertos, misiones reclamadas, días protegidos con una gema (`shields`), cofres de metas
+ * (`extra`), desde cuándo cuentan las vidas (`since`) y hasta qué día ya se repasaron los días sin registrar (`settled`).
+ */
+export type LootState = { opened: string[]; claimed: string[]; shields: string[]; extra: Drop[]; since?: string; settled?: string }
+export const EMPTY_LOOT: LootState = { opened: [], claimed: [], shields: [], extra: [] }
 
 export function migrateLoot(raw: unknown): LootState {
-  const r = (raw ?? {}) as Partial<LootState>
+  const r = (raw ?? {}) as Partial<LootState> & { rests?: unknown }
   const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
-  return { opened: list(r.opened), claimed: list(r.claimed), rests: list(r.rests) }
+  const extra = Array.isArray(r.extra) ? r.extra.filter((d): d is Drop => !!d && typeof (d as Drop).id === 'string' && typeof (d as Drop).tier === 'string') : []
+  // `rests` (versión anterior: días salvados con un corazón) pasan a ser días protegidos.
+  const shields = [...new Set([...list(r.shields), ...list(r.rests)])].sort()
+  return {
+    opened: list(r.opened), claimed: list(r.claimed), shields, extra,
+    ...(typeof r.since === 'string' ? { since: r.since } : {}),
+    ...(typeof r.settled === 'string' ? { settled: r.settled } : {}),
+  }
 }
 
-export type Wallet = { coins: number; gems: Partial<Record<GemId, number>>; stars: number; hearts: number }
+// ---- vidas ----
+
+/**
+ * Vidas día por día desde `since`: cada día con tareas suma una (hasta 5), cada día protegido queda igual y cada día sin
+ * registrar resta una. `atStart` = vidas al empezar cada día; `hearts` = vidas ahora (hoy cuenta si ya registraste).
+ */
+export function livesFor(activeDates: Set<string>, shields: Set<string>, since: string, today: string): { hearts: number; atStart: Map<string, number>; lost: string[] } {
+  const atStart = new Map<string, number>()
+  const lost: string[] = []
+  let h = MAX_HEARTS
+  for (let d = since; d <= today; d = addDays(d, 1)) {
+    atStart.set(d, h)
+    if (activeDates.has(d)) h = Math.min(MAX_HEARTS, h + 1)
+    else if (d < today && !shields.has(d)) { h = Math.max(0, h - 1); lost.push(d) }
+  }
+  return { hearts: h, atStart, lost }
+}
+
+/** Gemas encontradas en cofres abiertos (la colección; gastarlas como protector no las saca del álbum). */
+function gemsFound(drops: Drop[], opened: string[]): Partial<Record<GemId, number>> {
+  const out: Partial<Record<GemId, number>> = {}
+  for (const d of drops) {
+    if (!d.chest || !opened.includes(d.id)) continue
+    for (const g of openChest(d).gems) out[g] = (out[g] ?? 0) + 1
+  }
+  return out
+}
+
+/**
+ * Repasa los días que pasaron desde la última visita: a cada día sin tareas le pone una gema de protector mientras
+ * haya gemas libres. La primera vez sólo marca el arranque (no castiga el pasado). Devuelve el mismo objeto si no cambia nada.
+ */
+export function settleDays(tasks: Task[], state: LootState, today: string): LootState {
+  const yesterday = addDays(today, -1)
+  if (!state.since) return { ...state, since: today, settled: yesterday }
+  if (state.settled && state.settled >= yesterday) return state
+  const active = new Set(tasks.map((t) => t.date))
+  const drops = [...lootFromTasks(tasks).drops, ...questChests(tasks), ...state.extra]
+  let free = Object.values(gemsFound(drops, state.opened)).reduce((a, b) => a + (b ?? 0), 0) - state.shields.length
+  const shields = [...state.shields]
+  const from = addDays(state.settled ?? addDays(state.since, -1), 1)
+  for (let d = from < state.since ? state.since : from; d <= yesterday; d = addDays(d, 1)) {
+    if (active.has(d) || shields.includes(d) || free <= 0) continue
+    shields.push(d)
+    free--
+  }
+  return { ...state, shields, settled: yesterday }
+}
+
+// ---- resumen ----
+
+function questChests(tasks: Task[]): Drop[] {
+  const out: Drop[] = []
+  for (const date of new Set(tasks.map((t) => t.date))) {
+    if (questStatus(date, tasks).every((q) => q.done)) out.push({ id: `q:${date}`, tier: 'poco', date, source: 'misiones', chest: true, coins: 0, crit: false })
+  }
+  return out
+}
+
+export type Wallet = { coins: number; stars: number; hearts: number; gems: number; found: Partial<Record<GemId, number>> }
 export type LootSummary = {
   drops: Drop[]
   /** Cofres sin abrir, los más raros primero. */
@@ -238,48 +345,47 @@ export type LootSummary = {
   quests: Quest[]
   /** Con las 3 misiones de hoy hechas hay un cofre. */
   questsAllDone: boolean
+  /** Hoy arrancaste sin vidas: no caen cofres hasta mañana. */
+  noChestsToday: boolean
   rested: Set<number>
 }
 
 export function summarize(tasks: Task[], state: LootState, today: string, maxWeeklyHours = 0): LootSummary {
-  const { baseCoins, drops: taskDrops, rested } = lootFromTasks(tasks, maxWeeklyHours)
+  const active = new Set(tasks.map((t) => t.date))
+  const lives = livesFor(active, new Set(state.shields), state.since ?? today, today)
+  const noChestDays = new Set([...lives.atStart].filter(([, h]) => h === 0).map(([d]) => d))
+  const { baseCoins, drops: taskDrops, rested } = lootFromTasks(tasks, maxWeeklyHours, noChestDays)
 
-  // Cofre por cumplir las 3 misiones de un día.
-  const questDrops: Drop[] = []
-  for (const date of new Set(tasks.map((t) => t.date))) {
-    if (questStatus(date, tasks).every((q) => q.done)) questDrops.push({ id: `q:${date}`, tier: 'poco', date, source: 'misiones', chest: true, coins: 0, crit: false })
-  }
-  const drops = [...taskDrops, ...questDrops].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  const seen = new Set<string>()
+  const drops = [...taskDrops, ...questChests(tasks), ...state.extra]
+    .filter((d) => (seen.has(d.id) ? false : (seen.add(d.id), true)))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
 
-  const wallet: Wallet = { coins: baseCoins, gems: {}, stars: 0, hearts: 0 }
+  const found = gemsFound(drops, state.opened)
+  const wallet: Wallet = { coins: baseCoins, stars: 0, hearts: lives.hearts, gems: 0, found }
   for (const d of drops) {
     if (!d.chest) { wallet.coins += d.coins; continue }
     if (!state.opened.includes(d.id)) continue
     const c = openChest(d)
     wallet.coins += c.coins
     wallet.stars += c.stars
-    wallet.hearts += c.hearts
-    if (c.gem) wallet.gems[c.gem] = (wallet.gems[c.gem] ?? 0) + 1
   }
   // Misiones reclamadas: sólo valen si de verdad estaban cumplidas.
   for (const key of state.claimed) {
     const [date] = key.split(':')
     if (questStatus(date, tasks).some((q) => q.key === key && q.done)) { wallet.coins += QUEST_COINS; wallet.stars += 1 }
   }
-  wallet.hearts = Math.max(0, wallet.hearts - state.rests.length)
+  wallet.gems = Math.max(0, Object.values(found).reduce((a, b) => a + (b ?? 0), 0) - state.shields.length)
 
-  const order = (d: Drop) => TIERS.findIndex((t) => t.id === d.tier)
-  const pending = drops.filter((d) => d.chest && !state.opened.includes(d.id)).sort((a, b) => order(b) - order(a) || b.date.localeCompare(a.date))
+  const pending = drops.filter((d) => d.chest && !state.opened.includes(d.id)).sort((a, b) => tierRank(b.tier) - tierRank(a.tier) || b.date.localeCompare(a.date))
   const quests = questStatus(today, tasks, state.claimed)
-  return { drops, pending, wallet, xp: wallet.coins, level: levelFor(wallet.coins), quests, questsAllDone: quests.every((q) => q.done), rested }
-}
-
-/** Un corazón salva un día sin registrar: sólo días pasados sin tareas, que no estén ya salvados. */
-export function canRest(date: string, today: string, taskDates: Set<string>, state: LootState, hearts: number): boolean {
-  return hearts > 0 && date < today && !taskDates.has(date) && !state.rests.includes(date)
+  return {
+    drops, pending, wallet, xp: wallet.coins, level: levelFor(wallet.coins), quests, questsAllDone: quests.every((q) => q.done),
+    noChestsToday: noChestDays.has(today), rested,
+  }
 }
 
 /** Premio inmediato de una tarea recién registrada (si lo hubo), para el festejo. Mira el estado después de sumarla. */
-export function dropOfTask(tasksAfter: Task[], taskId: number, maxWeeklyHours = 0): Drop | null {
-  return lootFromTasks(tasksAfter, maxWeeklyHours).drops.find((d) => d.id === `t:${taskId}`) ?? null
+export function dropOfTask(tasksAfter: Task[], taskId: number, state: LootState, today: string, maxWeeklyHours = 0): Drop | null {
+  return summarize(tasksAfter, state, today, maxWeeklyHours).drops.find((d) => d.id === `t:${taskId}`) ?? null
 }

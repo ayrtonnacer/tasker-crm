@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../game'
-import { ALL_GEMS, DROP_CHANCE, EMPTY_LOOT, PITY, canRest, levelFor, lootFromTasks, migrateLoot, openChest, questStatus, questsFor, rng, summarize, taskCoins } from '../loot'
+import { ALL_GEMS, DROP_CHANCE, EMPTY_LOOT, MAX_HEARTS, PITY, addDays, coinsSoFar, levelFor, livesFor, lootFromTasks, migrateLoot, milestoneDrops, openChest, questStatus, questsFor, rng, settleDays, summarize, taskCoins } from '../loot'
 
 const task = (id: number, over: Partial<Task> = {}): Task => ({
   id, name: 't', client: 'C', project: 'P', projectId: null, seconds: 1800, billable: false, rate: 0, amount: 0, currency: 'USD', color: '#000', tags: [], date: '2026-03-02', long: false, ...over,
@@ -16,9 +16,11 @@ describe('azar determinista', () => {
 })
 
 describe('monedas seguras', () => {
-  it('1 cada 5 min, con tope, y bonus por anotar bien', () => {
-    expect(taskCoins({ seconds: 1800 }, false)).toBe(6)
-    expect(taskCoins({ seconds: 99999 }, false)).toBe(30)
+  it('1 por dólar ganado; sin cobro, 1 cada 5 min con tope', () => {
+    expect(coinsSoFar(1800, 12.7)).toBe(12)
+    expect(coinsSoFar(1800, 0)).toBe(6)
+    expect(coinsSoFar(99999, 0)).toBe(30)
+    expect(taskCoins({ seconds: 1800, amount: 10 }, false)).toBe(10)
     expect(taskCoins({ seconds: 1800, note: 'hice X', ref: 'abc' }, false)).toBe(9)
     expect(taskCoins({ seconds: 1800 }, true)).toBe(9)
     expect(taskCoins({ seconds: 20 }, false)).toBe(0)
@@ -57,8 +59,9 @@ describe('premio al terminar una tarea', () => {
     const d = { id: 't:1', tier: 'epico' as const }
     expect(openChest(d)).toEqual(openChest(d))
     const gems = new Set<string>()
-    for (let i = 0; i < 200; i++) { const g = openChest({ id: `t:${i}`, tier: 'legendario' }).gem; if (g) gems.add(g) }
+    for (let i = 0; i < 200; i++) openChest({ id: `t:${i}`, tier: 'legendario' }).gems.forEach((g) => gems.add(g))
     expect([...gems].every((g) => ALL_GEMS.includes(g as never))).toBe(true)
+    expect(openChest({ id: 't:1', tier: 'legendario' }).gems).toHaveLength(2)
     const avg = (tier: 'poco' | 'epico') => Array.from({ length: 100 }, (_, i) => openChest({ id: `x${i}`, tier }).coins).reduce((a, b) => a + b, 0) / 100
     expect(avg('epico')).toBeGreaterThan(avg('poco'))
   })
@@ -84,10 +87,10 @@ describe('misiones del día', () => {
 describe('nivel', () => {
   it('sube con la raíz de la XP', () => {
     expect(levelFor(0).n).toBe(1)
-    expect(levelFor(40).n).toBe(2)
-    expect(levelFor(160).n).toBe(3)
-    expect(levelFor(160).title).toBe('Tasker')
-    expect(levelFor(20).pct).toBe(50)
+    expect(levelFor(100).n).toBe(2)
+    expect(levelFor(400).n).toBe(3)
+    expect(levelFor(400).title).toBe('Tasker')
+    expect(levelFor(50).pct).toBe(50)
   })
 })
 
@@ -106,24 +109,72 @@ describe('resumen', () => {
     const s = summarize(ts, { ...EMPTY_LOOT, opened: ['t:999999'], claimed: ['2026-03-02:tareas'] }, date)
     expect(s.wallet.coins).toBe(summarize(ts, EMPTY_LOOT, date).wallet.coins)
   })
-  it('los corazones se gastan en días de descanso', () => {
-    const heartsDrop = Array.from({ length: 400 }, (_, i) => `t:${100 + i}`)
-    const many2 = Array.from({ length: 400 }, (_, i) => task(100 + i, { date: `2025-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}` }))
-    const all = summarize(many2, { ...EMPTY_LOOT, opened: heartsDrop }, date).wallet.hearts
-    expect(all).toBeGreaterThan(0)
-    const spent = summarize(many2, { ...EMPTY_LOOT, opened: heartsDrop, rests: ['2026-03-01'] }, date).wallet.hearts
-    expect(spent).toBe(all - 1)
-  })
-  it('sólo se puede descansar un día pasado, sin tareas y con corazones', () => {
-    const dates = new Set(['2026-03-01'])
-    expect(canRest('2026-02-28', '2026-03-02', dates, EMPTY_LOOT, 1)).toBe(true)
-    expect(canRest('2026-03-01', '2026-03-02', dates, EMPTY_LOOT, 1)).toBe(false)
-    expect(canRest('2026-03-02', '2026-03-02', dates, EMPTY_LOOT, 1)).toBe(false)
-    expect(canRest('2026-02-28', '2026-03-02', dates, EMPTY_LOOT, 0)).toBe(false)
-    expect(canRest('2026-02-28', '2026-03-02', dates, { ...EMPTY_LOOT, rests: ['2026-02-28'] }, 1)).toBe(false)
-  })
   it('migrateLoot tolera datos viejos o rotos', () => {
     expect(migrateLoot(undefined)).toEqual(EMPTY_LOOT)
-    expect(migrateLoot({ opened: ['a', 3], claimed: 'x' })).toEqual({ opened: ['a'], claimed: [], rests: [] })
+    expect(migrateLoot({ opened: ['a', 3], claimed: 'x' })).toEqual({ ...EMPTY_LOOT, opened: ['a'] })
+    // Los días salvados con corazón de la versión anterior pasan a ser días protegidos.
+    expect(migrateLoot({ rests: ['2026-01-02'], shields: ['2026-01-01'] }).shields).toEqual(['2026-01-01', '2026-01-02'])
+  })
+})
+
+describe('vidas y gemas (como Duolingo)', () => {
+  const since = '2026-03-01'
+  it('cada día sin registrar resta una vida; registrar suma una, hasta 5', () => {
+    const active = new Set(['2026-03-01', '2026-03-05'])
+    const l = livesFor(active, new Set(), since, '2026-03-05')
+    // 02, 03, 04 sin registrar: 5 → 2; el 05 registraste: 3.
+    expect(l.atStart.get('2026-03-05')).toBe(2)
+    expect(l.hearts).toBe(3)
+    expect(l.lost).toEqual(['2026-03-02', '2026-03-03', '2026-03-04'])
+  })
+  it('hoy todavía no cuenta como día perdido', () => {
+    expect(livesFor(new Set(), new Set(), since, since).hearts).toBe(MAX_HEARTS)
+  })
+  it('un día protegido con gema no resta vida', () => {
+    const l = livesFor(new Set(), new Set(['2026-03-01']), since, '2026-03-02')
+    expect(l.hearts).toBe(MAX_HEARTS)
+  })
+  it('nunca baja de 0', () => {
+    expect(livesFor(new Set(), new Set(), since, addDays(since, 20)).hearts).toBe(0)
+  })
+  it('sin vidas al empezar el día no caen cofres', () => {
+    const today = addDays(since, 10)
+    const ts = Array.from({ length: 60 }, (_, i) => task(70000 + i * 17, { date: today, seconds: 7000 }))
+    const s = summarize(ts, { ...EMPTY_LOOT, since }, today)
+    expect(s.noChestsToday).toBe(true)
+    expect(s.drops.filter((d) => d.source === 'tarea').some((d) => d.chest)).toBe(false)
+  })
+  it('la primera vez sólo marca el arranque', () => {
+    const st = settleDays([], EMPTY_LOOT, '2026-03-10')
+    expect(st).toEqual({ ...EMPTY_LOOT, since: '2026-03-10', settled: '2026-03-09' })
+    expect(settleDays([], st, '2026-03-10')).toBe(st)
+  })
+  it('los días sin registrar gastan gemas libres como protector', () => {
+    // Un cofre legendario abierto trae 2 gemas.
+    const extra = [{ id: 'm:2026-02:0', tier: 'legendario' as const, date: '2026-02-28', source: 'meta' as const, chest: true, coins: 0, crit: false }]
+    const st = { ...EMPTY_LOOT, extra, opened: ['m:2026-02:0'], since: '2026-03-01', settled: '2026-03-01' }
+    const ts = [task(1, { date: '2026-03-01' }), task(2, { date: '2026-03-03' })]
+    const next = settleDays(ts, st, '2026-03-06')
+    // 02 y 04 sin registrar (el 03 sí): 2 gemas → 02 y 04 protegidos; el 05 ya no tiene gema.
+    expect(next.shields).toEqual(['2026-03-02', '2026-03-04'])
+    expect(next.settled).toBe('2026-03-05')
+    const s = summarize(ts, next, '2026-03-06')
+    expect(s.wallet.gems).toBe(0)
+    expect(s.wallet.found).not.toEqual({})
+    expect(s.wallet.hearts).toBe(MAX_HEARTS - 1)
+  })
+})
+
+describe('cofres de las metas del mes', () => {
+  it('uno por micro objetivo pasado y legendario por la meta', () => {
+    const d = milestoneDrops('2026-03', 760, [250, 500, 750], 1000, '2026-03-20')
+    expect(d.map((x) => x.tier)).toEqual(['raro', 'raro', 'epico'])
+    expect(milestoneDrops('2026-03', 1000, [250, 500, 750], 1000, '2026-03-28').at(-1)!.tier).toBe('legendario')
+    expect(milestoneDrops('2026-03', 1000, [], 0, '2026-03-28')).toEqual([])
+  })
+  it('cuentan en el resumen cuando están guardados', () => {
+    const extra = milestoneDrops('2026-03', 300, [250], 1000, '2026-03-20')
+    const s = summarize([], { ...EMPTY_LOOT, extra }, '2026-03-20')
+    expect(s.pending.map((d) => d.id)).toEqual(['m:2026-03:0'])
   })
 })
