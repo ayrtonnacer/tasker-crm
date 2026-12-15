@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { availability, emptyWeeks, trialStatus } from '@/lib/stack'
 import { AlertTriangle, BookPlus, Target, NotebookText, Radar as RadarIcon, Check, ChevronDown, ChevronRight, ExternalLink, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
 import {
   BILLING_LABEL,
@@ -13,6 +14,12 @@ import {
   clientStatus,
   NO_CLIENT,
   PAY_METHODS,
+  PLATFORM_ROLES,
+  AI_POLICIES,
+  OTHERS_POLICIES,
+  type PlatformRole,
+  type AiPolicy,
+  type OthersPolicy,
   PAYMENT_KIND_LABEL,
   PERSONAL,
   PERSONAL_FILTER,
@@ -89,7 +96,7 @@ type Props = {
   layoutRequest?: { layout: 'clientes' | 'postulaciones' | 'radar'; n: number } | null
 }
 
-type ClientDraft = { id?: string; name: string; color: string; url: string; status: ClientStatus; notes: string; links: Link[]; since: string; payer: string; payMethod: string; payDay: string }
+type ClientDraft = { id?: string; name: string; color: string; url: string; status: ClientStatus; notes: string; links: Link[]; since: string; payer: string; payMethod: string; payDay: string; role: PlatformRole | ''; ai: AiPolicy | ''; others: OthersPolicy | ''; tracker: string; trialUntil: string; trialHours: string }
 type ProjectDraft = { id?: string; name: string; clientId: string; billing: Billing; rate: string; price: string; color: string; status: ProjectStatus; links: Link[] }
 type PaymentDraft = { projectId: string; label: string; amount: string; date: string }
 
@@ -185,7 +192,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
 
   // ---- clientes ----
   function newClient() {
-    setClientDraft({ name: '', color: PALETTE[clients.length % PALETTE.length], status: 'vista', url: '', notes: '', links: [{ label: '', url: '' }], since: dateKey(), payer: '', payMethod: '', payDay: '' })
+    setClientDraft({ name: '', color: PALETTE[clients.length % PALETTE.length], status: 'vista', url: '', notes: '', links: [{ label: '', url: '' }], since: dateKey(), payer: '', payMethod: '', payDay: '', role: '', ai: '', others: '', tracker: '', trialUntil: '', trialHours: '' })
     setError('')
   }
 
@@ -196,7 +203,9 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
     if (clients.some((c) => c.id !== clientDraft.id && c.name.toLowerCase() === name.toLowerCase())) return setError(`Ya existe una plataforma llamada “${name}”.`)
     const links = cleanLinks(clientDraft.links, linkNames)
     const url = clientDraft.url.trim() ? normalizeUrl(clientDraft.url) : ''
-    const data = { name, color: clientDraft.color, status: clientDraft.status, url, notes: clientDraft.notes.trim(), links, since: clientDraft.since, payer: clientDraft.payer.trim(), payMethod: clientDraft.payMethod, payDay: clientDraft.payDay.trim() }
+    const data = { name, color: clientDraft.color, status: clientDraft.status, url, notes: clientDraft.notes.trim(), links, since: clientDraft.since, payer: clientDraft.payer.trim(), payMethod: clientDraft.payMethod, payDay: clientDraft.payDay.trim(),
+      role: clientDraft.role || undefined, ai: clientDraft.ai || undefined, others: clientDraft.others || undefined, tracker: clientDraft.tracker.trim() || undefined,
+      trial: clientDraft.trialUntil && parseAmount(clientDraft.trialHours) > 0 ? { until: clientDraft.trialUntil, minHours: parseAmount(clientDraft.trialHours) } : undefined }
     if (clientDraft.id) {
       const old = clients.find((c) => c.id === clientDraft.id)
       setClients((cur) => cur.map((c) => (c.id === clientDraft.id ? { ...c, ...data } : c)))
@@ -211,7 +220,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
   }
 
   function editClient(c: Client) {
-    setClientDraft({ id: c.id, name: c.name, color: c.color, url: c.url ?? '', status: clientStatus(c), notes: c.notes ?? '', links: c.links?.length ? c.links : [{ label: '', url: '' }], since: c.since ?? '', payer: c.payer ?? '', payMethod: c.payMethod ?? '', payDay: c.payDay ?? '' })
+    setClientDraft({ id: c.id, name: c.name, color: c.color, url: c.url ?? '', status: clientStatus(c), notes: c.notes ?? '', links: c.links?.length ? c.links : [{ label: '', url: '' }], since: c.since ?? '', payer: c.payer ?? '', payMethod: c.payMethod ?? '', payDay: c.payDay ?? '', role: c.role ?? '', ai: c.ai ?? '', others: c.others ?? '', tracker: c.tracker ?? '', trialUntil: c.trial?.until ?? '', trialHours: c.trial ? String(c.trial.minHours) : '' })
     setError('')
   }
 
@@ -419,6 +428,22 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
               <label>Página para ingresar<input value={clientDraft.url} onChange={(e) => setClientDraft({ ...clientDraft, url: e.target.value })} placeholder="app.outlier.ai/login" inputMode="url" /><small className="field-help">El link que usás para entrar a trabajar. Queda como botón en la ficha y en la lista.</small></label>
               <div className="field"><span>Etapa</span><div className="segmented small wrap">{STATUSES.map((s) => <button type="button" key={s.id} title={s.help} className={clientStatus(clientDraft) === s.id ? 'seg-on' : ''} onClick={() => setClientDraft({ ...clientDraft, status: s.id })}>{s.label}</button>)}</div><small className="field-help">{STATUSES.find((s) => s.id === clientStatus(clientDraft))!.help}</small></div>
               <label>En la plataforma desde<input type="date" value={clientDraft.since} onChange={(e) => setClientDraft({ ...clientDraft, since: e.target.value })} /></label>
+              <div className="field"><span>Rol en tu stack</span><div className="segmented small wrap"><button type="button" className={!clientDraft.role ? 'seg-on' : ''} onClick={() => setClientDraft({ ...clientDraft, role: '' })}>Sin rol</button>{PLATFORM_ROLES.map((r) => <button type="button" key={r.id} title={r.help} className={clientDraft.role === r.id ? 'seg-on' : ''} onClick={() => setClientDraft({ ...clientDraft, role: r.id })}>{r.label}</button>)}</div><small className="field-help">{PLATFORM_ROLES.find((r) => r.id === clientDraft.role)?.help ?? 'Earner: tu motor. Ancla: volumen estable. Unicornio: esporádica y cara.'}</small></div>
+              <div className="field"><span>Reglas del contrato</span>
+                <div className="modal-fields two">
+                  <select value={clientDraft.ai} onChange={(e) => setClientDraft({ ...clientDraft, ai: e.target.value as AiPolicy | '' })} aria-label="Uso de IA"><option value="">Uso de IA…</option>{AI_POLICIES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select>
+                  <select value={clientDraft.others} onChange={(e) => setClientDraft({ ...clientDraft, others: e.target.value as OthersPolicy | '' })} aria-label="Otras plataformas"><option value="">Otras plataformas…</option>{OTHERS_POLICIES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select>
+                </div>
+                <input value={clientDraft.tracker} onChange={(e) => setClientDraft({ ...clientDraft, tracker: e.target.value })} placeholder="Registro de horas: Hubstaff, Insightful, capturas cada minuto…" aria-label="Registro de horas" maxLength={80} />
+                <small className="field-help">Se muestran al empezar el día, para no mezclar las reglas de una con otra. El detalle va en la guía “Reglas de cada plataforma” de la wiki.</small>
+              </div>
+              <div className="field"><span>Objetivo y fecha de salida</span>
+                <div className="modal-fields two">
+                  <span className="rate-input"><input inputMode="decimal" value={clientDraft.trialHours} onChange={(e) => setClientDraft({ ...clientDraft, trialHours: e.target.value })} placeholder="5" aria-label="Horas por semana mínimas" /><span>h/sem</span></span>
+                  <input type="date" value={clientDraft.trialUntil} onChange={(e) => setClientDraft({ ...clientDraft, trialUntil: e.target.value })} aria-label="Fecha de salida" />
+                </div>
+                <small className="field-help">Ej.: “si para esa fecha no me da 5 horas por semana, la dejo”. Al llegar la fecha, el semáforo te dice si cumplió.</small>
+              </div>
               <div className="field"><span>Cómo te pagan</span>
                 <div className="modal-fields two">
                   <select value={clientDraft.payMethod} onChange={(e) => setClientDraft({ ...clientDraft, payMethod: e.target.value })} aria-label="Método de pago"><option value="">Método…</option>{PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}</select>
@@ -512,7 +537,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                   <button className="client-open" onClick={() => setSheetId(client.id)} title="Ver ficha de la plataforma">
                     <i className="client-avatar" style={{ color: client.color }}>{client.name.slice(0, 1).toUpperCase()}</i>
                     <div className="client-title">
-                      <strong>{client.name}<span className={`status-pill status-${status}`}>{STATUSES.find((s) => s.id === status)!.label}</span></strong>
+                      <strong>{client.name}<span className={`status-pill status-${status}`}>{STATUSES.find((s) => s.id === status)!.label}</span>{client.role && <span className="role-pill" title={PLATFORM_ROLES.find((r) => r.id === client.role)!.help}>{PLATFORM_ROLES.find((r) => r.id === client.role)!.label}</span>}</strong>
                       <span>{items.length} proyecto{items.length === 1 ? '' : 's'}{projectStatus ? ` ${filterLabel(projectStatus)}${items.length === 1 ? '' : 's'}` : ''} · {fmtHours(tot.seconds)} · US$ {fmtMoney(tot.amount)}{rateRange(items)}{status === 'activo' && (() => { const d = idleDays(tot.tasks); return d >= IDLE_DAYS ? <> · <span className="idle-hint" title="¿Pasarla a En pausa?">{Number.isFinite(d) ? `sin taskear hace ${d} días` : 'sin tareas registradas'}</span></> : null })()}</span>
                     </div>
                   </button>
@@ -574,6 +599,9 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 <div><dt>Etapa</dt><dd>{STATUSES.find((s) => s.id === status)!.help}</dd></div>
                 <div><dt>En la plataforma desde</dt><dd>{sheet.since ? fmtDate(sheet.since) : first ? fmtDate(first) : <span className="muted">—</span>}</dd></div>
                 <div><dt>Última vez que taskeaste</dt><dd>{last ? fmtDate(last) : <span className="muted">Nunca</span>}</dd></div>
+                {sheet.role && <div><dt>Rol</dt><dd><b>{PLATFORM_ROLES.find((r) => r.id === sheet.role)!.label}</b> · {PLATFORM_ROLES.find((r) => r.id === sheet.role)!.help}</dd></div>}
+                {(sheet.ai || sheet.others || sheet.tracker) && <div><dt>Reglas</dt><dd>{[AI_POLICIES.find((a) => a.id === sheet.ai)?.label, OTHERS_POLICIES.find((a) => a.id === sheet.others)?.label, sheet.tracker].filter(Boolean).join(' · ')}</dd></div>}
+                {(() => { const tr = trialStatus(sheet, tot.tasks, dateKey()); return tr ? <div><dt>Fecha de salida</dt><dd>{tr.due ? (tr.met ? 'Cumplió' : 'No cumplió') : `Faltan ${tr.daysLeft} días`}: {String(tr.avg).replace('.', ',')} h por semana de {String(tr.minHours).replace('.', ',')} ({sheet.trial!.until.split('-').reverse().join('/')})</dd></div> : null })()}
                 <div><dt>Cómo te pagan</dt><dd>{[sheet.payDay, sheet.payMethod, sheet.payer ? `figura como “${sheet.payer}”` : ''].filter(Boolean).join(' · ') || <span className="muted">Sin cargar: editá la ficha</span>}</dd></div>
               </dl>
 
@@ -585,6 +613,8 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 <div title="Lo ganado ÷ todas las horas en la plataforma, también las que no pagan"><span>Tarifa efectiva{fin.effectiveRate > 0 && !fin.effectiveIsReal ? ' (est.)' : ''}</span><strong>{fin.effectiveRate > 0 ? `US$ ${fmtShort(fin.effectiveRate)}/h` : '—'}</strong></div>
                 <div title="Tiempo no facturable: assessments, onboarding sin pago, esperas de tareas"><span>Tiempo sin pago</span><strong>{fmtHours(fin.unpaidSeconds)}</strong></div>
                 <div title="Horas trabajadas después del último pago registrado"><span>Esperando pago</span><strong>{fin.awaiting > 0 ? `US$ ${fmtShort(fin.awaiting)}` : '—'}</strong></div>
+                {(() => { const av = availability(sheet, tot.tasks, dateKey()); return <div title={`Días con tareas (${av.worked}) contra días que entraste y no había (${av.empty}), en 30 días. Marcalos con “Sin tareas” en Inicio.`}><span>Días con tareas</span><strong>{av.pct === null ? '—' : `${av.pct}%`}</strong></div> })()}
+                {(() => { const ew = emptyWeeks(tot.tasks, sheet.since || first || '', dateKey()); return <div title="Semanas sin ninguna tarea en los últimos 3 meses (desde que estás en la plataforma)"><span>Semanas sin tareas</span><strong>{ew.total ? `${ew.empty} de ${ew.total}` : '—'}</strong></div> })()}
                 <div><span>Por cobrar (presupuestos)</span><strong>US$ {fmtShort(Math.round(tot.pending * 100) / 100)}</strong></div>
               </div>
 

@@ -74,7 +74,7 @@ export function weeklyReview({ health, clients, projects, payments, plan, contac
     },
     {
       id: 'pagos', title: 'Pagos', go: 'pagos',
-      detail: unpaid.length ? 'Confirmá cuáles llegaron y reclamá los atrasados.' : 'No hay pagos pendientes.',
+      detail: `${unpaid.length ? 'Confirmá cuáles llegaron y reclamá los atrasados.' : 'No hay pagos pendientes.'} Retirá el saldo de las billeteras y pasá los dólares a tu cuenta en USD (hay 20 días hábiles para ingresarlos).`,
       count: unpaid.length, items: unpaid.slice(0, 5).map((p) => `${p.label} · US$ ${p.amount}`),
     },
     {

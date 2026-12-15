@@ -48,6 +48,9 @@ import { ideaFromSignal } from '@/lib/content'
 import { parseCapture } from '@/lib/capture'
 import { reviewDue, weeklyReview, WEEKDAYS as REVIEW_DAYS, type StepAction } from '@/lib/review'
 import { ReviewModal } from '@/components/tracker/review-modal'
+import { TodayPlatforms } from '@/components/tracker/today-platforms'
+import { todayOrder, toggleEmpty } from '@/lib/stack'
+import { findGuide } from '@/lib/guides'
 import { ActivityGrid } from '@/components/tracker/activity-grid'
 import { ClientsView } from '@/components/tracker/clients-view'
 import { PaymentsView } from '@/components/tracker/payments-view'
@@ -366,6 +369,8 @@ export default function Page() {
   }, [clients, contacts, signals, today])
   const radarTop = useMemo(() => radarRanking({ clients, contacts, signals, today: today || dateKey() }).filter((r) => !r.mine && r.score > 0).slice(0, 3), [clients, contacts, signals, today])
   const reviewSteps = useMemo(() => weeklyReview({ health, clients, projects, payments, plan, contacts, signals, settings, today: today || dateKey() }), [health, clients, projects, payments, plan, contacts, signals, settings, today])
+  const todayRows = useMemo(() => (today ? todayOrder(clients, projects, tasks, today) : []), [clients, projects, tasks, today])
+  const routineGuide = useMemo(() => { const n = findGuide(wiki, 'rutina'); return n ? { id: n.id, title: noteTitle(n) } : null }, [wiki])
   const reviewIsDue = !!today && reviewDue(lastReview, today, settings.reviewDay)
   const reviewPending = reviewSteps.reduce((n, s) => n + s.count, 0)
   function goFromReview(where: StepAction) {
@@ -817,6 +822,7 @@ export default function Page() {
             {!running && suggestedTags.length > 0 && <span className="tag-suggestions">{suggestedTags.map((t) => <button key={t} onClick={() => addTag(t)}>+ {t}</button>)}</span>}
           </div>
 
+          {loaded && <TodayPlatforms rows={todayRows} running={running} onToggleEmpty={(id) => setClients((cur) => cur.map((c) => (c.id === id ? toggleEmpty(c, today) : c)))} onPick={(id) => pickProject(id)} guide={routineGuide} onOpenGuide={openNote} />}
           <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} />
           {loaded && (radarTop.length > 0 || radarAlerts > 0) && <button className="health-banner radar-banner" onClick={() => { setClientsLayout((cur) => ({ layout: 'radar', n: (cur?.n ?? 0) + 1 })); setActiveTab('Plataformas') }}><Radar /><span><b>Radar</b>{radarTop.length > 0 && <small> · para mirar: {radarTop.map((r) => `${r.name}${r.contacts.length ? ` (${r.contacts.length} ${r.contacts.length === 1 ? 'persona' : 'personas'})` : ''}`).join(', ')}</small>}{radarAlerts > 0 && <small> · {radarAlerts} cosa{radarAlerts === 1 ? '' : 's'} para revisar</small>}</span><small>Ver →</small></button>}
           {loaded && reviewIsDue && (contacts.length + signals.length + clients.length + plan.length > 0) && <button className="health-banner review-banner" onClick={() => setReviewOpen(true)}><CalendarCheck /><span><b>Toca la revisión semanal</b> <small>· {reviewPending > 0 ? `${reviewPending} cosa${reviewPending === 1 ? '' : 's'} para mirar` : 'unos 20 minutos'}: semáforo, gente, mercado, postulaciones, pagos y backlog</small></span><small>Empezar →</small></button>}

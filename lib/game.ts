@@ -47,10 +47,46 @@ export function clientStatus(c: { status?: ClientStatus } | null | undefined): S
 export const IDLE_DAYS = 14
 
 /** Plataforma. payer = nombre con que aparece el pago (ej. Outlier paga como “Scale AI, Inc.”); payDay = cuándo pagan; url = la página donde entrás a trabajar. */
-export type Client = { id: string; name: string; color: string; links?: Link[]; notes?: string; status?: ClientStatus; contact?: string; email?: string; since?: string; payer?: string; payMethod?: string; payDay?: string; url?: string }
+export type Client = {
+  id: string; name: string; color: string; links?: Link[]; notes?: string; status?: ClientStatus; contact?: string; email?: string; since?: string; payer?: string; payMethod?: string; payDay?: string; url?: string
+  /** Para qué la tenés en tu stack (ver PLATFORM_ROLES). */
+  role?: PlatformRole
+  /** Reglas del contrato que conviene tener a la vista: uso de IA, si permite otras plataformas y con qué registra las horas. */
+  ai?: AiPolicy
+  others?: OthersPolicy
+  tracker?: string
+  /** Objetivo y fecha de salida: si para `until` no te da `minHours` por semana, se sugiere dejarla. */
+  trial?: { until: string; minHours: number }
+  /** Días (AAAA-MM-DD) en que entraste y no había tareas: mide qué tan confiable es el volumen. */
+  emptyDays?: string[]
+}
+
+/**
+ * Rol de la plataforma en tu stack: Ancla = volumen estable aunque pague menos; Earner = tu motor, buena tarifa y volumen
+ * variable; Unicornio = proyectos expertos y esporádicos, suben el promedio pero no se presupuestan.
+ */
+export type PlatformRole = 'earner' | 'ancla' | 'unicornio'
+export const PLATFORM_ROLES: { id: PlatformRole; label: string; help: string }[] = [
+  { id: 'earner', label: 'Earner', help: 'Tu motor principal: buena tarifa, volumen variable' },
+  { id: 'ancla', label: 'Ancla', help: 'Volumen estable para cuando lo demás se seca; paga menos' },
+  { id: 'unicornio', label: 'Unicornio', help: 'Proyectos expertos y esporádicos: suben el promedio, no se presupuestan' },
+]
+
+export type AiPolicy = 'no' | 'gramatica' | 'si'
+export const AI_POLICIES: { id: AiPolicy; label: string }[] = [
+  { id: 'no', label: 'IA prohibida' },
+  { id: 'gramatica', label: 'IA sólo para gramática' },
+  { id: 'si', label: 'IA permitida' },
+]
+export type OthersPolicy = 'si' | 'limitado' | 'no'
+export const OTHERS_POLICIES: { id: OthersPolicy; label: string }[] = [
+  { id: 'si', label: 'Permite otras plataformas' },
+  { id: 'limitado', label: 'Limita otras plataformas' },
+  { id: 'no', label: 'Exclusiva' },
+]
 
 /** Cómo te llega la plata: se usa para sugerir el método al registrar un pago. */
-export const PAY_METHODS = ['Airtm', 'PayPal', 'Payoneer', 'Wise', 'Transferencia', 'Otro']
+export const PAY_METHODS = ['Airtm', 'Deel', 'PayPal', 'Payoneer', 'Stripe', 'Wise', 'Transferencia', 'Otro']
 
 export type LinkKind = 'slack' | 'meet' | 'doc' | 'manual' | 'pago' | 'plataforma' | 'otro'
 
@@ -190,9 +226,17 @@ export const SIGNAL_KINDS: { id: SignalKind; label: string; tone: 1 | 0 | -1; he
 ]
 export type Signal = { id: string; date: string; kind: SignalKind; platform?: string; title: string; url?: string; note?: string; contactId?: string }
 
-export type Settings = { rateFloor: number; weeklyHours: number; minProcesses: number; reviewDay: number /* 0 = domingo */; newsFeeds: { url: string; label: string }[] /* feeds RSS/Atom propios */; anthropicNews: boolean }
+export type Settings = {
+  rateFloor: number; weeklyHours: number; minProcesses: number; reviewDay: number /* 0 = domingo */; newsFeeds: { url: string; label: string }[] /* feeds RSS/Atom propios */; anthropicNews: boolean
+  /** Gastos fijos por mes en US$: para la prueba de supervivencia (¿si perdés la plataforma principal, cubrís los gastos?). 0 = sin cargar. */
+  fixedCosts: number
+  /** Techo de horas por semana para no quemarte (0 = sin techo). */
+  maxWeeklyHours: number
+  /** Tope anual de facturación en US$ (ej. el de tu categoría de monotributo pasado a dólares). 0 = no avisa. */
+  taxCap: number
+}
 /** rateFloor: US$/h por debajo de los que una plataforma no conviene (0 = sin piso). weeklyHours: horas por semana que querés trabajar (0 = sin meta). */
-export const DEFAULT_SETTINGS: Settings = { rateFloor: 15, weeklyHours: 30, minProcesses: 3, reviewDay: 0, newsFeeds: [], anthropicNews: true }
+export const DEFAULT_SETTINGS: Settings = { rateFloor: 15, weeklyHours: 30, minProcesses: 3, reviewDay: 0, newsFeeds: [], anthropicNews: true, fixedCosts: 0, maxWeeklyHours: 0, taxCap: 0 }
 
 /** Proyecto. clientId null = sin cliente. rate = USD/h (hora) o USD por entrega (entrega). price = total (fijo). */
 export type Project = { id: string; name: string; clientId: string | null; rate: number; color: string; billing?: Billing; price?: number; status?: ProjectStatus; links?: Link[]; history?: { status: ProjectStatus; date: string }[] /* cada cambio de etapa, con su fecha */; rateChanges?: { from: number; to: number; date: string }[] /* cambios de tarifa por hora, con su fecha */ }

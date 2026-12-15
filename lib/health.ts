@@ -1,6 +1,7 @@
 // ¿Es momento de buscar otra plataforma? Junta las señales de tus ingresos en un semáforo. Funciones puras.
 import { IDLE_DAYS, MIN_ACCOUNTS, clientStatus, paymentClientId, paymentKind, projectStatus, type Client, type Payment, type Project, type Settings, type Task } from './game'
-import { CONCENTRATION_LIMIT, concentration } from './finance'
+import { CONCENTRATION_LIMIT, clientTasks } from './finance'
+import { lastWeekHours, overlaps, survival, trialStatus, unpaidWork, yearIncome } from './stack'
 import { addDays, daysBetween, entrySeconds, openProcesses, statusDate } from './pipeline'
 import { radarRanking, staleContacts, troubledPlatforms } from './radar'
 import type { Contact, Signal as RadarSignal } from './game'
@@ -29,6 +30,8 @@ const WAIT_ALERT = 7
 const LATE_PAYMENT = 14
 const MIN_RATE_SECONDS = 2 * 3600
 const EXAM_ALERT = 7
+/** Días de trabajo sin cobrar a partir de los que avisa (los pagos suelen ser semanales o quincenales). */
+const UNPAID_ALERT = 21
 
 type Input = { clients: Client[]; projects: Project[]; tasks: Task[]; payments: Payment[]; today: string; settings: Settings; contacts?: Contact[]; radar?: RadarSignal[] }
 
@@ -115,9 +118,76 @@ export function incomeHealth({ clients, projects, tasks, payments, today, settin
     }
   }
 
-  // 6. Demasiado de una sola plataforma.
-  const top = concentration(clients, projects, tasks, payments, today, 90)[0]
-  if (top && top.pct > CONCENTRATION_LIMIT) signals.push({ id: 'concentracion', level: 'warn', title: `${top.pct}% de lo que ganaste en 90 días viene de ${top.name}`, detail: 'Si se cae, se cae casi todo.', todo: 'Sumar una plataforma para repartir ingresos' })
+  // 6. Demasiado de una sola plataforma: alerta si además, sin ella, no cubrís tus gastos fijos (prueba de supervivencia).
+  const surv = survival(clients, projects, tasks, payments, today, settings.fixedCosts ?? 0)
+  if (surv && surv.top.pct > CONCENTRATION_LIMIT && surv.covers !== true) {
+    signals.push({
+      id: 'concentracion',
+      level: 'warn',
+      title: `${surv.top.pct}% de lo que ganaste en 90 días viene de ${surv.top.name}`,
+      detail: surv.covers === false
+        ? `Sin ${surv.top.name} te quedarían unos US$ ${num(Math.round(surv.monthlyRest))} por mes y tus gastos fijos son US$ ${num(settings.fixedCosts)}. Si se cae, no llegás.`
+        : 'Si se cae, se cae casi todo. Cargá tus gastos fijos abajo para saber si con el resto llegás.',
+      todo: 'Sumar una plataforma para repartir ingresos',
+      guide: 'sequia',
+    })
+  }
+
+  // 6b. Un solo timer a la vez: horas facturables que se pisan (la misma hora cobrada dos veces).
+  const over = overlaps(tasks, addDays(today, -29), today)
+  if (over.length) {
+    const o = over[0]
+    signals.push({
+      id: 'superpuestas',
+      level: 'bad',
+      title: `${over.length} registro${over.length === 1 ? '' : 's'} con horas superpuestas en 30 días`,
+      detail: `Por ejemplo el ${o.date.split('-').reverse().join('/')}: “${o.a.name}” (${o.a.client}) y “${o.b.name}” (${o.b.client}) se pisan ${o.minutes} min. Facturar la misma hora a dos plataformas es causa de descuento y de baja: corregí las horas en Tareas.`,
+      guide: 'reglas',
+    })
+  }
+
+  // 6c. Techo de horas: cansado bajás calidad, y con baja calidad perdés los proyectos buenos.
+  if ((settings.maxWeeklyHours ?? 0) > 0) {
+    const week = lastWeekHours(tasks, today)
+    if (week > settings.maxWeeklyHours) signals.push({ id: 'techo', level: 'warn', title: `Trabajaste ${num(week)} h en 7 días y tu techo es ${settings.maxWeeklyHours} h`, detail: 'Seis meses constantes rinden más que tres a fondo y después quemado. Tu puntaje de calidad es lo que te da acceso a los proyectos mejor pagos.' })
+  }
+
+  // 6d. Plataformas a prueba: el objetivo y la fecha de salida que te pusiste antes de sumarlas.
+  for (const c of clients) {
+    if (!['activo', 'pausado'].includes(clientStatus(c))) continue
+    const t = trialStatus(c, clientTasks(c, projects, tasks), today)
+    if (!t?.due) continue
+    signals.push(t.met
+      ? { id: `prueba-${c.id}`, level: 'info', title: `${c.name} pasó la prueba: ${num(t.avg)} h por semana (pediste ${num(t.minHours)})`, detail: 'Llegó la fecha de salida y cumplió. Sacale la fecha de la ficha o poné otra.' }
+      : { id: `prueba-${c.id}`, level: 'warn', title: `${c.name} no cumplió tu objetivo: ${num(t.avg)} h por semana y pediste ${num(t.minHours)}`, detail: 'Llegó la fecha de salida que le pusiste. Dejarla también es una opción: el tiempo que te saca lo podés poner en una que rinda.', todo: `Decidir si dejo ${c.name}` })
+  }
+
+  // 6e. Reglas del contrato: si una plataforma limita trabajar en otras y tenés otras con trabajo.
+  for (const c of clients.filter((x) => clientStatus(x) === 'activo' && (x.others === 'limitado' || x.others === 'no'))) {
+    const rest = working.filter((w) => w.id !== c.id)
+    if (rest.length) signals.push({ id: `exclusiva-${c.id}`, level: 'info', title: `${c.name} ${c.others === 'no' ? 'pide exclusividad' : 'limita otras plataformas'} y trabajás en ${rest.map((w) => w.name).join(', ')}`, detail: 'Releé esa cláusula del contrato y, si no está clara, preguntá por escrito cómo la interpretan.', guide: 'reglas' })
+  }
+
+  // 6e'. Composición del stack: un Earner que paga bien y un Ancla para cuando se seca (sólo si ya les pusiste rol).
+  const active = clients.filter((c) => clientStatus(c) === 'activo')
+  if (active.some((c) => c.role)) {
+    const has = (r: string) => active.some((c) => c.role === r)
+    if (!has('ancla')) signals.push({ id: 'stack-ancla', level: 'info', title: 'No tenés una plataforma Ancla', detail: 'Es la de volumen estable, aunque pague menos: la que abrís cuando tu Earner está sin tareas.', todo: 'Postularme a una plataforma Ancla', guide: 'checklist-plataforma' })
+    if (!has('earner')) signals.push({ id: 'stack-earner', level: 'info', title: 'No tenés una plataforma Earner', detail: 'Es tu motor: buena tarifa y volumen. Sin ella dependés de lo esporádico o de lo que paga poco.', todo: 'Postularme a un rol de buena tarifa (código, experto)', guide: 'checklist-plataforma' })
+  }
+
+  // 6f. Saldo sin cobrar: si te desactivan la cuenta, es lo primero que se pierde.
+  for (const c of clients) {
+    const u = unpaidWork(c, projects, tasks, payments, today)
+    if (u && u.days > UNPAID_ALERT) signals.push({ id: `cobrar-${c.id}`, level: 'warn', title: `${c.name}: US$ ${num(u.amount)} trabajados sin cobrar desde hace ${u.days} días`, detail: 'Es lo trabajado después del último pago que registraste. Si ya te pagaron, registralo en Pagos; si no, reclamalo.', todo: `Revisar el pago de ${c.name}`, guide: 'cobros' })
+  }
+
+  // 6g. Tope anual de facturación (monotributo u otro régimen).
+  if ((settings.taxCap ?? 0) > 0) {
+    const y = yearIncome(tasks, payments, today)
+    const pct = Math.round((y.amount / settings.taxCap) * 100)
+    if (pct >= 80) signals.push({ id: 'tope', level: pct >= 100 ? 'bad' : 'warn', title: `Facturaste el ${pct}% de tu tope anual en 12 meses`, detail: `US$ ${num(Math.round(y.amount))}${y.real ? ' cobrados' : ' estimados por horas'} de US$ ${num(settings.taxCap)}. Hablalo con tu contador antes de pasarte: recategorizar o cambiar de régimen.`, todo: 'Consultar con el contador por el tope de facturación', guide: 'cobros' })
+  }
 
   // 7. Postulaciones que llevan demasiado esperando: preguntá.
   for (const p of projects.filter((x) => projectStatus(x) === 'espera')) {

@@ -164,6 +164,29 @@ Treinta minutos por semana que mantienen todo vivo sin pensar.
 
 ---
 
+## Fase 9: Estructura del stack (según el Mapa de supervivencia y la Guía)
+
+Sale de los dos documentos de diciembre y noviembre de 2026. Lo que ya cubría el semáforo (cuentas con trabajo, sequía de 14 días, horas contra la meta, tarifa efectiva contra el piso, pagos atrasados, menos de 3 postulaciones) quedó igual.
+
+- [x] Rol de cada plataforma en el stack: Earner, Ancla o Unicornio (`Client.role`). Se elige en la ficha y se ve como chip en la lista. El semáforo sugiere un Ancla o un Earner si te falta, pero sólo cuando ya usás roles.
+- [x] Reglas del contrato en la ficha: uso de IA, si permite otras plataformas y con qué registra horas (`ai`, `others`, `tracker`). Si una limita otras plataformas y trabajás en otras, el semáforo avisa. El detalle va en la guía `reglas`.
+- [x] Objetivo y fecha de salida (`Client.trial`): "si para esa fecha no me da N horas por semana, la dejo". Al llegar la fecha, el semáforo dice si cumplió.
+- [x] Rutina de la mañana en Inicio, "Por dónde empezar hoy":
+  - Muestra las plataformas activas de la que mejor paga a la que menos, con sus reglas a la vista.
+  - Botones Entrar y Taskear, este último elige el proyecto en el timer.
+  - "Sin tareas" marca el día (`Client.emptyDays`). Si ninguna tiene tareas, sugiere aprender o descansar.
+- [x] Volumen confiable en la ficha: porcentaje de días con tareas (contra los días marcados sin tareas) y semanas sin tareas en los últimos 3 meses.
+- [x] Un solo timer a la vez: el semáforo se pone en rojo con horas facturables superpuestas en 30 días.
+- [x] Techo de horas por semana (`Settings.maxWeeklyHours`) para no quemarte.
+- [x] Prueba de supervivencia (`Settings.fixedCosts`): la concentración arriba del 60% sólo avisa si, sin esa plataforma, no cubrís tus gastos fijos (o si todavía no los cargaste).
+- [x] Saldo sin cobrar: trabajo de más de 21 días después del último pago registrado de esa plataforma.
+- [x] Tope anual de facturación (`Settings.taxCap`, por ejemplo el de tu categoría de monotributo en US$): avisa al 80% de lo cobrado en 12 meses.
+- [x] Revisión semanal, paso de pagos: retirar el saldo de las billeteras y pasar los dólares a la cuenta en USD (hay 20 días hábiles).
+- [x] Guías nuevas en la wiki: `reglas`, `cobros` y `rutina`.
+- [x] Métodos de pago Deel y Stripe.
+- [ ] Vos: importar el Mapa y la Guía a la wiki (Wiki → Importar, o una nota por sección) con las etiquetas `reglas`, `cobros`, `rutina`, `sequia` y `assessments`, para que los botones "Guía" abran tu texto.
+- [ ] Vos: cargar rol, reglas y fecha de salida en cada plataforma, y en el semáforo tus gastos fijos, techo y tope.
+
 ## Decisiones tuyas (antes o durante)
 
 1. **Día de la revisión semanal:** se propone el domingo.

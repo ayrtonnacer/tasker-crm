@@ -1212,3 +1212,20 @@ button.goal-compact:hover { background: var(--soft); }
 .content-grabado { color: #2f6fb0; background: rgba(47,111,176,.12); }
 .content-publicado { color: var(--ok, #448361); background: rgba(68,131,97,.12); }
 .content-view .quick-add { margin-bottom: 4px; }
+
+/* Stack: rol de la plataforma y rutina de la mañana */
+.role-pill { margin-left: 6px; border-radius: 4px; padding: 1px 6px; font-size: calc(11px * var(--fs)); font-weight: 500; color: var(--muted); border: 1px solid var(--line); }
+.today-platforms { margin-bottom: 16px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; background: var(--surface); }
+.today-platforms .panel-heading { margin-bottom: 4px; }
+.today-platforms ol { list-style: none; margin: 0; padding: 0; }
+.today-platforms li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.today-platforms li:first-child { border-top: 0; }
+.today-platforms li.is-empty { opacity: .55; }
+.today-platforms li.is-next .tp-name b { text-decoration: underline; text-decoration-color: var(--ok, #448361); text-underline-offset: 3px; }
+.today-platforms .tp-name { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.today-platforms .tp-name small { color: var(--muted); }
+.today-platforms .tp-ok { color: var(--ok, #448361) !important; }
+.today-platforms .tp-rules { flex-basis: 100%; }
+.today-platforms .ghost-button.seg-on { background: var(--soft); }
+.today-platforms .ghost-button svg { width: 14px; height: 14px; }
+@media (max-width: 640px) { .today-platforms li { flex-wrap: wrap; } }
