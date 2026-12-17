@@ -1,83 +1,114 @@
-# Análisis de MVP: qué es imprescindible, qué sobra y cómo seguir
+# Análisis de MVP: qué es imprescindible, qué sobra y qué se cambió
 
-Base: `docs/PLAN.md` (las cinco preguntas del CRM), `CLAUDE.md`, el código y el estado de hoy (build, typecheck y 158 tests en verde). **No probé la app con tus datos reales**: lo que sigue sobre qué se usa y qué no son hipótesis a validar, no hechos.
+Base: `docs/PLAN.md`, `CLAUDE.md`, el código y **un recorrido pantalla por pantalla con datos realistas de un tasker**: 2 plataformas con cuenta (Outlier, Alignerr), 2 en proceso (Mercor con examen, DataAnnotation), 40 días de tareas, payouts, backlog, una persona y dos señales en el radar, una nota en la wiki y una idea de contenido. Los datos no son los tuyos. Lo que sigue sobre **uso** (qué abrís de verdad) sigue siendo hipótesis. Lo que sigue sobre **pantallas** (qué se repite, qué se rompe, qué satura) está visto.
 
-## 1. Para qué existe (y la vara para decidir)
+## 1. La vara
 
-Sos un tasker que quiere **ganar más y no depender de una sola plataforma**. El CRM tiene que ayudarte a:
+Sos un tasker que quiere **ganar más y no depender de una sola plataforma**. Cada función tiene que ayudar a contestar al menos una de estas preguntas:
 
-1. Saber qué hacer ahora.
-2. Saber cuánto ganaste de verdad (y cuánto te deben).
-3. Saber si tenés que buscar otra plataforma.
-4. Encontrar la próxima oportunidad antes de necesitarla.
-5. Cuidar lo que ya tenés (topes de horas, tope anual, tarifa vs. piso).
+1. ¿Qué hago ahora?
+2. ¿Cuánto gané de verdad y cuánto me deben?
+3. ¿Tengo que buscar otra plataforma?
+4. ¿Dónde está la próxima oportunidad?
+5. ¿Estoy cuidando lo que tengo (piso de tarifa, horas, tope anual)?
 
-**Vara:** una función es imprescindible si, sin ella, una de esas cinco preguntas no se puede contestar. Si solo hace más agradable la app, es deseable. Si no responde a ninguna, sobra.
+- **Imprescindible:** sin ella, una de esas preguntas no tiene respuesta.
+- **Importante:** la respuesta llega igual, pero peor.
+- **Deseable:** sólo hace la app más agradable.
+- **Fuera de foco:** no contesta ninguna de las cinco.
 
-## 2. Inventario con veredicto
+## 2. Veredicto por función
 
-| Función | Responde a | Veredicto |
-|---|---|---|
-| Timer + tareas con proyecto y tarifa | 2 | **Imprescindible** |
-| Plataformas y proyectos (tarifa, links, rol) | 2, 3 | **Imprescindible** |
-| Pagos: cobrado vs. estimado, comisión del método | 2 | **Imprescindible**: es lo que distingue plata real de plata estimada |
-| Embudo y postulaciones (postulado → examen → espera → activo) | 3, 4 | **Imprescindible**: es "sumar plataformas" |
-| Semáforo (sequía, concentración, pagos atrasados, piso, supervivencia) | 3, 5 | **Imprescindible** |
-| Backlog + "Por dónde empezar hoy" | 1 | **Imprescindible** |
-| Meta del mes con barra | 2 | **Imprescindible** (y es lo que más conecta con el juego) |
-| Backup/sync a GitHub | todas | **Imprescindible**: hoy los datos viven en el navegador (ver riesgos) |
-| Stack: rol, reglas del contrato, días sin tareas, topes (`maxWeeklyHours`, `taxCap`) | 3, 5 | **Importante**: es tu negocio específico; no ampliar |
-| Revisión semanal | 3, 4 | **Importante**: cierra el ciclo "siempre buscando" |
-| Radar: gente, señales, ranking de plataformas por probar | 4 | **Importante**: es tu diferencial (el "copy trading" de ex compañeros), pero exige que cargues datos |
-| Captura rápida (`s:` y `g:`) y extensión (timer y guardar señales/gente) | 1, 4 | **Importante**: baja la fricción del Radar, que es su punto débil |
-| Wiki (guías, playbooks, instrucciones de proyecto) | 1, 4 | **Deseable**, pero ya está hecha y enlazada con Radar y semáforo. No extender |
-| Juego: monedas = dólares, racha, misiones, gemas, nivel | motivación | **Deseable, capa fina**. Mantenerla chica; ya no tiene azar ni castigos |
-| Modo foco (bloqueo de sitios) | 1 | **Deseable**; depende de la extensión |
-| Informe PDF y exportar | 2 | **Deseable** |
-| Noticias (Anthropic y feeds RSS) | 4 | **Deseable, bajo valor**: las noticias no se guardan y no responden solas a ninguna pregunta; solo sirven si las pasás a señal |
-| Contenido (ideas para marca personal) | ninguna | **Candidato a ocultar**: es el único módulo que no responde a "ganar más y no depender de una plataforma". Útil, pero otro producto |
-| Estadísticas, calendario de Tareas, rutinas | 2 | **A verificar con uso real**: sospecho solapamientos (ver sección 3) |
+| Función | Pregunta | Veredicto | Decisión |
+|---|---|---|---|
+| Timer, tareas con proyecto y tarifa | 1, 2 | Imprescindible | Queda |
+| Plataformas y proyectos (tarifa, rol, links, reglas) | 2, 3 | Imprescindible | Queda |
+| Pagos: cobrado vs. estimado, comisiones, atrasos | 2 | Imprescindible | Queda |
+| Postulaciones y embudo | 3, 4 | Imprescindible: es "sumar plataformas" | Queda |
+| Semáforo "¿buscar otra plataforma?" | 3, 5 | Imprescindible | Queda, más limpio (ver 4) |
+| Backlog y "Por dónde empezar hoy" | 1 | Imprescindible | Queda |
+| Meta del mes | 2 | Imprescindible | Queda |
+| Backup y sync con GitHub | todas | Imprescindible (los datos viven en el navegador) | Queda |
+| Stack (rol, reglas del contrato, días sin tareas, topes) | 3, 5 | Importante | Queda; no ampliar |
+| Revisión semanal | 3, 4 | Importante | Queda |
+| Radar (gente y señales) | 4 | Importante: es tu diferencial | Queda |
+| Captura rápida y extensión | 1, 4 | Importante | Queda |
+| Estadísticas | 2 | Importante: es el detalle del resumen de Inicio | Queda en la barra |
+| Wiki | 1, 4 | Deseable, pero el semáforo y el radar la usan | Queda; no extender |
+| Juego (monedas = dólares, racha, misiones) | motivación | Deseable, capa fina | Queda en la barra, al final |
+| Modo foco, PDF, exportar | 1, 2 | Deseable | Quedan donde están |
+| Noticias | 4 (sólo si pasás una a señal) | Deseable, bajo valor | **Pasa a "Más"** |
+| Contenido (marca personal) | ninguna | Fuera de foco: es otro producto | **Pasa a "Más"** |
 
-**Resumen:** el núcleo (tiempo, plata, plataformas, semáforo, backlog) está completo y bien armado. No hay funciones imprescindibles que falten, pero sí hay cosas de más en la periferia y riesgos en la base.
+**Nada se borra.** Contenido y Noticias siguen funcionando, con sus datos y su sync. Sólo dejan de competir por atención en la barra.
 
-## 3. Lo que sobra o se repite
+## 3. Lo que vi pantalla por pantalla
 
-Son sospechas por lectura de código y pestañas; hay que confirmarlas usando la app:
+**Inicio.** Es un buen resumen: saludo, avisos en chips, timer, tarjeta del mes, "Por dónde empezar hoy", backlog, semana y últimos registros.
+- *Bug:* la bolsa del próximo hito quedaba más abajo que las demás. Su animación pisaba el centrado.
+- *Bug:* el chip del semáforo mostraba un punto verde con alerta amarilla.
 
-- **9 pestañas** (Inicio, Tareas, Juego, Wiki, Contenido, Plataformas, Pagos, Noticias, Estadísticas) para una sola persona. El Inicio ya es un resumen; el resto compite por atención.
-- **Backlog en tres lugares:** Inicio (panel de pendientes), pestaña Tareas y la captura rápida.
-- **Semana y metas dos veces:** gráfico de la semana en Inicio y en Estadísticas; barra del mes en Inicio y panel de meta en Estadísticas.
-- **Racha en dos sitios:** barra de arriba y pestaña Juego.
-- **Radar y Noticias** son dos puertas a lo mismo (enterarte de lo que pasa afuera).
-- **Contenido** no comparte datos con nada salvo "pasar señal a idea".
+**Tareas.** Rutinas, backlog y la lista completa de días, sin límite.
+- Con 40 días cargados la página medía unos 5600 px. Con un año de uso sería interminable.
 
-## 4. Riesgos de base (lo más importante)
+**Plataformas.** Es el corazón del CRM y donde más se acumulaba:
+- **Concentración dicha dos veces.** El semáforo decía "72% de lo que ganaste viene de Outlier". Justo abajo, un cuadro naranja repetía lo mismo.
+- **Configuración mezclada con alertas.** Seis campos (piso, horas, postulaciones mínimas, techo, gastos fijos, tope) y un párrafo largo aparecían cada vez que abrías el semáforo. Se cargan una vez y no se vuelven a tocar.
+- **Conteos que no coincidían.** El resumen decía "2 postulaciones esperando" y la pestaña Postulaciones mostraba 1. Uno cuenta plataformas y el otro proyectos.
+- **Estado vacío roto.** En "Sin proyectos. Tocá [ícono] para agregar uno.", el ícono caía solo en una línea.
+- El Radar es denso ("Mis guías" con 7 botones "Escribir"), pero sus partes se usan. Queda igual.
 
-1. **Los datos viven solo en `localStorage`.** Limpiar los datos del sitio o cambiar de navegador los borra. Hay aviso de backup y sync opcional con GitHub, pero depende de que lo actives. Es el mayor riesgo del producto, porque es plata y trayectoria.
-2. **`app/page.tsx` concentra el estado de toda la app** (unos 68 KB, 45 `useState`) y `clients-view.tsx` pesa 62 KB. Cada función nueva toca esos dos archivos: sube el costo y el riesgo de regresiones. Hay tests de la lógica en `lib/`, pero ninguno de las pantallas.
-3. **App vacía sin guía.** Por convención no hay datos de ejemplo, así que un dispositivo nuevo arranca con pantallas vacías. Sin una guía de primeros pasos (crear plataforma, proyecto, tarifa), cuesta entender el valor.
-4. **Gamificación ligada a la plata.** Ahora cada moneda es un dólar real, lo cual es honesto, pero la racha y las misiones refuerzan "registrar tiempo", no "avanzar en sumar plataformas". El informe de gamificación pedía premiar avance hacia objetivos; hoy eso solo lo hace la meta del mes.
-5. **Moneda:** solo vi dólares. Si tus costos o cobros están en pesos y la conversión importa, hoy no hay soporte (no encontré referencias a ARS). A confirmar con vos.
+**Pagos.** Claro: cobrado, estimado, atrasos y comisiones. Sin cambios.
 
-## 5. Qué falta (poco) para cumplir el objetivo
+**Estadísticas.** Repite la semana y la meta de Inicio, pero como detalle: año completo, horas por día y rachas. Es la relación resumen/detalle que buscamos. Queda.
 
-- **Primeros pasos guiados** (lista de 4 o 5 pasos con estados vacíos que enseñan).
-- **Backup automático** (por ejemplo semanal) o sync como camino por defecto.
-- **Que el juego premie "sumar plataformas":** postulaciones enviadas, exámenes hechos, contactos revisados. Hoy solo premia registrar horas.
-- **Medir uso real** para decidir qué cortar: un contador local de aperturas por pestaña, sin enviar nada.
+**Juego.** Misiones y billetera. Es chico y honesto: 1 moneda = 1 dólar. Queda.
 
-## 6. Recomendación: cómo seguir
+**Wiki.** Notas, enlaces y etiquetas. El semáforo y el radar abren guías de acá. Queda.
 
-1. **Congelar funciones nuevas** por 2 semanas y usar el CRM con datos reales. Con un contador local de pestañas decidimos con datos qué ocultar.
-2. **Seguridad de datos:** backup automático y recordatorio más fuerte. Es lo único que no se puede arreglar después de perder datos.
-3. **Primeros pasos guiados** y estados vacíos útiles.
-4. **Ordenar la base:** sacar el estado de `page.tsx` a hooks por dominio (tareas, plataformas, radar, juego). Sin esto, cada cambio cuesta más.
-5. **Después de medir:** ocultar por defecto Contenido y Noticias (activables en ajustes), unificar el backlog en un solo lugar y fusionar la semana/meta repetida.
-6. **Juego:** sumar los premios por "avance en plataformas" antes que cualquier mecánica nueva.
+**Contenido.** Una lista de ideas con guion y estado. No comparte datos con plataformas ni plata. Es útil, pero es otro objetivo (marca personal).
 
-## 7. Preguntas para vos
+**Noticias.** Novedades de Anthropic y tus feeds. No se guardan. Sólo valen si las pasás a señal del radar.
 
-- ¿Cobrás y pagás gastos en pesos? ¿Necesitás conversión?
-- ¿Cuáles de las 9 pestañas abrís de verdad en una semana normal?
-- ¿Contenido (marca personal) es parte del plan o un experimento?
+**Barra de arriba.** Tenía nueve pestañas en orden casi arbitrario, con Juego segundo y Contenido antes que Plataformas.
+
+## 4. Cambios aplicados
+
+1. **Barra ordenada por importancia:** Inicio, Tareas, Plataformas, Pagos, Wiki, Estadísticas, Juego. **Noticias y Contenido van en "Más"**: el menú muestra la pestaña elegida y se cierra con clic afuera o Esc. En el celular siguen todas en el menú.
+2. **Semáforo con los ajustes plegados.** "Ajustar el semáforo" los muestra. Si todavía no cargaste ninguno, aparecen abiertos.
+3. **Concentración una sola vez.** El aviso queda en el semáforo. El cuadro de abajo pasa a ser informativo ("De dónde sale tu plata"), con la barra y el reparto, sin repetir la alarma.
+4. **"2 plataformas en proceso"** en lugar de "postulaciones esperando", para que no choque con el conteo de proyectos de la pestaña Postulaciones.
+5. **Tareas muestra las últimas 14 jornadas con registros.** "Ver días anteriores" carga 14 más. Con un filtro o una búsqueda se ve todo, igual que antes. Con los datos de prueba la página pasó de unos 5600 px a unos 2850 px.
+6. **Bugs:**
+   - la bolsa del próximo hito vuelve a estar centrada;
+   - el ícono del estado vacío queda en la línea;
+   - el chip del semáforo en Inicio toma el color del nivel.
+
+## 5. Lo que no se cambió, y por qué
+
+- **Backlog en tres lugares** (Inicio, Tareas, captura rápida). Son tres puertas a la misma lista, no tres copias: Inicio muestra lo de hoy, Tareas la lista entera y la captura es para anotar. Cumple "un dato, un lugar".
+- **Semana y meta en Inicio y en Estadísticas.** Es resumen contra detalle, que es justo lo que pediste para Inicio.
+- **Radar denso.** Antes de recortarlo hay que ver si "Mis guías" se usa. Si no, se puede plegar como los ajustes del semáforo.
+- **Wiki.** Es grande, pero ya está hecha y la usan otras partes. No se toca; tampoco se extiende.
+
+## 6. Riesgos de base (siguen abiertos)
+
+1. **Los datos viven en el navegador.** Hay aviso de backup y sync con GitHub, pero dependen de vos. Es el riesgo más caro: es tu plata y tu historial.
+2. **`app/page.tsx` y `clients-view.tsx` son enormes.** El estado de toda la app vive en `page.tsx`, y `clients-view.tsx` pesa unos 62 KB. Cada función nueva los toca y no hay tests de pantallas. Conviene partirlos en hooks por dominio antes de sumar cosas.
+3. **Un dispositivo nuevo arranca vacío y sin guía.** Hace falta una lista de primeros pasos: plataforma, proyecto con tarifa, primera tarea y backup.
+4. **El juego premia horas, no "sumar plataformas".** Las misiones podrían incluir postularte, rendir un examen o revisar a alguien del radar.
+5. **Moneda única (dólares).** Si tus gastos fijos están en pesos, la prueba de supervivencia depende de que los pases a mano.
+
+## 7. Cómo seguir
+
+1. **Dos semanas sin funciones nuevas**, usando la app con tus datos reales. Lo que no abras en ese tiempo es candidato a "Más".
+2. **Backup automático**, o un recordatorio más fuerte.
+3. **Primeros pasos guiados.**
+4. **Partir `page.tsx` en hooks** (tareas, plataformas, radar, juego).
+5. **Misiones que premien avanzar en plataformas.**
+
+## 8. Preguntas para vos
+
+- ¿Cobrás o pagás gastos en pesos? ¿Necesitás conversión?
+- ¿Contenido (marca personal) es parte del plan o un experimento? Si es parte del plan, vuelve a la barra.
 - ¿Usás la extensión de Chrome todos los días?

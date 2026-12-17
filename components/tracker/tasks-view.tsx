@@ -14,6 +14,7 @@ const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 // Lunes primero, como se piensa la semana. El número es el de Date.getDay().
 const WEEK: { day: number; letter: string }[] = [{ day: 1, letter: 'L' }, { day: 2, letter: 'M' }, { day: 3, letter: 'X' }, { day: 4, letter: 'J' }, { day: 5, letter: 'V' }, { day: 6, letter: 'S' }, { day: 0, letter: 'D' }]
+const DAYS_PAGE = 14
 const WEEKDAYS_ONLY = [1, 2, 3, 4, 5]
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
 
@@ -88,6 +89,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
   const [query, setQuery] = useState('')
   const [range, setRange] = useState<Range>('todo')
   const [layout, setLayout] = useState<'lista' | 'calendario'>('lista')
+  const [dayLimit, setDayLimit] = useState(DAYS_PAGE)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [projectId, setProjectId] = useState('')
@@ -117,9 +119,11 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
   const totalAmount = visible.reduce((s, t) => s + t.amount, 0)
   const projectOptions = projects.filter((p) => !clientIds.length || (p.clientId && clients.some((c) => c.id === p.clientId) ? clientIds.includes(p.clientId) : clientIds.includes('personal')))
   const days = useMemo(() => [...new Set(visible.map((t) => t.date))].sort().reverse(), [visible])
+  // Sin filtros se ven las últimas dos semanas con registros; el resto, a pedido.
+  const shownDays = filtering ? days : days.slice(0, dayLimit)
   const byDay = useMemo(() => new Map(days.map((day) => [day, visible.filter((t) => t.date === day).sort((a, b) => (b.start ?? '').localeCompare(a.start ?? '') || b.id - a.id)])), [days, visible])
   // Orden en pantalla, para seleccionar un rango con Shift.
-  const ordered = useMemo(() => days.flatMap((d) => byDay.get(d)!.map((t) => t.id)), [days, byDay])
+  const ordered = useMemo(() => shownDays.flatMap((d) => byDay.get(d)!.map((t) => t.id)), [shownDays, byDay])
 
   // Si se borran tareas, se limpian de la selección.
   const ids = new Set(tasks.map((t) => t.id))
@@ -292,7 +296,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
       {layout === 'calendario' && <CalendarView tasks={visible} projects={projects} today={today} onDelete={onDelete} onRepeat={onRepeat} onEdit={onEdit} onToggleBillable={onToggleBillable} />}
 
       {layout === 'lista' && days.length === 0 && <p className="empty-list">{filtering ? 'No hay tareas con esos filtros.' : 'Todavía no registraste nada. Escribí una tarea en Inicio y tocá ▶.'}</p>}
-      {layout === 'lista' && days.map((day) => {
+      {layout === 'lista' && shownDays.map((day) => {
         const ts = byDay.get(day)!
         const secs = ts.reduce((s, t) => s + t.seconds, 0)
         const amount = ts.reduce((s, t) => s + t.amount, 0)
@@ -307,6 +311,10 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
           </div>
         )
       })}
+
+      {layout === 'lista' && shownDays.length < days.length && (
+        <button className="ghost-button more-days" onClick={() => setDayLimit((n) => n + DAYS_PAGE)}>Ver días anteriores <small>(quedan {days.length - shownDays.length})</small></button>
+      )}
 
       {layout === 'lista' && chosen.length > 0 && (
         <div className="bulk-bar" role="toolbar" aria-label="Acciones sobre la selección">

@@ -85,6 +85,13 @@ a { color: inherit; }
 .desktop-nav button { border: 0; border-radius: 6px; padding: 6px 10px; color: var(--muted); background: none; font-size: calc(15px * var(--fs)); }
 .desktop-nav button:hover { background: var(--hover); color: var(--text); }
 .desktop-nav .nav-active { color: var(--strong); background: var(--hover); font-weight: 550; }
+.nav-more { position: relative; }
+.nav-more summary { display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; padding: 6px 10px; color: var(--muted); font-size: calc(15px * var(--fs)); cursor: pointer; list-style: none; }
+.nav-more summary::-webkit-details-marker { display: none; }
+.nav-more summary:hover { background: var(--hover); color: var(--text); }
+.nav-more summary.nav-active { color: var(--strong); background: var(--hover); font-weight: 550; }
+.nav-more summary svg { width: 15px; height: 15px; }
+.nav-more .nav-panel { min-width: 180px; }
 .nav-menu { position: relative; margin-right: auto; display: none; }
 .nav-trigger { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 6px; padding: 6px 10px; color: var(--strong); background: none; font-size: calc(15px * var(--fs)); font-weight: 550; }
 .nav-trigger svg { width: 17px; height: 17px; }
@@ -425,7 +432,7 @@ a { color: inherit; }
 .payment-actions { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; }
 .payments .muted-line { padding: 6px 0; }
 .muted-line { margin: 0; padding: 10px 14px 12px 70px; color: var(--muted); font-size: calc(14px * var(--fs)); }
-.inline-icon { width: 13px; height: 13px; vertical-align: -2px; }
+.inline-icon { display: inline-block; width: 1em; height: 1em; vertical-align: -2px; }
 
 /* ---------- metas ---------- */
 .goals-grid { display: grid; grid-template-columns: 1.3fr 1fr; align-items: start; gap: 12px; }
@@ -1123,8 +1130,8 @@ button.goal-compact:hover { background: var(--soft); }
 .health-head small { color: var(--muted); font-size: calc(13px * var(--fs)); }
 .health-head svg { width: 16px; height: 16px; color: var(--muted); }
 .health-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--ok-strong); }
-.health-warn .health-dot { background: var(--gold); }
-.health-bad .health-dot { background: var(--danger); }
+.health-warn .health-dot, .chip-warn .health-dot { background: var(--gold); }
+.health-bad .health-dot, .chip-bad .health-dot { background: var(--danger); }
 .health-body { padding: 0 14px 12px; }
 .health-body ul { margin: 0; padding: 0; list-style: none; }
 .signal { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 8px 0; }
@@ -1133,6 +1140,10 @@ button.goal-compact:hover { background: var(--soft); }
 .signal span { color: var(--muted); font-size: calc(13.5px * var(--fs)); }
 .signal-bad strong { color: var(--danger); }
 .signal-info strong { font-weight: 500; }
+.health-tune { align-self: flex-start; margin-top: 4px; color: var(--muted); }
+.health-tune svg { width: 16px; height: 16px; }
+.more-days { display: flex; align-items: center; gap: 6px; margin: 4px auto 0; }
+.more-days small { color: var(--faint); }
 .health-settings { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; border-top: 1px solid var(--line); padding-top: 10px; }
 .health-settings .field-help { flex-basis: 100%; }
 .health-banner { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 16px; border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 10px; padding: 9px 14px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
@@ -1360,6 +1371,7 @@ button.goal-compact:hover { background: var(--soft); }
 .chest-empty { opacity: .35; }
 .chest-btn { border: 2px solid color-mix(in srgb, var(--tier) 60%, var(--line)); border-radius: 12px; padding: 6px 8px; background: color-mix(in srgb, var(--tier) 14%, var(--surface)); box-shadow: 0 3px 0 color-mix(in srgb, var(--tier) 45%, var(--line)); animation: chest-wiggle 2.8s ease-in-out infinite; }
 .chest-btn:hover { background: color-mix(in srgb, var(--tier) 26%, var(--surface)); }
+@keyframes mark-wiggle { 0%, 86%, 100% { transform: translate(-50%, -50%) rotate(0); } 90% { transform: translate(-50%, -50%) rotate(-6deg); } 94% { transform: translate(-50%, -50%) rotate(5deg); } 97% { transform: translate(-50%, -50%) rotate(-3deg); } }
 @keyframes chest-wiggle { 0%, 86%, 100% { transform: rotate(0); } 90% { transform: rotate(-6deg); } 94% { transform: rotate(5deg); } 97% { transform: rotate(-3deg); } }
 .side-stats { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font-size: calc(14px * var(--fs)); }
 .side-stats b { color: var(--strong); }
@@ -1373,7 +1385,7 @@ button.goal-compact:hover { background: var(--soft); }
 .carrot-track { background: var(--soft); }
 .carrot-fill { background: linear-gradient(90deg, var(--accent-strong), var(--accent)); }
 .track-chest { position: absolute; top: 50%; z-index: 2; display: grid; transform: translate(-50%, -50%); filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .25)); }
-.track-chest.next { animation: chest-wiggle 2.4s ease-in-out infinite; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tier) 70%, transparent)); }
+.track-chest.next { animation: mark-wiggle 2.4s ease-in-out infinite; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tier) 70%, transparent)); }
 .track-chest:not(.done):not(.next) { opacity: .55; }
 .track-chest .step-tip { left: 50%; }
 .track-chest:hover .step-tip { opacity: 1; }
@@ -1523,7 +1535,7 @@ button.goal-compact:hover { background: var(--soft); }
 /* Saltito de la bolsa de la barra cuando suma */
 .bag-hop { animation: bag-hop .7s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes bag-hop { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-5px) scale(1.25) rotate(-8deg); } 100% { transform: translateY(0) scale(1); } }
-.track-chest.next { animation: chest-wiggle 2.4s ease-in-out infinite; filter: drop-shadow(0 0 5px var(--gold)); }
+.track-chest.next { animation: mark-wiggle 2.4s ease-in-out infinite; filter: drop-shadow(0 0 5px var(--gold)); }
 .track-chest.done { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .2)); }
 
 /* Al terminar una tarea: tarjeta con la moneda girando, monedas que saltan y el total que sube */

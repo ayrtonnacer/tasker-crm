@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { availability, emptyWeeks, trialStatus } from '@/lib/stack'
-import { AlertTriangle, BookPlus, Target, NotebookText, Radar as RadarIcon, Check, ChevronDown, ChevronRight, ExternalLink, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { BookPlus, Target, NotebookText, Radar as RadarIcon, Check, ChevronDown, ChevronRight, ExternalLink, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
 import {
   BILLING_LABEL,
   CLIENT_STATUSES,
@@ -475,10 +475,10 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
         const shares = concentration(clients, projects, tasks, payments, dateKey(), 90)
         const top = shares[0]
         if (!top || shares.length === 0) return null
-        const risky = top.pct > CONCENTRATION_LIMIT
+        // El aviso de concentración ya lo da el semáforo: acá sólo el reparto.
         return (
-          <div className={`concentration ${risky ? 'is-risky' : ''}`}>
-            <div className="concentration-head">{risky ? <AlertTriangle /> : null}<span>{risky ? <><b>{top.pct}%</b> de lo que ganaste en 90 días viene de <b>{top.name}</b>. Si se cae, se cae casi todo: sumá otra plataforma.</> : 'De dónde sale tu plata (últimos 90 días)'}</span></div>
+          <div className="concentration">
+            <div className="concentration-head"><span>De dónde sale tu plata (últimos 90 días){top.pct > CONCENTRATION_LIMIT ? <> · <b>{top.pct}%</b> de {top.name}</> : null}</span></div>
             <div className="concentration-bar" role="img" aria-label={shares.map((x) => `${x.name} ${x.pct}%`).join(', ')}>{shares.map((x) => <i key={x.id} style={{ width: `${x.pct}%`, background: x.color }} title={`${x.name} ${x.pct}%`} />)}</div>
             <div className="concentration-legend">{shares.map((x) => <span key={x.id}><i className="dot" style={{ background: x.color }} /> {x.name} <b>{x.pct}%</b> <small>US$ {fmtShort(Math.round(x.amount))}</small></span>)}</div>
           </div>
@@ -487,7 +487,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
 
       {clients.length > 0 && <div className="accounts">
         <div className="accounts-head">
-          <span><b>{countOf('cuenta')}</b> cuenta{countOf('cuenta') === 1 ? '' : 's'} para taskear · <b>{countOf('proceso')}</b> postulaci{countOf('proceso') === 1 ? 'ón' : 'ones'} esperando · <b>{countOf('rechazado')}</b> rechazo{countOf('rechazado') === 1 ? '' : 's'}</span>
+          <span><b>{countOf('cuenta')}</b> cuenta{countOf('cuenta') === 1 ? '' : 's'} para taskear · <b>{countOf('proceso')}</b> plataforma{countOf('proceso') === 1 ? '' : 's'} en proceso · <b>{countOf('rechazado')}</b> rechazo{countOf('rechazado') === 1 ? '' : 's'}</span>
           {decided > 0 && <small>Te aceptaron en {countOf('cuenta') + countOf('finalizado')} de {decided} ({Math.round(((countOf('cuenta') + countOf('finalizado')) / decided) * 100)}%)</small>}
         </div>
         <div className="accounts-bar" role="img" aria-label={counts.map((b) => `${b.label} ${b.n}`).join(', ')}>{counts.filter((b) => b.n > 0).map((b) => <i key={b.id} className={`acc-${b.id}`} style={{ flex: b.n }} title={`${b.label}: ${b.n}`} />)}</div>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { BookOpen, ChevronDown, ChevronRight, ListPlus } from 'lucide-react'
+import { BookOpen, ChevronDown, ChevronRight, ListPlus, SlidersHorizontal } from 'lucide-react'
 import type { Settings } from '@/lib/game'
 import type { Health, Signal } from '@/lib/health'
 
@@ -22,6 +22,9 @@ const num = (v: string, max: number) => Math.max(0, Math.min(max, Number(v.repla
 export function HealthPanel({ health, settings, setSettings, onTodo, onFix, guideFor, onOpenGuide }: Props) {
   const [open, setOpen] = useState(health.level !== 'ok')
   const [sent, setSent] = useState<Set<string>>(new Set())
+  // Los ajustes son configuración, no alertas: quedan plegados salvo que no hayas cargado ninguno.
+  const configured = !!(settings.rateFloor || settings.weeklyHours || settings.minProcesses || settings.maxWeeklyHours || settings.fixedCosts || settings.taxCap)
+  const [tuning, setTuning] = useState(!configured)
   const alerts = health.signals.filter((s) => s.level !== 'info').length
   if (!health.signals.length && health.headline.startsWith('Todavía')) return null
 
@@ -45,7 +48,8 @@ export function HealthPanel({ health, settings, setSettings, onTodo, onFix, guid
               </li>
             ))}
           </ul>
-          <div className="health-settings">
+          <button className="text-button health-tune" onClick={() => setTuning((t) => !t)} aria-expanded={tuning}><SlidersHorizontal /> {tuning ? 'Ocultar ajustes del semáforo' : 'Ajustar el semáforo'}</button>
+          {tuning && <div className="health-settings">
             <label>Tu piso de tarifa<span className="rate-input"><span>US$</span><input inputMode="decimal" value={settings.rateFloor || ''} onChange={(e) => setSettings({ ...settings, rateFloor: num(e.target.value, 1000) })} placeholder="sin piso" /><span>/h</span></span></label>
             <label>Horas por semana que querés trabajar<span className="rate-input"><input inputMode="decimal" value={settings.weeklyHours || ''} onChange={(e) => setSettings({ ...settings, weeklyHours: num(e.target.value, 100) })} placeholder="sin meta" /><span>h</span></span></label>
             <label>Postulaciones abiertas mínimas<span className="rate-input"><input inputMode="numeric" value={settings.minProcesses || ''} onChange={(e) => setSettings({ ...settings, minProcesses: Math.round(num(e.target.value, 20)) })} placeholder="no avisar" /></span></label>
@@ -53,7 +57,7 @@ export function HealthPanel({ health, settings, setSettings, onTodo, onFix, guid
             <label>Gastos fijos por mes<span className="rate-input"><span>US$</span><input inputMode="decimal" value={settings.fixedCosts || ''} onChange={(e) => setSettings({ ...settings, fixedCosts: num(e.target.value, 100000) })} placeholder="sin cargar" /></span></label>
             <label>Tope anual de facturación<span className="rate-input"><span>US$</span><input inputMode="decimal" value={settings.taxCap || ''} onChange={(e) => setSettings({ ...settings, taxCap: num(e.target.value, 10000000) })} placeholder="no avisar" /></span></label>
             <small className="field-help">Con el piso, una plataforma que te rinde menos (contando exámenes y onboarding sin pago) avisa. Con menos postulaciones abiertas que el mínimo, te sugiere postularte (siempre buscando). Con los gastos fijos se hace la prueba de supervivencia: si perdés la plataforma que más te da, ¿con el resto llegás? El tope anual es el de tu categoría (ej. monotributo) pasado a dólares: avisa al 80%. Quedan sólo en este navegador. Vacío = no avisa.</small>
-          </div>
+          </div>}
         </div>
       )}
     </section>

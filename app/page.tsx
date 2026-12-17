@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Cloud, CloudOff, Check, Copy, DollarSign, Flame, Gamepad2, History, Home, Landmark, Newspaper, ListChecks, Megaphone, Menu, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
+import { ArrowDown, ChevronDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Cloud, CloudOff, Check, Copy, DollarSign, Flame, Gamepad2, History, Home, Landmark, Newspaper, ListChecks, Megaphone, Menu, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -86,17 +86,20 @@ const STORAGE_KEY = 'tiempo-oro-v1'
 const DAY_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S']
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
-const TABS: { id: string; icon: typeof Home }[] = [
+// Orden por importancia para el negocio (ver docs/analisis-mvp.md). Las secundarias van en "Más".
+const TABS: { id: string; icon: typeof Home; more?: boolean }[] = [
   { id: 'Inicio', icon: Home },
   { id: 'Tareas', icon: ListChecks },
-  { id: 'Juego', icon: Gamepad2 },
-  { id: 'Wiki', icon: BookOpen },
-  { id: 'Contenido', icon: Megaphone },
   { id: 'Plataformas', icon: Users },
   { id: 'Pagos', icon: Landmark },
-  { id: 'Noticias', icon: Newspaper },
+  { id: 'Wiki', icon: BookOpen },
   { id: 'Estadísticas', icon: BarChart3 },
+  { id: 'Juego', icon: Gamepad2 },
+  { id: 'Noticias', icon: Newspaper, more: true },
+  { id: 'Contenido', icon: Megaphone, more: true },
 ]
+const MAIN_TABS = TABS.filter((t) => !t.more)
+const MORE_TABS = TABS.filter((t) => t.more)
 
 type Active = { base: number; startedAt: number | null; startTime?: string; startDate?: string; target?: number } // target: segundos de la cuenta regresiva
 type Mode = { down: boolean; minutes: number }
@@ -785,6 +788,12 @@ export default function Page() {
 
   const [navOpen, setNavOpen] = useState(false)
   const navRef = useRef<HTMLDivElement>(null)
+  const moreRef = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const close = (e: MouseEvent | KeyboardEvent) => { const el = moreRef.current; if (el?.open && (e instanceof KeyboardEvent ? e.key === 'Escape' : !el.contains(e.target as Node))) el.removeAttribute('open') }
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', close)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
+  }, [])
   useEffect(() => {
     if (!navOpen) return
     const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !navRef.current?.contains(e.target as Node)) setNavOpen(false) }
@@ -805,7 +814,13 @@ export default function Page() {
       <header className="topbar">
         <div className="brand"><div className="brand-mark"><Pickaxe /></div><strong>Tasker CRM</strong></div>
         <nav className="desktop-nav" aria-label="Secciones">
-          {TABS.map(({ id }) => <button key={id} className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null) }}>{id}</button>)}
+          {MAIN_TABS.map(({ id }) => <button key={id} className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null) }}>{id}</button>)}
+          <details className="nav-more" ref={moreRef}>
+            <summary className={MORE_TABS.some((t) => t.id === activeTab) ? 'nav-active' : ''}>{MORE_TABS.find((t) => t.id === activeTab)?.id ?? 'Más'} <ChevronDown /></summary>
+            <div className="nav-panel" role="menu">
+              {MORE_TABS.map(({ id, icon: Icon }) => <button key={id} role="menuitem" className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); moreRef.current?.removeAttribute('open') }}><Icon />{id}</button>)}
+            </div>
+          </details>
         </nav>
         <div className="nav-menu" ref={navRef}>
           <button className={`nav-trigger ${navOpen ? 'nav-open' : ''}`} onClick={() => setNavOpen((o) => !o)} aria-expanded={navOpen} aria-haspopup="menu" aria-label="Menú de secciones"><Menu /><span>{activeTab}</span></button>
