@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Cloud, CloudOff, Check, Copy, DollarSign, Flame, History, Home, Landmark, ListChecks, Megaphone, Menu, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Cloud, CloudOff, Check, Copy, DollarSign, Flame, Gamepad2, History, Home, Landmark, Newspaper, ListChecks, Megaphone, Menu, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -72,6 +72,8 @@ import { playChime, playChestFound, playCoins, unlockAudio } from '@/lib/sound'
 import { EMPTY_LOOT, MAX_HEARTS, addDays, coinsSoFar, livesFor, dropOfTask, migrateLoot, milestoneDrops, milestoneMarks, settleDays, summarize, type LootState } from '@/lib/loot'
 import { GameCard } from '@/components/tracker/game-card'
 import { GameHud } from '@/components/tracker/game-hud'
+import { GameView } from '@/components/tracker/game-view'
+import { longestStreak, weekStrip } from '@/lib/streakweek'
 import { Sprite } from '@/components/tracker/sprite'
 import { DropFx, type Fx } from '@/components/tracker/drop-fx'
 import { DEFAULT_FOCUS, buildExtState, mergeDistractions, treeStage, type Distraction, type Focus } from '@/lib/focus'
@@ -87,10 +89,12 @@ const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes
 const TABS: { id: string; icon: typeof Home }[] = [
   { id: 'Inicio', icon: Home },
   { id: 'Tareas', icon: ListChecks },
+  { id: 'Juego', icon: Gamepad2 },
   { id: 'Wiki', icon: BookOpen },
   { id: 'Contenido', icon: Megaphone },
   { id: 'Plataformas', icon: Users },
   { id: 'Pagos', icon: Landmark },
+  { id: 'Noticias', icon: Newspaper },
   { id: 'Estadísticas', icon: BarChart3 },
 ]
 
@@ -166,7 +170,7 @@ export default function Page() {
   const [fx, setFx] = useState<Fx | null>(null)
   const [pops, setPops] = useState<number[]>([]) // monedas que saltan del reloj
   const lastCoins = useRef(-1)
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
+  const [theme, setTheme] = useState<'dark' | 'light'>('light')
   const [toasts, setToasts] = useState<Toast[]>([])
   const [syncOpen, setSyncOpen] = useState(false)
   const [suggestOpen, setSuggestOpen] = useState(false)
@@ -424,6 +428,8 @@ export default function Page() {
       weekMax: Math.max(3600, ...week.map((w) => w.secs)) * 1.1,
       weekDays: week.filter((w) => w.secs > 0).length,
       streak: streakFor(new Set([...dates, ...loot.shields])),
+      bestStreak: longestStreak([...dates, ...loot.shields]),
+      weekStrip: weekStrip(new Set([...dates, ...loot.shields]), today || dateKey()),
       monthEarned: monthEarnings(month, tasks, payments),
       monthCollected: monthCollected(month, payments),
       monthTarget: goalTarget(goal, month),
@@ -786,7 +792,7 @@ export default function Page() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, liveCoins])
 
-  useEffect(() => { setTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark') }, [])
+  useEffect(() => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light') }, [])
   function toggleTheme() {
     const t = theme === 'dark' ? 'light' : 'dark'
     setTheme(t)
@@ -827,7 +833,7 @@ export default function Page() {
             {TABS.map(({ id, icon: Icon }) => <button key={id} role="menuitem" className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null); setNavOpen(false) }}><Icon />{id}</button>)}
           </nav>}
         </div>
-        {loaded && today && <GameHud streak={streak} lit={workedToday} wallet={lootSummary.wallet} liveCoins={liveCoins} onOpen={() => { setActiveTab('Inicio'); window.setTimeout(() => document.getElementById('botin')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60) }} />}
+        {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} wallet={lootSummary.wallet} liveCoins={liveCoins} onOpen={() => setActiveTab('Juego')} />}
         <div className="header-actions">
           <button className="sync-button" onClick={toggleTheme} title={theme === 'dark' ? 'Pasar al tema claro' : 'Pasar al tema oscuro'} aria-label={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>{theme === 'dark' ? <Sun /> : <Moon />}</button>
           <button className="sync-button" onClick={() => { const next = !soundOn; setSoundOn(next); if (next) { unlockAudio(); playChime() } }} title={soundOn ? 'Sonido al terminar una tarea: activado' : 'Sonido al terminar una tarea: silenciado'} aria-label={soundOn ? 'Silenciar el sonido' : 'Activar el sonido'} aria-pressed={soundOn}>{soundOn ? <Volume2 /> : <VolumeX />}</button>
@@ -838,7 +844,7 @@ export default function Page() {
       </header>
 
       <div className="content-wrap">
-        {activeTab === 'Inicio' && <>
+        {activeTab === 'Inicio' && <div className="home">
           {backupNag && (
             <div className="backup-reminder" role="status"><span><b>Tus datos viven solo en este navegador.</b> {lastBackup ? `Hace ${backupAgeDays(lastBackup)} días que no hacés un backup.` : 'Todavía no hiciste ningún backup.'}</span><button className="ghost-button" onClick={() => { downloadBackup(data); markBackup(); setLastBackup(Date.now()) }}>Descargar backup</button><button className="text-button" onClick={() => setSyncOpen(true)}>Guardar en GitHub</button></div>
           )}
@@ -903,7 +909,7 @@ export default function Page() {
             {!running && suggestedTags.length > 0 && <span className="tag-suggestions">{suggestedTags.map((t) => <button key={t} onClick={() => addTag(t)}>+ {t}</button>)}</span>}
           </div>
 
-          {loaded && today && <GameCard monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} streak={streak} workedToday={workedToday} todaySeconds={stats.todaySeconds + elapsed} summary={lootSummary} setLoot={setLoot} soundOn={soundOn} onDefineGoal={() => { setActiveTab('Estadísticas'); window.setTimeout(() => document.getElementById('meta')?.scrollIntoView({ behavior: 'smooth' }), 50) }} />}
+          {loaded && today && <GameCard monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} summary={lootSummary} onOpenGame={() => setActiveTab('Juego')} onDefineGoal={() => { setActiveTab('Estadísticas'); window.setTimeout(() => document.getElementById('meta')?.scrollIntoView({ behavior: 'smooth' }), 50) }} />}
           <div className="today-block">
           {loaded && <TodayPlatforms rows={todayRows} running={running} onToggleEmpty={(id) => setClients((cur) => cur.map((c) => (c.id === id ? toggleEmpty(c, today) : c)))} onPick={(id) => pickProject(id)} guide={routineGuide} onOpenGuide={openNote} />}
           <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} />
@@ -917,22 +923,24 @@ export default function Page() {
                   return <div key={d.key} className={`mini-col ${d.isToday ? 'is-today' : ''}`} title={fmtHours(secs)}><div className="mini-bar-area"><div className="mini-bar" style={{ height: `${(secs / stats.weekMax) * 100}%` }} /></div><span>{d.letter}</span></div>
                 })}
               </div>
-              {today && <details className="heat-details"><summary>Ver todo el año</summary><ActivityGrid secsByDay={stats.secsByDay} today={today} liveSecs={elapsed} /></details>}
               <div className="card-foot"><span>Promedio <b>{fmtHours(weekAvg)}</b> por día trabajado</span><span>{fmtHours(weekWorked)} en total</span></div>
             </article>
           </section>
 
           <section className="recent-section">
             <div className="panel-heading"><h3>Últimos registros</h3><button className="text-button" onClick={() => setActiveTab('Tareas')}>Ver todas →</button></div>
-            <div className="task-list">{recent.length === 0 && <p className="empty-list">Todavía no registraste nada. Escribí una tarea y tocá ▶.</p>}{recent.map((task) => <TaskRow key={task.id} task={task} dateLabel={dayLabel(task.date, today)} onDelete={deleteTask} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} billable={canBill(task.projectId, projects)} />)}</div>
+            <div className="task-list">{recent.length === 0 && <p className="empty-list">Todavía no registraste nada. Escribí una tarea y tocá ▶.</p>}{recent.slice(0, 3).map((task) => <TaskRow key={task.id} task={task} dateLabel={dayLabel(task.date, today)} onDelete={deleteTask} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} billable={canBill(task.projectId, projects)} />)}</div>
             <button className="text-button add-manual" onClick={openManual}><Plus /> Cargar tiempo a mano</button>
           </section>
-
-          <NewsPanel settings={settings} setSettings={setSettings} onSignal={(n) => { setSignals((cur) => [...cur, { id: uid(), date: today, kind: 'otro', title: n.title, url: n.url, note: n.feed }]); toast('Señal anotada en el radar', n.title) }} />
-        </>}
+        </div>}
 
         {activeTab === 'Tareas' && <TasksView tasks={tasks} backlog={backlog} routines={routines} setRoutines={setRoutines} onStartRoutine={startRoutine} onCreateProject={(p) => setProjects((cur) => [...cur, p])} projects={projects} clients={clients} onStartPlan={startPlanItem} onRemovePlan={removePlan} onUpdatePlan={upsertPlan} onDonePlan={donePlan} onSetPlanToday={setPlanToday} today={today} onDelete={deleteTask} onDeleteMany={deleteMany} onSetBillable={setBillable} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} onAddManual={openManual} />}
-        {activeTab === 'Estadísticas' && today && <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />}
+        {activeTab === 'Juego' && loaded && today && <GameView summary={lootSummary} setLoot={setLoot} soundOn={soundOn} />}
+        {activeTab === 'Noticias' && <NewsPanel page settings={settings} setSettings={setSettings} onSignal={(n) => { setSignals((cur) => [...cur, { id: uid(), date: today, kind: 'otro', title: n.title, url: n.url, note: n.feed }]); toast('Señal anotada en el radar', n.title) }} />}
+        {activeTab === 'Estadísticas' && today && <>
+          <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />
+          <section className="panel year-panel"><div className="panel-heading"><h3>Actividad del año</h3></div><ActivityGrid secsByDay={stats.secsByDay} today={today} liveSecs={elapsed} /></section>
+        </>}
         {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPayments} today={today} />}
         {activeTab === 'Contenido' && today && <ContentView ideas={ideas} setIdeas={setIdeas} wiki={wiki} onOpenNote={openNote} onNewScript={(title) => { const n = buildNote({ title, tags: ['guion'] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true); return n.id }} today={today} />}
         {activeTab === 'Wiki' && <WikiView key={wikiFocus?.n ?? 0} focus={wikiFocus} notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}

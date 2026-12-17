@@ -1,11 +1,9 @@
 'use client'
 
-import { Flame } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { Sprite } from '@/components/tracker/sprite'
-import { LevelBadge, LootPanel } from '@/components/tracker/loot-panel'
-import { fmtHours, fmtMoney, fmtShort } from '@/lib/game'
-import type { LootState, LootSummary, Milestone } from '@/lib/loot'
-import { MAX_HEARTS } from '@/lib/loot'
+import { fmtMoney, fmtShort } from '@/lib/game'
+import type { LootSummary, Milestone } from '@/lib/loot'
 import type { SpriteName } from '@/lib/sprites'
 
 type Props = {
@@ -18,20 +16,17 @@ type Props = {
   todayGold: number
   collected: number | null
   monthEarned: number
-  streak: number
-  workedToday: boolean
-  todaySeconds: number
   summary: LootSummary
-  setLoot: (fn: (cur: LootState) => LootState) => void
-  soundOn: boolean
   onDefineGoal: () => void
+  onOpenGame: () => void
 }
 
 const markSprite = (m: Milestone): SpriteName => (m.goal ? 'bag-dolar' : m.coins >= 60 ? 'coin-oro' : m.coins >= 40 ? 'coin-plata' : 'coin-bronce')
 
 /** La tarjeta de juego: lo que ganaste este mes, tu racha, vidas, misiones y cofres, todo junto bajo el timer. */
 export function GameCard(p: Props) {
-  const { wallet } = p.summary
+  const doneCount = p.summary.quests.filter((q) => q.done).length
+  const pending = p.summary.pending.length
   const nextMark = p.marks.find((m) => m.value > p.monthLive)
   return (
     <section className="card game-card" aria-label="Tu mes y tu juego">
@@ -53,17 +48,13 @@ export function GameCard(p: Props) {
           </div>
           {p.collected !== null && <div className="card-foot"><span>Cobrado en {p.monthName} <b>US$ {fmtMoney(p.collected)}</b></span>{p.monthEarned > 0 && <span>{p.collected >= p.monthEarned ? 'Al día' : `Falta cobrar US$ ${fmtShort(Math.round(p.monthEarned - p.collected))}`}</span>}</div>}
         </div>
-        <div className="game-side">
-          <LevelBadge level={p.summary.level} />
-          <div className={`game-stats ${p.workedToday ? 'lit' : ''}`}>
-            <span title={p.workedToday ? `Hoy ${fmtHours(p.todaySeconds)}` : 'Registrá algo hoy para sumar un día'}><Flame className="streak-flame" /><b>{p.streak}</b> {p.streak === 1 ? 'día' : 'días'}</span>
-            <span title="Gemas: protegen la racha, una por día sin registrar"><Sprite name="gem-azul" scale={2} /><b>{wallet.gems}</b></span>
-            <span title={`Vidas: cada día sin registrar resta una (máx. ${MAX_HEARTS})`}><Sprite name="heart" scale={2} /><b>{wallet.hearts}</b>/{MAX_HEARTS}</span>
-          </div>
-          <small className="game-hint">{wallet.gems > 0 ? `${wallet.gems} ${wallet.gems === 1 ? 'gema protege' : 'gemas protegen'} tu racha` : 'Sin gemas: un día sin registrar corta la racha'}</small>
-        </div>
       </div>
-      <LootPanel embedded summary={p.summary} setState={p.setLoot} soundOn={p.soundOn} />
+      <button className="game-strip" onClick={p.onOpenGame}>
+        <span className="game-strip-level"><b>Nivel {p.summary.level.n}</b> · {p.summary.level.title}</span>
+        <span className="game-strip-missions">Misiones {doneCount}/{p.summary.quests.length}</span>
+        {pending > 0 && <span className="game-strip-chests">{pending === 1 ? '1 cofre para abrir' : `${pending} cofres para abrir`}</span>}
+        <ChevronRight />
+      </button>
     </section>
   )
 }

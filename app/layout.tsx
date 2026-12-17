@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'dark light',
-  themeColor: '#1b1a2e',
+  colorScheme: 'light dark',
+  themeColor: '#ffffff',
 }
 
 export default function RootLayout({
@@ -22,10 +22,10 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="es" data-theme="dark" suppressHydrationWarning>
+    <html lang="es" data-theme="light" suppressHydrationWarning>
       <head>
-        {/* El tema se elige antes de pintar, para que no parpadee: oscuro (noche) por defecto, claro si lo elegiste. */}
-        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('tasker-theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}" }} />
+        {/* El tema se elige antes de pintar, para que no parpadee: claro (fondo blanco) por defecto, oscuro si lo elegiste. */}
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('tasker-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}" }} />
       </head>
       <body className="antialiased">
         {children}

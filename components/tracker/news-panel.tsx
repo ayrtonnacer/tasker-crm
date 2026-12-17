@@ -10,6 +10,8 @@ type Props = {
   setSettings: (s: Settings) => void
   /** Guarda la noticia como señal en el radar. */
   onSignal: (item: NewsItem) => void
+  /** Es la pestaña propia: no se esconde cuando no hay novedades. */
+  page?: boolean
 }
 
 function dayText(iso: string) {
@@ -19,7 +21,7 @@ function dayText(iso: string) {
 const from = (n: NewsItem) => n.feed ?? 'Anthropic'
 
 // Noticias de tus fuentes (Anthropic y los feeds RSS/Atom que sumes). Nada se guarda: si una importa, "→ señal" la lleva al radar.
-export function NewsPanel({ settings, setSettings, onSignal }: Props) {
+export function NewsPanel({ settings, setSettings, onSignal, page }: Props) {
   const [items, setItems] = useState<NewsItem[] | null>(null)
   const [failed, setFailed] = useState<string[]>([])
   const [only, setOnly] = useState<string | null>(null)
@@ -44,7 +46,7 @@ export function NewsPanel({ settings, setSettings, onSignal }: Props) {
   const shown = (items ?? []).filter((n) => !only || from(n) === only)
   const [first, ...rest] = shown
   const noFeeds = settings.newsFeeds.length === 0 && !settings.anthropicNews
-  if (items && !items.length && !editing && !noFeeds && !failed.length) return null
+  if (!page && items && !items.length && !editing && !noFeeds && !failed.length) return null
 
   function addFeed() {
     const u = url.trim()
@@ -66,7 +68,7 @@ export function NewsPanel({ settings, setSettings, onSignal }: Props) {
   return (
     <section className="panel news-panel" aria-label="Noticias">
       <div className="panel-heading">
-        <h3>Noticias</h3>
+        {page ? <h2>Noticias</h2> : <h3>Noticias</h3>}
         <span className="panel-links">
           {sources.length > 1 && sources.map((s) => <button key={s} className={`news-chip ${only === s ? 'on' : ''}`} onClick={() => setOnly(only === s ? null : s)}>{s}</button>)}
           <button className="text-button" onClick={() => setEditing((v) => !v)} aria-expanded={editing}><Settings2 size={12} /> Fuentes</button>
