@@ -1511,3 +1511,7 @@ button.goal-compact:hover { background: var(--soft); }
 @media (max-width: 760px) { .game-hud { margin-left: 0; } }
 .game-view, .news-panel { max-width: 860px; margin-left: auto; margin-right: auto; }
 .game-view .view-head { margin-top: 22px; }
+.wallet-list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.wallet-list li { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; row-gap: 2px; align-items: center; color: var(--text); font-size: calc(14px * var(--fs)); }
+.wallet-list li b { color: var(--strong); font-weight: 800; }
+.wallet-list li small { grid-column: 2; color: var(--muted); font-size: calc(12px * var(--fs)); line-height: 1.4; }

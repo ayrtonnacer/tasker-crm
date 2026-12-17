@@ -5,7 +5,7 @@ import type { LootState, LootSummary } from '@/lib/loot'
 
 type Props = { summary: LootSummary; setLoot: (fn: (cur: LootState) => LootState) => void; soundOn: boolean }
 
-/** Pestaña Juego: nivel, misiones del día, cofres y colección. En Inicio sólo queda un resumen de una línea. */
+/** Pestaña Juego: nivel, misiones del día y tu billetera (monedas, gemas, estrellas). En Inicio sólo queda un resumen de una línea. */
 export function GameView({ summary, setLoot, soundOn }: Props) {
   return (
     <section className="game-view">

@@ -69,7 +69,7 @@ import { TasksView, dayLabel } from '@/components/tracker/tasks-view'
 import { STATUS_LABEL, SyncModal } from '@/components/tracker/sync-modal'
 import { useGitSync } from '@/lib/use-sync'
 import { playChime, playChestFound, playCoins, unlockAudio } from '@/lib/sound'
-import { EMPTY_LOOT, MAX_HEARTS, addDays, coinsSoFar, livesFor, dropOfTask, migrateLoot, milestoneDrops, milestoneMarks, settleDays, summarize, type LootState } from '@/lib/loot'
+import { EMPTY_LOOT, coinsOf, migrateLoot, milestoneMarks, settleDays, summarize, type LootState } from '@/lib/loot'
 import { GameCard } from '@/components/tracker/game-card'
 import { GameHud } from '@/components/tracker/game-hud'
 import { GameView } from '@/components/tracker/game-view'
@@ -479,8 +479,8 @@ export default function Page() {
     setTasks((cur) => [task, ...cur])
     celebrate()
     if (soundOn) playChime()
-    // La moneda "?" gira y, con ~50 % de chances, aparece un premio (ver lib/loot.ts).
-    setFx({ key: Date.now(), drop: dropOfTask([task, ...tasks], task.id, loot, today, settings.maxWeeklyHours) })
+    // Una moneda por dólar cobrado; sin cobro, no hay monedas (ver lib/loot.ts).
+    setFx(coinsOf(task.amount) > 0 ? { key: Date.now(), coins: coinsOf(task.amount) } : null)
     toast(`Tarea terminada · ${fmtHours(task.seconds)}`, `${task.amount > 0 ? `+US$ ${fmtMoney(task.amount)} · ` : ''}${task.project}`)
   }
 
@@ -737,7 +737,7 @@ export default function Page() {
   const weekAvg = weekWorked / Math.max(1, stats.weekDays + (elapsed > 0 && !stats.week.find((d) => d.isToday)?.secs ? 1 : 0))
   const workedToday = stats.todaySeconds + elapsed > 0
   const streak = stats.streak + (elapsed > 0 && stats.todaySeconds === 0 ? 1 : 0)
-  const lootSummary = useMemo(() => summarize(tasks, loot, today, settings.maxWeeklyHours), [tasks, loot, today, settings.maxWeeklyHours])
+  const lootSummary = useMemo(() => summarize(tasks, payments, loot, today), [tasks, payments, loot, today])
 
   // Barra de ganancias del mes: con meta, hasta la meta; sin meta, hasta el próximo número redondo.
   const monthLive = stats.monthEarned + liveGold
@@ -745,40 +745,20 @@ export default function Page() {
   const steps = stats.monthTarget ? milestonesFor(goal, stats.monthTarget) : []
   const nextStep = [...steps, stats.monthTarget].find((m) => m > monthLive) ?? 0
 
-  // ---- botín ----
-  // Al abrir la app (o pasar la medianoche) se repasan los días sin registrar: gema si hay, si no se pierde una vida.
+  // ---- juego ----
+  // Al abrir la app (o pasar la medianoche) se repasan los días sin registrar: si hay gemas libres, protegen la racha.
   useEffect(() => {
     if (!loaded || !today) return
     const next = settleDays(tasks, loot, today)
     if (next === loot) return
-    if (loot.since && loot.settled) {
-      const active = new Set(tasks.map((t) => t.date))
-      const saved = next.shields.filter((d) => !loot.shields.includes(d)).length
-      // Vidas al empezar el primer día sin repasar vs. al empezar hoy: lo que de verdad se perdió.
-      const lives = livesFor(active, new Set(next.shields), next.since ?? today, today)
-      const before = lives.atStart.get(addDays(loot.settled, 1)) ?? MAX_HEARTS
-      const after = lives.atStart.get(today) ?? MAX_HEARTS
-      if (saved) toast(`Tus gemas protegieron la racha`, `${saved} ${saved === 1 ? 'día' : 'días'} sin registrar: ${saved === 1 ? 'se gastó 1 gema' : `se gastaron ${saved} gemas`}`)
-      if (after < before) toast(after === 0 ? 'Te quedaste sin vidas' : `Perdiste ${before - after === 1 ? 'una vida' : `${before - after} vidas`}`, after === 0 ? 'Hoy no caen cofres. Registrá algo y mañana recuperás una.' : 'Cada día sin registrar cuesta una. Registrá hoy y recuperás una.')
-    }
+    const saved = next.shields.filter((d) => !loot.shields.includes(d)).length
+    if (loot.since && saved) toast('Tus gemas protegieron la racha', `${saved} ${saved === 1 ? 'día' : 'días'} sin registrar: ${saved === 1 ? 'se gastó 1 gema' : `se gastaron ${saved} gemas`}`)
     setLoot(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, today])
 
-  // Monedas de las metas del mes: al pasar cada micro objetivo (y la meta) se ganan y queda guardado.
-  useEffect(() => {
-    if (!loaded || !today || !stats.monthTarget) return
-    const got = milestoneDrops(today.slice(0, 7), stats.monthEarned, steps, stats.monthTarget, today).filter((d) => !loot.extra.some((x) => x.id === d.id))
-    if (!got.length) return
-    setLoot((cur) => ({ ...cur, extra: [...cur.extra, ...got.filter((d) => !cur.extra.some((x) => x.id === d.id))] }))
-    const coins = got.reduce((n, d) => n + d.coins, 0)
-    toast(got.some((d) => d.tier === 'legendario') ? '¡Meta del mes cumplida!' : 'Micro objetivo cumplido', `+${coins} monedas`)
-    if (soundOn) playCoins(Math.min(6, 2 + got.length))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, today, stats.monthEarned, stats.monthTarget])
-
-  // Mientras corre el timer, cada moneda nueva (1 por dólar, o cada 5 min si no se cobra) salta del reloj.
-  const liveCoins = running ? coinsSoFar(elapsed, liveGold) : 0
+  // Mientras corre el timer, cada dólar nuevo (1 moneda) salta del reloj. Sin cobro no hay monedas.
+  const liveCoins = running ? coinsOf(liveGold) : 0
   useEffect(() => {
     if (!running) { lastCoins.current = -1; return }
     if (lastCoins.current < 0) { lastCoins.current = liveCoins; return } // al recargar no se festeja lo ya ganado
@@ -833,7 +813,7 @@ export default function Page() {
             {TABS.map(({ id, icon: Icon }) => <button key={id} role="menuitem" className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null); setNavOpen(false) }}><Icon />{id}</button>)}
           </nav>}
         </div>
-        {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} wallet={lootSummary.wallet} liveCoins={liveCoins} onOpen={() => setActiveTab('Juego')} />}
+        {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} wallet={lootSummary.wallet} liveGold={liveGold} onOpen={() => setActiveTab('Juego')} />}
         <div className="header-actions">
           <button className="sync-button" onClick={toggleTheme} title={theme === 'dark' ? 'Pasar al tema claro' : 'Pasar al tema oscuro'} aria-label={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>{theme === 'dark' ? <Sun /> : <Moon />}</button>
           <button className="sync-button" onClick={() => { const next = !soundOn; setSoundOn(next); if (next) { unlockAudio(); playChime() } }} title={soundOn ? 'Sonido al terminar una tarea: activado' : 'Sonido al terminar una tarea: silenciado'} aria-label={soundOn ? 'Silenciar el sonido' : 'Activar el sonido'} aria-pressed={soundOn}>{soundOn ? <Volume2 /> : <VolumeX />}</button>

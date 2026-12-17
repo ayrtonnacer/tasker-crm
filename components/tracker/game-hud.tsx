@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Flame } from 'lucide-react'
 import { Sprite } from '@/components/tracker/sprite'
-import { MAX_HEARTS, type Wallet } from '@/lib/loot'
+import type { Wallet } from '@/lib/loot'
 import type { WeekDay } from '@/lib/streakweek'
 
-/** liveCoins: las que va ganando la tarea en curso (todavía no registrada). */
-type Props = { streak: number; lit: boolean; best: number; week: WeekDay[]; wallet: Wallet; liveCoins?: number; onOpen: () => void }
+/** liveGold: los dólares que va ganando la tarea en curso (todavía no registrada). */
+type Props = { streak: number; lit: boolean; best: number; week: WeekDay[]; wallet: Wallet; liveGold?: number; onOpen: () => void }
 
-/** Barra de arriba, estilo Brilliant: píldoras con racha, gemas, vidas y monedas. La racha abre un resumen de la semana. */
-export function GameHud({ streak, lit, best, week, wallet, liveCoins = 0, onOpen }: Props) {
+/** Barra de arriba, estilo Brilliant: píldoras con racha, gemas y monedas. La racha abre un resumen de la semana. */
+export function GameHud({ streak, lit, best, week, wallet, liveGold = 0, onOpen }: Props) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -23,9 +23,8 @@ export function GameHud({ streak, lit, best, week, wallet, liveCoins = 0, onOpen
   return (
     <div className="game-hud" ref={ref}>
       <button className={`hud-pill hud-streak ${lit ? 'lit' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Racha: ${streak} ${streak === 1 ? 'día' : 'días'}`} title="Tu semana"><Flame /> <b>{streak}</b></button>
-      <button className="hud-pill" onClick={onOpen} title={`${wallet.gems} ${wallet.gems === 1 ? 'gema' : 'gemas'}: cada una protege tu racha un día sin registrar`}><Sprite name="gem-azul" scale={2} /> <b>{wallet.gems}</b></button>
-      <button className="hud-pill" onClick={onOpen} title={`${wallet.hearts} de ${MAX_HEARTS} vidas: cada día sin registrar perdés una; sin vidas no caen cofres`}><Sprite name="heart" scale={2} className={wallet.hearts ? '' : 'heart-empty'} /> <b>{wallet.hearts}</b></button>
-      <button className="hud-pill" onClick={onOpen} title="Monedas: 1 por dólar ganado, más los premios"><Sprite name="coin-oro" scale={2} /> <b>{(wallet.coins + liveCoins).toLocaleString('es-AR')}</b></button>
+      <button className="hud-pill" onClick={onOpen} title={`${wallet.gems} ${wallet.gems === 1 ? 'gema' : 'gemas'}: una cada 5 días con tareas; protege tu racha un día sin registrar`}><Sprite name="gem-azul" scale={2} /> <b>{wallet.gems}</b></button>
+      <button className="hud-pill" onClick={onOpen} title="Monedas: 1 moneda = 1 dólar ganado"><Sprite name="coin-oro" scale={2} /> <b>{Math.floor(wallet.dollars + liveGold + 1e-9).toLocaleString('es-AR')}</b></button>
       {open && (
         <div className="streak-pop" role="dialog" aria-label="Tu racha">
           <div className="streak-pop-head"><span className={`streak-big ${lit ? 'lit' : ''}`}><Flame /> <b>{streak}</b></span><small>{streak === 0 ? 'Registrá una tarea y arrancás la racha.' : lit ? '¡Hoy ya sumaste!' : 'Registrá algo hoy para seguir.'}</small></div>
