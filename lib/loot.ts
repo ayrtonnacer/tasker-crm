@@ -181,17 +181,22 @@ export function openChest(drop: Pick<Drop, 'id' | 'tier'>): Contents {
 }
 
 /**
- * Cofres de las metas del mes (antes, la zanahoria): uno por cada micro objetivo que pasaste y uno legendario por la meta.
- * El último micro objetivo da un épico; los demás, uno raro.
+ * Monedas por las metas del mes (antes eran cofres): una pila por cada micro objetivo que pasaste y una bolsa por la meta.
+ * Micro objetivo n: 20·n monedas; la meta, 150. Las pilas van de bronce a oro y la meta es la bolsa con "$".
  */
-export function milestoneMarks(steps: number[], target: number): { value: number; tier: Tier }[] {
+export type Milestone = { value: number; coins: number; tier: Tier; goal: boolean }
+export function milestoneMarks(steps: number[], target: number): Milestone[] {
   if (target <= 0) return []
   const marks = [...steps.filter((s) => s < target), target]
-  return marks.map((value, i) => ({ value, tier: i === marks.length - 1 ? 'legendario' : i === marks.length - 2 ? 'epico' : 'raro' }))
+  return marks.map((value, i) => {
+    const goal = i === marks.length - 1
+    return { value, goal, coins: goal ? 150 : 20 * (i + 1), tier: goal ? 'legendario' : i === marks.length - 2 ? 'epico' : 'raro' }
+  })
 }
 
+/** Premios de las metas del mes ya cumplidas. Son monedas al instante (no cofres); `id` incluye el mes, así no se repiten. */
 export function milestoneDrops(month: string, earned: number, steps: number[], target: number, date: string): Drop[] {
-  return milestoneMarks(steps, target).flatMap((m, i) => (earned < m.value ? [] : [{ id: `m:${month}:${i}`, tier: m.tier, date, source: 'meta' as const, chest: true, coins: 0, crit: false }]))
+  return milestoneMarks(steps, target).flatMap((m, i) => (earned < m.value ? [] : [{ id: `m:${month}:${i}`, tier: m.tier, date, source: 'meta' as const, chest: false, coins: m.coins, crit: false }]))
 }
 
 // ---- misiones del día ----

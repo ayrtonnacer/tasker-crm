@@ -32,8 +32,9 @@ export const SPRITES = {
   'heart': { y: 432, w: 16, h: 16, frames: 1 },
   'mystery': { y: 448, w: 16, h: 16, frames: 1 },
   'mystery-rojo': { y: 464, w: 16, h: 16, frames: 1 },
+  'bag-dolar': { y: 480, w: 16, h: 16, frames: 1 },
 } as const satisfies Record<string, SpriteDef>
 
 export type SpriteName = keyof typeof SPRITES
 
-export const ATLAS = { src: '/sprites/loot.png', w: 112, h: 480 }
+export const ATLAS = { src: '/sprites/loot.png', w: 112, h: 496 }

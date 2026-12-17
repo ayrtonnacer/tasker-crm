@@ -70,7 +70,7 @@ import { STATUS_LABEL, SyncModal } from '@/components/tracker/sync-modal'
 import { useGitSync } from '@/lib/use-sync'
 import { playChime, playChestFound, playCoins, unlockAudio } from '@/lib/sound'
 import { EMPTY_LOOT, MAX_HEARTS, addDays, coinsSoFar, livesFor, dropOfTask, migrateLoot, milestoneDrops, milestoneMarks, settleDays, summarize, type LootState } from '@/lib/loot'
-import { LevelBadge, LootPanel, TIER_COLOR, chestSprite } from '@/components/tracker/loot-panel'
+import { GameCard } from '@/components/tracker/game-card'
 import { GameHud } from '@/components/tracker/game-hud'
 import { Sprite } from '@/components/tracker/sprite'
 import { DropFx, type Fx } from '@/components/tracker/drop-fx'
@@ -759,14 +759,15 @@ export default function Page() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, today])
 
-  // Cofres de las metas del mes: al pasar cada micro objetivo (y la meta) se gana uno y queda guardado.
+  // Monedas de las metas del mes: al pasar cada micro objetivo (y la meta) se ganan y queda guardado.
   useEffect(() => {
     if (!loaded || !today || !stats.monthTarget) return
     const got = milestoneDrops(today.slice(0, 7), stats.monthEarned, steps, stats.monthTarget, today).filter((d) => !loot.extra.some((x) => x.id === d.id))
     if (!got.length) return
     setLoot((cur) => ({ ...cur, extra: [...cur.extra, ...got.filter((d) => !cur.extra.some((x) => x.id === d.id))] }))
-    toast(got.some((d) => d.tier === 'legendario') ? '¡Meta del mes! Cofre legendario' : 'Micro objetivo cumplido: ganaste un cofre', 'Abrilo en Inicio, en tus cofres')
-    if (soundOn) playChestFound()
+    const coins = got.reduce((n, d) => n + d.coins, 0)
+    toast(got.some((d) => d.tier === 'legendario') ? '¡Meta del mes cumplida!' : 'Micro objetivo cumplido', `+${coins} monedas`)
+    if (soundOn) playCoins(Math.min(6, 2 + got.length))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, today, stats.monthEarned, stats.monthTarget])
 
@@ -805,6 +806,12 @@ export default function Page() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
   }, [navOpen])
 
+  const alertChips = <>
+    {reviewIsDue && (contacts.length + signals.length + clients.length + plan.length > 0) && <button className="alert-chip" onClick={() => setReviewOpen(true)} title="Semáforo, gente, mercado, postulaciones, pagos y backlog"><CalendarCheck /> Toca la revisión semanal{reviewPending > 0 ? ` · ${reviewPending}` : ''}</button>}
+    {health.level !== 'ok' && <button className={`alert-chip chip-${health.level}`} onClick={() => setActiveTab('Plataformas')} title={health.signals.filter((s) => s.level !== 'info')[0]?.title}><i className="health-dot" /> {health.headline}</button>}
+    {(radarTop.length > 0 || radarAlerts > 0) && <button className="alert-chip" onClick={() => { setClientsLayout((cur) => ({ layout: 'radar', n: (cur?.n ?? 0) + 1 })); setActiveTab('Plataformas') }} title={radarTop.map((r) => r.name).join(', ')}><Radar /> Radar{radarAlerts > 0 ? ` · ${radarAlerts} para revisar` : ''}</button>}
+  </>
+
   const backupNag = loaded && sync.status === 'off' && (tasks.length > 0 || payments.length > 0) && backupAgeDays(lastBackup) >= BACKUP_REMINDER_DAYS
 
   return (
@@ -837,7 +844,8 @@ export default function Page() {
           )}
           <section className="welcome-row"><div className="welcome-text"><p className="eyebrow">{headerDate}</p>{nameEdit !== null
             ? <form className="name-form" onSubmit={(e) => { e.preventDefault(); setUserName(nameEdit.trim().slice(0, 40)); setNameEdit(null) }}><h1>{greetingFor(hour)},</h1><input autoFocus value={nameEdit} onChange={(e) => setNameEdit(e.target.value)} onBlur={() => { setUserName(nameEdit.trim().slice(0, 40)); setNameEdit(null) }} placeholder="tu nombre" aria-label="Tu nombre" maxLength={40} /></form>
-            : <h1><button className="greeting" onClick={() => setNameEdit(userName)} title="Cambiar tu nombre">{greetingFor(hour)}{userName ? `, ${userName}` : ''}</button>{!userName && <button className="text-button name-ask" onClick={() => setNameEdit('')}>¿Cómo te llamás?</button>}</h1>}</div>{loaded && today && <LevelBadge level={lootSummary.level} />}</section>
+            : <h1><button className="greeting" onClick={() => setNameEdit(userName)} title="Cambiar tu nombre">{greetingFor(hour)}{userName ? `, ${userName}` : ''}</button>{!userName && <button className="text-button name-ask" onClick={() => setNameEdit('')}>¿Cómo te llamás?</button>}</h1>}</div>
+            {loaded && <div className="alert-chips">{alertChips}</div>}</section>
 
           <section className={`timer-bar ${running ? 'is-running' : ''}`}>
             <div className="timer-name-wrap">
@@ -895,51 +903,11 @@ export default function Page() {
             {!running && suggestedTags.length > 0 && <span className="tag-suggestions">{suggestedTags.map((t) => <button key={t} onClick={() => addTag(t)}>+ {t}</button>)}</span>}
           </div>
 
-          {loaded && today && <LootPanel summary={lootSummary} setState={setLoot} soundOn={soundOn} />}
+          {loaded && today && <GameCard monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} streak={streak} workedToday={workedToday} todaySeconds={stats.todaySeconds + elapsed} summary={lootSummary} setLoot={setLoot} soundOn={soundOn} onDefineGoal={() => { setActiveTab('Estadísticas'); window.setTimeout(() => document.getElementById('meta')?.scrollIntoView({ behavior: 'smooth' }), 50) }} />}
+          <div className="today-block">
           {loaded && <TodayPlatforms rows={todayRows} running={running} onToggleEmpty={(id) => setClients((cur) => cur.map((c) => (c.id === id ? toggleEmpty(c, today) : c)))} onPick={(id) => pickProject(id)} guide={routineGuide} onOpenGuide={openNote} />}
           <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} />
-          {loaded && (radarTop.length > 0 || radarAlerts > 0) && <button className="health-banner radar-banner" onClick={() => { setClientsLayout((cur) => ({ layout: 'radar', n: (cur?.n ?? 0) + 1 })); setActiveTab('Plataformas') }}><Radar /><span><b>Radar</b>{radarTop.length > 0 && <small> · para mirar: {radarTop.map((r) => `${r.name}${r.contacts.length ? ` (${r.contacts.length} ${r.contacts.length === 1 ? 'persona' : 'personas'})` : ''}`).join(', ')}</small>}{radarAlerts > 0 && <small> · {radarAlerts} cosa{radarAlerts === 1 ? '' : 's'} para revisar</small>}</span><small>Ver →</small></button>}
-          {loaded && reviewIsDue && (contacts.length + signals.length + clients.length + plan.length > 0) && <button className="health-banner review-banner" onClick={() => setReviewOpen(true)}><CalendarCheck /><span><b>Toca la revisión semanal</b> <small>· {reviewPending > 0 ? `${reviewPending} cosa${reviewPending === 1 ? '' : 's'} para mirar` : 'unos 20 minutos'}: semáforo, gente, mercado, postulaciones, pagos y backlog</small></span><small>Empezar →</small></button>}
-
-          {loaded && health.level !== 'ok' && <button className={`health-banner health-${health.level}`} onClick={() => setActiveTab('Plataformas')}><i className="health-dot" /><span><b>{health.headline}</b> <small>· {health.signals.filter((s) => s.level !== 'info')[0]?.title}</small></span><small>Ver →</small></button>}
-
-          <section className="hud-grid">
-            <article className="card earnings-card">
-              <div className="card-label"><span>Ganado en {monthName} <small title="Horas × tarifa más cobros y bonus. Lo que te pagaron de verdad está abajo.">(estimado)</small></span>{stats.monthTarget ? <span>Meta del mes US$ {fmtShort(stats.monthTarget)}</span> : <button className="text-button" onClick={() => { setActiveTab('Estadísticas'); window.setTimeout(() => document.getElementById('meta')?.scrollIntoView({ behavior: 'smooth' }), 50) }}>Definir meta</button>}</div>
-              <div className="hero-number">US$ {fmtMoney(monthLive)}</div>
-              <div className="carrot-track">
-                <div className="carrot-fill" style={{ width: `${Math.min(100, (monthLive / barTarget) * 100)}%` }} />
-                {marks.map((m, i) => {
-                  const done = monthLive >= m.value
-                  const isNext = m === nextMark
-                  const name = i === marks.length - 1 ? 'Meta del mes' : `Micro objetivo ${i + 1}`
-                  return <span key={m.value} className={`track-chest ${done ? 'done' : ''} ${isNext ? 'next' : ''}`} style={{ left: `${Math.min(100, (m.value / barTarget) * 100)}%`, ['--tier' as string]: TIER_COLOR[m.tier] }}><Sprite name={chestSprite(m)} scale={isNext ? 2 : 1} frame={done ? 3 : 0} /><em className="step-tip">{name}: US$ {fmtShort(m.value)}{done ? ' · cofre ganado' : isNext ? ' · el próximo cofre' : ''}</em></span>
-                })}
-              </div>
-              <div className="step-labels" aria-hidden="true">
-                {steps.map((m) => <span key={m} className={monthLive >= m ? 'done' : ''} style={{ left: `${(m / barTarget) * 100}%` }}>{fmtShort(m)}</span>)}
-                {stats.monthTarget > 0 && <span className="step-end" style={{ left: '100%' }}>{fmtShort(stats.monthTarget)}</span>}
-              </div>
-              <div className="card-foot">
-                {nextStep > 0 ? <span>Faltan <b>US$ {fmtShort(Math.ceil((nextStep - monthLive) * 100) / 100)}</b> para el próximo cofre, en {fmtShort(nextStep)}</span> : stats.monthTarget ? <span><b>¡Meta del mes cumplida!</b></span> : <span>Con una meta vas a ver micro objetivos en esta barra.</span>}
-                <span>Hoy US$ {fmtMoney(stats.todayGold + liveGold)}</span>
-              </div>
-              {payments.some((p) => p.paid) && <div className="card-foot"><span>Cobrado en {monthName} <b>US$ {fmtMoney(stats.monthCollected)}</b></span>{stats.monthEarned > 0 && <span>{stats.monthCollected >= stats.monthEarned ? 'Al día' : `Falta cobrar US$ ${fmtShort(Math.round(stats.monthEarned - stats.monthCollected))}`}</span>}</div>}
-            </article>
-            <article className={`card streak-card ${workedToday ? 'lit' : ''}`}>
-              <div className="streak-top">
-                <Flame className="streak-flame" />
-                <div><strong>{streak}</strong><span>{streak === 1 ? 'día de racha' : 'días de racha'}</span></div>
-              </div>
-              {today && <ActivityGrid secsByDay={stats.secsByDay} today={today} liveSecs={elapsed} />}
-              {loaded && today && <div className="streak-guard" title="Como el protector de racha de Duolingo: un día sin registrar gasta una gema sola y no perdés ni la racha ni una vida">
-                <Sprite name="gem-azul" scale={2} />
-                <span>{lootSummary.wallet.gems > 0 ? <><b>{lootSummary.wallet.gems} {lootSummary.wallet.gems === 1 ? 'gema protege' : 'gemas protegen'}</b> tu racha</> : <>Sin gemas: un día sin registrar corta la racha y cuesta una vida</>}</span>
-              </div>}
-              <div className="card-foot"><span>{workedToday ? <>Hoy <b>{fmtHours(stats.todaySeconds + elapsed)}</b></> : streak > 0 ? 'Registrá algo hoy para no perder la racha' : 'Registrá una tarea para empezar tu racha'}</span></div>
-            </article>
-          </section>
-
+          </div>
           <section className="workspace-grid single">
             <article className="panel">
               <div className="panel-heading"><h3>Esta semana</h3><span className="panel-links"><button className="text-button" onClick={() => setReviewOpen(true)} title={lastReview ? `Última: ${lastReview} · toca los ${REVIEW_DAYS[settings.reviewDay]}` : 'Todavía no hiciste ninguna'}>Revisión semanal</button><button className="text-button" onClick={() => setActiveTab('Estadísticas')}>Estadísticas →</button></span></div>
@@ -949,6 +917,7 @@ export default function Page() {
                   return <div key={d.key} className={`mini-col ${d.isToday ? 'is-today' : ''}`} title={fmtHours(secs)}><div className="mini-bar-area"><div className="mini-bar" style={{ height: `${(secs / stats.weekMax) * 100}%` }} /></div><span>{d.letter}</span></div>
                 })}
               </div>
+              {today && <details className="heat-details"><summary>Ver todo el año</summary><ActivityGrid secsByDay={stats.secsByDay} today={today} liveSecs={elapsed} /></details>}
               <div className="card-foot"><span>Promedio <b>{fmtHours(weekAvg)}</b> por día trabajado</span><span>{fmtHours(weekWorked)} en total</span></div>
             </article>
           </section>

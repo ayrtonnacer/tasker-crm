@@ -39,7 +39,7 @@ type Props = {
 }
 
 /** Misiones del día y cofres para abrir, pegados al timer. */
-export function LootPanel({ summary, setState, soundOn }: Props) {
+export function LootPanel({ summary, setState, soundOn, embedded }: Props & { embedded?: boolean }) {
   const [chest, setChest] = useState<Drop | null>(null)
   const [album, setAlbum] = useState(false)
   const { wallet, quests, pending } = summary
@@ -53,7 +53,7 @@ export function LootPanel({ summary, setState, soundOn }: Props) {
   }
 
   return (
-    <section className="loot-panel" id="botin" aria-label="Misiones y cofres">
+    <section className={`loot-panel ${embedded ? 'embedded' : ''}`} id="botin" aria-label="Misiones y cofres">
       <div className="quests">
         <div className="quests-head">
           <h3>Misiones de hoy</h3>
@@ -81,10 +81,9 @@ export function LootPanel({ summary, setState, soundOn }: Props) {
 
       <div className="loot-side">
         {summary.noChestsToday && <p className="no-lives"><Sprite name="heart" scale={2} className="heart-empty" /> <span><b>Sin vidas:</b> hoy no caen cofres, sólo monedas. Registrá algo y mañana recuperás una.</span></p>}
-        <div className="chest-row">
-          <span className="chest-label">{pending.length === 0 ? 'Sin cofres por abrir' : pending.length === 1 ? '1 cofre para abrir' : `${pending.length} cofres para abrir`}</span>
+        {pending.length > 0 && <div className="chest-row">
+          <span className="chest-label">{pending.length === 1 ? '1 cofre para abrir' : `${pending.length} cofres para abrir`}</span>
           <div className="chests">
-            {pending.length === 0 && <span className="chest-empty"><Sprite name="chest-madera" scale={3} frame={3} /></span>}
             {pending.slice(0, 6).map((d) => (
               <button key={d.id} className="chest-btn" onClick={() => setChest(d)} style={{ ['--tier' as string]: TIER_COLOR[d.tier] }} title={`Cofre ${tierInfo(d.tier).label.toLowerCase()}`}>
                 <Sprite name={chestSprite(d)} scale={3} />
@@ -92,7 +91,7 @@ export function LootPanel({ summary, setState, soundOn }: Props) {
             ))}
             {pending.length > 6 && <small>+{pending.length - 6}</small>}
           </div>
-        </div>
+        </div>}
         <div className="side-stats">
           <span title="Estrellas: de las misiones y los cofres"><Sprite name="star" scale={2} /> <b>{wallet.stars}</b> estrellas</span>
           <button className="text-button album-toggle" onClick={() => setAlbum((v) => !v)}>Colección {foundKinds}/{ALL_GEMS.length} {album ? <ChevronUp /> : <ChevronDown />}</button>

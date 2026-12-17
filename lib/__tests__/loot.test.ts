@@ -165,16 +165,20 @@ describe('vidas y gemas (como Duolingo)', () => {
   })
 })
 
-describe('cofres de las metas del mes', () => {
-  it('uno por micro objetivo pasado y legendario por la meta', () => {
+describe('monedas por las metas del mes', () => {
+  it('una pila por micro objetivo pasado y una bolsa por la meta', () => {
     const d = milestoneDrops('2026-03', 760, [250, 500, 750], 1000, '2026-03-20')
-    expect(d.map((x) => x.tier)).toEqual(['raro', 'raro', 'epico'])
-    expect(milestoneDrops('2026-03', 1000, [250, 500, 750], 1000, '2026-03-28').at(-1)!.tier).toBe('legendario')
+    expect(d.map((x) => x.coins)).toEqual([20, 40, 60])
+    expect(d.every((x) => !x.chest)).toBe(true)
+    const all = milestoneDrops('2026-03', 1000, [250, 500, 750], 1000, '2026-03-28')
+    expect(all.at(-1)!.coins).toBe(150)
     expect(milestoneDrops('2026-03', 1000, [], 0, '2026-03-28')).toEqual([])
   })
-  it('cuentan en el resumen cuando están guardados', () => {
+  it('suman a la billetera cuando están guardadas, y un cofre viejo de meta sigue siendo un cofre', () => {
     const extra = milestoneDrops('2026-03', 300, [250], 1000, '2026-03-20')
-    const s = summarize([], { ...EMPTY_LOOT, extra }, '2026-03-20')
-    expect(s.pending.map((d) => d.id)).toEqual(['m:2026-03:0'])
+    const base = summarize([], EMPTY_LOOT, '2026-03-20').wallet.coins
+    expect(summarize([], { ...EMPTY_LOOT, extra }, '2026-03-20').wallet.coins).toBe(base + 20)
+    const oldChest = [{ id: 'm:2026-02:0', tier: 'raro' as const, date: '2026-02-10', source: 'meta' as const, chest: true, coins: 0, crit: false }]
+    expect(summarize([], { ...EMPTY_LOOT, extra: oldChest }, '2026-03-20').pending.map((d) => d.id)).toEqual(['m:2026-02:0'])
   })
 })
