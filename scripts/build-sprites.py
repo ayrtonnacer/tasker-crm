@@ -43,6 +43,7 @@ ENTRIES['star'] = (48, 174, 16, 16, 7)                      # estrella con brill
 ENTRIES['heart'] = (320, 176, 16, 16, 1)
 ENTRIES['mystery'] = (704, 448, 16, 16, 1)
 ENTRIES['mystery-rojo'] = (704, 496, 16, 16, 1)
+ENTRIES['bag-dolar'] = (640, 480, 16, 16, 1)               # bolsita de plata con $
 
 W_OUT = max(w * f for (_, _, w, _, f) in ENTRIES.values())
 H_OUT = sum(h for (_, _, _, h, _) in ENTRIES.values())

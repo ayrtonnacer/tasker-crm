@@ -17,3 +17,7 @@ node_modules
 # generados por next/tsc
 next-env.d.ts
 *.tsbuildinfo
+
+# Scripts de Python (entorno y transcripciones de videos)
+.venv-scripts/
+analisis-video/

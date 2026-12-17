@@ -5,6 +5,7 @@ App Next.js 16 (App Router) + React 19 + Tailwind 4 para registrar tiempo, plata
 ## Comandos
 - `pnpm dev` / `pnpm build`
 - `pnpm typecheck` y `pnpm test` (vitest): correr ambos antes de commitear.
+- Videos que el usuario pasa para explicar qué hacer (grabaciones de pantalla, etc.): `.venv-scripts/bin/python scripts/ver_video.py <video>` → `analisis-video/<nombre>/RESUMEN.md` (transcripción con tiempos de Whisper local + hojas de cuadros con el segundo marcado, igual que la fábrica de reels). Leer el RESUMEN y MIRAR las hojas; no sacar cuadros sueltos. Primera vez en la sesión: `python3 -m venv .venv-scripts && .venv-scripts/bin/pip install -r scripts/requirements.txt`, y el entorno tiene que permitir `huggingface.co`, `cas-server.xethub.hf.co` y `us.aws.cdn.hf.co` (el modelo `small` pesa ≈ 480 MB). Decodifica con ffmpeg: el `av` que trae faster-whisper no abre los videos. Los videos subidos llegan a `/root/.claude/uploads/`.
 
 ## Cómo está armado
 - `app/page.tsx`: estado de toda la app y pestañas. Los datos viven en `localStorage` (clave `tiempo-oro-v1`, se mantiene por compatibilidad: no renombrarla).
