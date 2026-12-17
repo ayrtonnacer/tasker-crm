@@ -9,7 +9,7 @@ import type { WeekDay } from '@/lib/streakweek'
 /** liveGold: los dólares que va ganando la tarea en curso (todavía no registrada). */
 type Props = { streak: number; lit: boolean; best: number; week: WeekDay[]; wallet: Wallet; liveGold?: number; onOpen: () => void }
 
-/** Barra de arriba, estilo Brilliant: píldoras con racha, gemas y monedas. La racha abre un resumen de la semana. */
+/** Barra de arriba, simple como Brilliant: sólo la racha y la plata ganada (1 moneda = 1 dólar). La racha abre un resumen de la semana. */
 export function GameHud({ streak, lit, best, week, wallet, liveGold = 0, onOpen }: Props) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -19,12 +19,23 @@ export function GameHud({ streak, lit, best, week, wallet, liveGold = 0, onOpen 
     document.addEventListener('mousedown', close); document.addEventListener('keydown', close)
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
   }, [open])
+  const coins = Math.floor(wallet.dollars + liveGold + 1e-9)
+  // La moneda gira un par de segundos cuando suma, y mientras tenés el mouse encima: el resto del tiempo queda quieta.
+  const [spin, setSpin] = useState(false)
+  const [hover, setHover] = useState(false)
+  const last = useRef(coins)
+  useEffect(() => {
+    if (coins <= last.current) { last.current = coins; return }
+    last.current = coins
+    setSpin(true)
+    const t = window.setTimeout(() => setSpin(false), 2000)
+    return () => window.clearTimeout(t)
+  }, [coins])
   const activeDays = week.filter((d) => d.active).length
   return (
     <div className="game-hud" ref={ref}>
       <button className={`hud-pill hud-streak ${lit ? 'lit' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Racha: ${streak} ${streak === 1 ? 'día' : 'días'}`} title="Tu semana"><Flame /> <b>{streak}</b></button>
-      <button className="hud-pill" onClick={onOpen} title={`${wallet.gems} ${wallet.gems === 1 ? 'gema' : 'gemas'}: una cada 5 días con tareas; protege tu racha un día sin registrar`}><Sprite name="gem-azul" scale={2} /> <b>{wallet.gems}</b></button>
-      <button className="hud-pill" onClick={onOpen} title="Monedas: 1 moneda = 1 dólar ganado"><Sprite name="coin-oro" scale={2} /> <b>{Math.floor(wallet.dollars + liveGold + 1e-9).toLocaleString('es-AR')}</b></button>
+      <button className="hud-pill" onClick={onOpen} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} title="Monedas: 1 moneda = 1 dólar ganado"><Sprite name="coin-oro" scale={2} play={spin || hover} duration={0.7} /> <b>{coins.toLocaleString('es-AR')}</b></button>
       {open && (
         <div className="streak-pop" role="dialog" aria-label="Tu racha">
           <div className="streak-pop-head"><span className={`streak-big ${lit ? 'lit' : ''}`}><Flame /> <b>{streak}</b></span><small>{streak === 0 ? 'Registrá una tarea y arrancás la racha.' : lit ? '¡Hoy ya sumaste!' : 'Registrá algo hoy para seguir.'}</small></div>
