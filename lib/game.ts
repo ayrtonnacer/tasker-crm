@@ -327,7 +327,8 @@ export const NO_PROJECT = 'Sin proyecto'
 export const NO_PROJECT_COLOR = '#9b9a97'
 
 // Colores apagados, estilo Notion: sólo se usan en puntitos y barras finas.
-export const PALETTE = ['#2f6f9f', '#448361', '#9065b0', '#d9730d', '#c14c8a', '#cb912f', '#d44c47', '#64473a', '#337ea9', '#787774']
+// Colores de proyectos: la paleta secundaria de Brilliant (azul, violeta, rosa, rojo, naranja, amarillo) y el verde.
+export const PALETTE = ['#486cff', '#2bcf5a', '#a066ff', '#ff8c1e', '#ff6bff', '#ffc925', '#ff5c5c', '#00a22c', '#2d3a8c', '#787774']
 
 export const BILLING_LABEL: Record<Billing, string> = {
   hora: 'Por hora',

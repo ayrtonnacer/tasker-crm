@@ -26,7 +26,7 @@ type Props = {
 type ContactDraft = { id: string | null; name: string; url: string; kind: ContactKind; platform: string; note: string }
 type SignalDraft = { id: string | null; date: string; kind: SignalKind; platform: string; title: string; url: string; note: string }
 
-const PALETTE = ['#2f80ed', '#9b51e0', '#27ae60', '#eb5757', '#f2994a', '#56ccf2']
+const PALETTE = ['#486cff', '#a066ff', '#2bcf5a', '#ff5c5c', '#ff8c1e', '#ffc925']
 const ago = (n: number | null) => (n === null ? 'nunca revisado' : n === 0 ? 'revisado hoy' : `revisado hace ${n} día${n === 1 ? '' : 's'}`)
 const kindLabel = (k: SignalKind) => SIGNAL_KINDS.find((x) => x.id === k)!.label
 const fmtDay = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) }
