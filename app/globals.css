@@ -30,6 +30,7 @@
   --ok: #2bcf5a;
   --ok-strong: #00a22c;
   --gold: #ffc925;
+  --gold-ink: #d98a00;
   --heart: #ff5c5c;
   --gem: #486cff;
   --warn-text: #8a6500;
@@ -1290,8 +1291,6 @@ button.goal-compact:hover { background: var(--soft); }
 .confetti span:nth-child(5n) { background: var(--heart); }
 
 /* ---- sprites ---- */
-.sprite { display: inline-block; flex: none; background-repeat: no-repeat; image-rendering: pixelated; vertical-align: middle; }
-.sprite-play { animation: sprite-play var(--dur) steps(var(--frames)) infinite; }
 @keyframes sprite-play { to { background-position-x: calc(var(--sw) * -1); } }
 .heart-empty { filter: grayscale(1) brightness(.55) opacity(.6); }
 
@@ -1304,7 +1303,6 @@ button.goal-compact:hover { background: var(--soft); }
 .hud-streak.lit svg { color: var(--flame); fill: var(--flame-fill); }
 .hud-streak:not(.lit) b { color: var(--muted); }
 .hearts-full { display: inline-flex; gap: 1px; }
-.hearts-full .sprite { transform: scale(1.25); margin: 0 1px; }
 .hearts-compact { display: none; align-items: center; gap: 5px; }
 @media (max-width: 1000px) { .hearts-full { display: none; } .hearts-compact { display: inline-flex; } }
 .brand strong { white-space: nowrap; }
@@ -1339,7 +1337,6 @@ button.goal-compact:hover { background: var(--soft); }
   100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), -12px) scale(.8); }
 }
 .live-coins { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-weight: 700; }
-.live-coins .sprite { transform: scale(1.3); }
 
 /* ---- misiones y cofres (pegados al timer) ---- */
 .loot-panel { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px 26px; margin: 14px 0 18px; border: 2px solid var(--line); border-radius: 14px; padding: 16px 18px; background: var(--surface); box-shadow: var(--lift); }
@@ -1377,8 +1374,6 @@ button.goal-compact:hover { background: var(--soft); }
 .side-stats b { color: var(--strong); }
 .album { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .album li { position: relative; display: grid; place-items: center; border-radius: 8px; padding: 6px 0; background: var(--soft); }
-.album li:not(.owned) .sprite { filter: brightness(0) opacity(.18); }
-:root[data-theme="dark"] .album li:not(.owned) .sprite { filter: brightness(0) opacity(.25); }
 .album li small { position: absolute; right: 3px; bottom: 1px; color: var(--muted); font-size: 12px; }
 
 /* ---- metas del mes: la zanahoria ahora es un cofre ---- */
@@ -1428,7 +1423,7 @@ button.goal-compact:hover { background: var(--soft); }
 @keyframes reveal-out { to { opacity: 0; transform: translateY(-12px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .sprite-play, .chest-btn, .chest-big, .quest-claim, .drop-coins > span, .track-chest.next, .coin-pop { animation: none; }
+  .gi-spin, .chest-btn, .chest-big, .quest-claim, .drop-coins > span, .track-chest.next, .coin-pop { animation: none; }
   .drop-mystery, .drop-mystery.miss { animation: none; }
 }
 
@@ -1547,10 +1542,10 @@ button.goal-compact:hover { background: var(--soft); }
 .task-done-plain { background: var(--soft); color: var(--text); font-size: calc(15px * var(--fs)); font-weight: 600; }
 .task-done-hero { position: relative; display: grid; place-items: center; width: 160px; height: 150px; }
 .task-done-glow { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--gold) 55%, transparent), transparent); animation: glow-pulse 1.4s ease-in-out infinite; }
-.task-done-coin { position: relative; z-index: 1; filter: drop-shadow(0 6px 0 rgba(0, 0, 0, .12)); animation: coin-drop .7s cubic-bezier(.3, 1.5, .5, 1) both; }
+.task-done-coin { position: relative; z-index: 1; display: grid; perspective: 400px; filter: drop-shadow(0 6px 0 rgba(0, 0, 0, .12)); animation: coin-drop .7s cubic-bezier(.3, 1.5, .5, 1) both; }
 .task-done-check { position: relative; z-index: 1; display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; background: var(--ok); color: #fff; animation: coin-drop .7s cubic-bezier(.3, 1.5, .5, 1) both; }
 .task-done-check svg { width: 52px; height: 52px; stroke-width: 3; }
-.task-done-spark { position: absolute; left: 50%; top: 50%; margin: -24px 0 0 -24px; opacity: 0; animation: spark-out .9s cubic-bezier(.2, .8, .3, 1) both; }
+.task-done-spark { position: absolute; left: 50%; top: 50%; margin: -15px 0 0 -15px; display: grid; opacity: 0; animation: spark-out .9s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes task-in { from { opacity: 0; transform: translateY(24px) scale(.8); } }
 @keyframes task-out { to { opacity: 0; transform: translateY(-14px) scale(.96); } }
 @keyframes coin-drop { from { opacity: 0; transform: translateY(-70px) scale(.5) rotate(-25deg); } 60% { opacity: 1; } }
@@ -1558,3 +1553,42 @@ button.goal-compact:hover { background: var(--soft); }
 @keyframes glow-pulse { 50% { transform: scale(1.12); opacity: .75; } }
 @keyframes spark-out { 0% { opacity: 0; transform: translate(0, 0) scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .task-done, .task-done-coin, .task-done-check, .task-done-spark, .task-done-glow, .task-done-coins, .bag-hop { animation: none; } .task-done-spark { display: none; } .task-done-coins { opacity: 1; } }
+
+/* Íconos del juego (components/tracker/game-icons.tsx): mismo estilo que la llama, trazo redondeado y relleno. */
+.gi { flex: none; display: inline-block; vertical-align: middle; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.gi-coin .gi-fill, .gi-bag .gi-fill { fill: var(--gold); stroke: var(--gold-ink); }
+.gi-coin .gi-line, .gi-bag .gi-line { fill: none; stroke: var(--gold-ink); }
+.gi-gem { color: var(--gem); fill: color-mix(in srgb, var(--gem) 30%, var(--surface)); }
+.gi-star { color: var(--gold-ink); fill: var(--gold); }
+.gi-spin { animation: coin-flip .9s linear infinite; transform-origin: center; }
+@keyframes coin-flip { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
+.track-chest .gi { filter: none; }
+.track-chest:not(.done):not(.next) .gi-fill { fill: var(--soft); stroke: var(--line-strong); }
+.track-chest:not(.done):not(.next) .gi-line { stroke: var(--faint); }
+.track-chest:not(.done):not(.next) { opacity: 1; }
+
+/* ---- Primer paso: conectar los dispositivos (Inicio, dispositivo vacío y sin GitHub) ---- */
+.setup-card { display: flex; gap: 16px; margin-bottom: 18px; border: 1px solid var(--line); border-left: 4px solid var(--accent-strong); border-radius: 14px; padding: 18px 20px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.setup-card h2 { margin: 2px 0 6px; color: var(--strong); font-size: calc(21px * var(--fs)); }
+.setup-card p { margin: 0 0 12px; color: var(--text); font-size: calc(15px * var(--fs)); line-height: 1.5; }
+.setup-card .eyebrow { margin: 0; }
+.setup-card small { color: var(--muted); font-size: calc(14px * var(--fs)); }
+.setup-icon { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--accent); color: var(--on-accent); }
+.setup-icon svg { width: 24px; height: 24px; }
+.setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 10px; }
+.sync-other { margin: 0 0 12px; border-radius: 10px; padding: 10px 12px; background: var(--soft); font-size: calc(14px * var(--fs)); }
+
+/* ---- Revisión semanal: cada alerta se manda al backlog desde acá ---- */
+.review-body li.review-item-todo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.review-item-todo .text-button { display: inline-flex; align-items: center; gap: 4px; font-size: calc(13px * var(--fs)); }
+.review-item-todo .text-button svg { width: 14px; height: 14px; }
+
+/* ---- Backlog: prioridad y límite WIP ---- */
+.prio-flag { display: inline-block; width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
+.prio-alta, .prio-button.prio-alta svg { color: var(--danger); fill: color-mix(in srgb, var(--danger) 25%, transparent); }
+.prio-button.prio-normal svg { color: var(--line-strong); }
+.prio-button.prio-baja svg { color: var(--muted); }
+.prio-button.prio-normal:hover svg { color: var(--muted); }
+.wip-note { margin: 6px 8px 8px; color: var(--warn-text); font-size: calc(14px * var(--fs)); }
+.wip-note .text-button { padding: 0; font-size: inherit; text-decoration: underline; }
+button.reminders-more { display: block; padding: 0; }

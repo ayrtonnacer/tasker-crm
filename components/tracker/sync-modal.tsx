@@ -74,6 +74,7 @@ export function SyncModal({ cfg, status, message, lastSync, onConnect, onDisconn
           </>
         ) : (
           <>
+            <p className="sync-other"><b>¿Ya la usás en otro dispositivo?</b> No hagas un repo nuevo: poné el mismo repo con un token (sirve el mismo) y se bajan tus datos. Conviene hacerlo antes de cargar nada acá, así no hay que juntar dos historiales.</p>
             <ol className="sync-steps">
               <li>Creá un repo <b>privado</b> vacío en GitHub, por ejemplo <code>tasker-crm-datos</code>. Tiene tus ingresos y plataformas: no lo hagas público.</li>
               <li>En GitHub: Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token.</li>

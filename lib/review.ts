@@ -29,6 +29,8 @@ export type ReviewStep = {
   /** Cosas que piden atención en este paso (0 = está todo en orden). */
   count: number
   items?: string[]
+  /** Para los ítems que se pueden mandar al backlog: ítem → texto del pendiente. */
+  todos?: Record<string, string>
   todo?: string
   go?: StepAction
 }
@@ -54,7 +56,7 @@ export function weeklyReview({ health, clients, projects, payments, plan, contac
     {
       id: 'semaforo', title: 'Semáforo', go: 'semaforo',
       detail: alerts.length ? `${health.headline}. Mandá al backlog lo que vayas a hacer esta semana.` : 'Sin alertas: tus cuentas tienen trabajo y la tarifa está bien.',
-      count: alerts.length, items: alerts.map((s) => s.title),
+      count: alerts.length, items: alerts.map((s) => s.title), todos: Object.fromEntries(alerts.filter((s) => s.todo).map((s) => [s.title, s.todo!])),
     },
     {
       id: 'gente', title: 'Gente', go: 'radar',

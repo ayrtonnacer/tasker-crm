@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doneTodayCount, dueLabel, fmtMinutes, markDone, nextTask, plannedMinutes, prioritized, reminders, todayList } from '../plan'
+import { doneTodayCount, dueLabel, fmtMinutes, markDone, nextPriority, nextTask, parsePriority, plannedMinutes, prioritized, reminders, todayList } from '../plan'
 import type { PlanItem } from '../game'
 
 const it_ = (id: string, due?: string, done = false): PlanItem => ({ id, date: '', text: id, projectId: null, hours: 0, done, ...(due ? { due } : {}) })
@@ -45,6 +45,33 @@ describe('plan', () => {
       const d = markDone(at('x', ''), T)
       expect(d).toMatchObject({ done: true, doneAt: T })
       expect(doneTodayCount([d, { ...d, doneAt: '2026-12-09' }, at('y', '')], T)).toBe(1)
+    })
+  })
+  describe('prioridad', () => {
+    const T = '2026-12-10'
+    const pr = (id: string, priority?: 'alta' | 'baja', date = '', due?: string): PlanItem => ({ ...it_(id, due), date, ...(priority ? { priority } : {}) })
+    it('ordena por prioridad después de lo que vence', () => {
+      const plan = [pr('baja', 'baja'), pr('normal'), pr('alta', 'alta'), pr('vence', 'baja', '', T)]
+      expect(prioritized(plan, T).map((x) => x.id)).toEqual(['vence', 'alta', 'normal', 'baja'])
+    })
+    it('a igual prioridad, lo de hoy primero', () => {
+      expect(prioritized([pr('libre', 'alta'), pr('hoy', 'alta', T)], T).map((x) => x.id)).toEqual(['hoy', 'libre'])
+    })
+    it('la próxima tarea sale de hoy aunque haya algo urgente sin fecha', () => {
+      expect(nextTask([pr('libre', 'alta'), pr('hoy', undefined, T)], T)?.id).toBe('hoy')
+    })
+    it('los datos viejos (sin prioridad) cuentan como normal', () => {
+      expect(prioritized([pr('a'), pr('b')], T).map((x) => x.id)).toEqual(['a', 'b'])
+    })
+    it('la bandera rota normal → alta → baja → normal', () => {
+      expect(nextPriority(undefined)).toBe('alta')
+      expect(nextPriority('alta')).toBe('baja')
+      expect(nextPriority('baja')).toBeUndefined()
+    })
+    it('"!" marca prioridad alta', () => {
+      expect(parsePriority('!mandar el examen')).toEqual({ text: 'mandar el examen', priority: 'alta' })
+      expect(parsePriority('mandar el examen !')).toEqual({ text: 'mandar el examen', priority: 'alta' })
+      expect(parsePriority('¡hola! qué tal')).toEqual({ text: '¡hola! qué tal' })
     })
   })
 })

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ChevronDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, CalendarCheck, Cloud, CloudOff, Check, Copy, DollarSign, Flame, Gamepad2, History, Home, Landmark, Newspaper, ListChecks, Megaphone, Menu, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
+import { ArrowDown, ChevronDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, Cloud, CloudOff, Check, Copy, DollarSign, Flame, Gamepad2, History, Home, Landmark, Newspaper, ListChecks, Megaphone, Menu, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -48,9 +48,6 @@ import { ideaFromSignal } from '@/lib/content'
 import { parseCapture } from '@/lib/capture'
 import { reviewDue, weeklyReview, WEEKDAYS as REVIEW_DAYS, type StepAction } from '@/lib/review'
 import { ReviewModal } from '@/components/tracker/review-modal'
-import { TodayPlatforms } from '@/components/tracker/today-platforms'
-import { todayOrder, toggleEmpty } from '@/lib/stack'
-import { findGuide } from '@/lib/guides'
 import { ActivityGrid } from '@/components/tracker/activity-grid'
 import { ClientsView } from '@/components/tracker/clients-view'
 import { PaymentsView } from '@/components/tracker/payments-view'
@@ -60,7 +57,7 @@ import { ProjectPicker } from '@/components/tracker/project-picker'
 import { ContentView } from '@/components/tracker/content-view'
 import { WikiView } from '@/components/tracker/wiki-view'
 import { QUICK_ADD_ID, RemindersPanel } from '@/components/tracker/reminders-panel'
-import { markDone } from '@/lib/plan'
+import { WIP_TODAY, markDone, parsePriority, prioritized, todayList } from '@/lib/plan'
 import { NewsPanel } from '@/components/tracker/news-panel'
 import { buildNote, fixOrphans, memoToNote, migrateNote, noteTitle, notesForProject, type WikiNote } from '@/lib/wiki'
 import { StatsView } from '@/components/tracker/stats-view'
@@ -74,7 +71,7 @@ import { GameCard } from '@/components/tracker/game-card'
 import { GameHud } from '@/components/tracker/game-hud'
 import { GameView } from '@/components/tracker/game-view'
 import { longestStreak, weekStrip } from '@/lib/streakweek'
-import { Sprite } from '@/components/tracker/sprite'
+import { BagIcon, CoinIcon } from '@/components/tracker/game-icons'
 import { DropFx, type Fx } from '@/components/tracker/drop-fx'
 import { DEFAULT_FOCUS, buildExtState, mergeDistractions, treeStage, type Distraction, type Focus } from '@/lib/focus'
 import { FocusModal } from '@/components/tracker/focus-modal'
@@ -86,6 +83,8 @@ const STORAGE_KEY = 'tiempo-oro-v1'
 const DAY_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S']
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+const SETUP_SKIP_KEY = 'tasker-setup-skip'
+
 // Orden por importancia para el negocio (ver docs/analisis-mvp.md). Las secundarias van en "Más".
 const TABS: { id: string; icon: typeof Home; more?: boolean }[] = [
   { id: 'Inicio', icon: Home },
@@ -176,6 +175,9 @@ export default function Page() {
   const [theme, setTheme] = useState<'dark' | 'light'>('light')
   const [toasts, setToasts] = useState<Toast[]>([])
   const [syncOpen, setSyncOpen] = useState(false)
+  // Primer paso en un dispositivo nuevo: conectar GitHub antes de cargar datos. "Ahora no" se recuerda en este navegador.
+  const [setupSkipped, setSetupSkipped] = useState(true)
+  useEffect(() => { setSetupSkipped(localStorage.getItem(SETUP_SKIP_KEY) === '1') }, [])
   const [suggestOpen, setSuggestOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const timers = useRef<number[]>([])
@@ -385,10 +387,7 @@ export default function Page() {
     const day = today || dateKey()
     return staleContacts(contacts, day).length + troubledPlatforms(radarRanking({ clients, contacts, signals, today: day })).length
   }, [clients, contacts, signals, today])
-  const radarTop = useMemo(() => radarRanking({ clients, contacts, signals, today: today || dateKey() }).filter((r) => !r.mine && r.score > 0).slice(0, 3), [clients, contacts, signals, today])
   const reviewSteps = useMemo(() => weeklyReview({ health, clients, projects, payments, plan, contacts, signals, settings, today: today || dateKey() }), [health, clients, projects, payments, plan, contacts, signals, settings, today])
-  const todayRows = useMemo(() => (today ? todayOrder(clients, projects, tasks, today) : []), [clients, projects, tasks, today])
-  const routineGuide = useMemo(() => { const n = findGuide(wiki, 'rutina'); return n ? { id: n.id, title: noteTitle(n) } : null }, [wiki])
   const reviewIsDue = !!today && reviewDue(lastReview, today, settings.reviewDay)
   const reviewPending = reviewSteps.reduce((n, s) => n + s.count, 0)
   function goFromReview(where: StepAction) {
@@ -561,8 +560,11 @@ export default function Page() {
       setContacts((cur) => [...cur, { id: uid(), name: c.name, url: c.url, platform: c.platform, kind: 'excompa', checkedAt: today, history: c.platform ? [{ platform: c.platform, date: today }] : [] }])
       return toast('Persona anotada en el radar', `${c.name}${c.platform ? ` · ${c.platform}` : ''}`)
     }
-    setPlan((cur) => [...cur, { id: uid(), date: toToday ? today : '', text: c.text, projectId: null, hours: 0, done: false }])
-    toast(toToday ? 'Anotada para hoy' : 'Anotada en el backlog', c.text)
+    // "!" al principio o al final = prioridad alta.
+    const { text, priority } = parsePriority(c.text)
+    const full = toToday && todayList(plan, today).length >= WIP_TODAY
+    setPlan((cur) => [...cur, { id: uid(), date: toToday ? today : '', text, projectId: null, hours: 0, done: false, ...(priority ? { priority } : {}) }])
+    toast(toToday ? (full ? `Ya tenés ${WIP_TODAY} o más para hoy` : 'Anotada para hoy') : 'Anotada en el backlog', full ? `${text} · conviene terminar una antes de sumar otra` : `${text}${priority ? ' · prioridad alta' : ''}`)
   }
 
   // Tecla N: salta al campo de captura rápida (si no estás escribiendo en otro campo).
@@ -718,7 +720,7 @@ export default function Page() {
   const backlog = plan.filter((p) => !p.done)
   // Sugerencias de la caja del timer: lo que está por hacer y tareas ya hechas para repetir, como plantilla.
   const typed = draft.name.trim().toLowerCase()
-  const backlogMatches = backlog.filter((i) => !typed || i.text.toLowerCase().includes(typed)).slice(0, 6)
+  const backlogMatches = prioritized(backlog, today).filter((i) => !typed || i.text.toLowerCase().includes(typed)).slice(0, 6)
   // Rutinas de hoy que todavía no se hicieron.
   const weekday = today ? new Date(`${today}T12:00:00`).getDay() : -1
   const doneRoutines = new Set(tasks.filter((t) => t.date === today && t.routineId).map((t) => t.routineId))
@@ -801,13 +803,18 @@ export default function Page() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
   }, [navOpen])
 
-  const alertChips = <>
-    {reviewIsDue && (contacts.length + signals.length + clients.length + plan.length > 0) && <button className="alert-chip" onClick={() => setReviewOpen(true)} title="Semáforo, gente, mercado, postulaciones, pagos y backlog"><CalendarCheck /> Toca la revisión semanal{reviewPending > 0 ? ` · ${reviewPending}` : ''}</button>}
-    {health.level !== 'ok' && <button className={`alert-chip chip-${health.level}`} onClick={() => setActiveTab('Plataformas')} title={health.signals.filter((s) => s.level !== 'info')[0]?.title}><i className="health-dot" /> {health.headline}</button>}
-    {(radarTop.length > 0 || radarAlerts > 0) && <button className="alert-chip" onClick={() => { setClientsLayout((cur) => ({ layout: 'radar', n: (cur?.n ?? 0) + 1 })); setActiveTab('Plataformas') }} title={radarTop.map((r) => r.name).join(', ')}><Radar /> Radar{radarAlerts > 0 ? ` · ${radarAlerts} para revisar` : ''}</button>}
-  </>
+  // Un solo aviso en Inicio: la revisión semanal. Adentro están el semáforo, la gente y el radar, postulaciones, pagos y backlog.
+  // El punto toma el color del semáforo; el número es lo que pide atención en todos los pasos.
+  const hasBusiness = contacts.length + signals.length + clients.length + plan.length > 0
+  const alertChips = hasBusiness && (reviewIsDue || reviewPending > 0) ? (
+    <button className={`alert-chip chip-${health.level}`} onClick={() => setReviewOpen(true)} title={[health.level !== 'ok' ? health.headline : '', 'Semáforo, gente, mercado, postulaciones, pagos y backlog'].filter(Boolean).join(' · ')}>
+      <i className="health-dot" /> {reviewIsDue ? 'Toca la revisión semanal' : 'Revisión semanal'}{reviewPending > 0 ? ` · ${reviewPending}` : ''}
+    </button>
+  ) : null
 
-  const backupNag = loaded && sync.status === 'off' && (tasks.length > 0 || payments.length > 0) && backupAgeDays(lastBackup) >= BACKUP_REMINDER_DAYS
+  const isEmpty = tasks.length + payments.length + clients.length + plan.length + wiki.length === 0
+  const showSetup = loaded && sync.status === 'off' && isEmpty && !setupSkipped
+  const backupNag = !showSetup && loaded && sync.status === 'off' && (tasks.length > 0 || payments.length > 0) && backupAgeDays(lastBackup) >= BACKUP_REMINDER_DAYS
 
   return (
     <main className="app-shell">
@@ -840,6 +847,21 @@ export default function Page() {
 
       <div className="content-wrap">
         {activeTab === 'Inicio' && <div className="home">
+          {showSetup && (
+            <section className="setup-card" aria-label="Primer paso">
+              <span className="setup-icon"><Cloud /></span>
+              <div>
+                <p className="eyebrow">Primer paso</p>
+                <h2>Conectá tus dispositivos</h2>
+                <p>Tus datos se guardan en un repo privado tuyo de GitHub y se leen de ahí en la compu y en el celular. Hacelo <b>antes de cargar nada</b>: si empezás en dos lugares por separado, después hay que juntar los datos a mano.</p>
+                <div className="setup-actions">
+                  <button className="primary-button" onClick={() => setSyncOpen(true)}><Cloud /> Conectar con GitHub</button>
+                  <button className="text-button" onClick={() => { localStorage.setItem(SETUP_SKIP_KEY, '1'); setSetupSkipped(true) }}>Ahora no, sólo en este navegador</button>
+                </div>
+                <small>¿Ya la usás en otro dispositivo? Poné el mismo repo y se bajan tus datos.</small>
+              </div>
+            </section>
+          )}
           {backupNag && (
             <div className="backup-reminder" role="status"><span><b>Tus datos viven solo en este navegador.</b> {lastBackup ? `Hace ${backupAgeDays(lastBackup)} días que no hacés un backup.` : 'Todavía no hiciste ningún backup.'}</span><button className="ghost-button" onClick={() => { downloadBackup(data); markBackup(); setLastBackup(Date.now()) }}>Descargar backup</button><button className="text-button" onClick={() => setSyncOpen(true)}>Guardar en GitHub</button></div>
           )}
@@ -876,7 +898,7 @@ export default function Page() {
               <button className={`billable-toggle ${noteOpen || draft.note.trim() ? 'billable-on' : ''}`} onClick={() => setNoteOpen((o) => !o)} aria-pressed={noteOpen} title={draft.note.trim() ? 'Memo de la tarea' : 'Memo: pegá las indicaciones de la tarea o anotá qué hiciste'} aria-label="Memo"><StickyNote /></button>
               {draftCanBill && <button className={`billable-toggle ${draft.billable ? 'billable-on' : ''}`} onClick={() => setDraft({ ...draft, billable: !draft.billable })} aria-pressed={draft.billable} title={draft.billable ? (info.rate > 0 ? `Facturable a ${info.rate} USD/h` : 'Facturable: horas taskeadas en la plataforma') : 'No facturable'} aria-label="Facturable"><DollarSign /></button>}
               <button className={`billable-toggle ${mode.down ? 'billable-on' : ''}`} onClick={() => setMode((m) => ({ ...m, down: !m.down }))} disabled={running} aria-pressed={mode.down} title={mode.down ? 'Cuenta regresiva: tocá para contar hacia arriba' : 'Contando hacia arriba: tocá para usar cuenta regresiva'} aria-label="Modo del timer">{mode.down ? <ArrowDown /> : <ArrowUp />}</button>
-              <span className="clock-wrap"><span className="timer-clock" aria-live="off">{fmtClock(shown)}</span>{pops.map((id, k) => <span key={id} className="coin-pop" style={{ ['--dx' as string]: `${(k - 1) * 14}px` }}><Sprite name="coin-oro" play scale={2} duration={0.45} /></span>)}</span>
+              <span className="clock-wrap"><span className="timer-clock" aria-live="off">{fmtClock(shown)}</span>{pops.map((id, k) => <span key={id} className="coin-pop" style={{ ['--dx' as string]: `${(k - 1) * 14}px` }}><CoinIcon size={18} spin /></span>)}</span>
               {!running && draft.name.trim() && !draft.planId && <button className="icon-button" onClick={saveForLater} aria-label="Guardar en el backlog" title="Guardar en el backlog para hacerla después"><ListPlus /></button>}
               <button className={`play-button ${running ? 'stop' : ''}`} onClick={running ? stopTask : startTask} aria-label={running ? 'Terminar y registrar' : 'Empezar'} title={running ? 'Terminar y registrar' : 'Empezar'}>{running ? <Square /> : <Play />}</button>
               {elapsed > 0 && <button className="icon-button" onClick={discardTask} aria-label="Descartar" title="Descartar sin registrar"><X /></button>}
@@ -897,7 +919,7 @@ export default function Page() {
             </button>}
             {running && active.target && <span>Cuenta regresiva de {fmtHours(active.target)}: al llegar a cero se registra sola</span>}
             {running && liveGold > 0 && <span>+US$ {fmtMoney(liveGold)} · {info.rate} USD/h</span>}
-            {running && liveCoins > 0 && <span className="live-coins"><Sprite name="bag-dolar" scale={1} /> +{liveCoins} {liveCoins === 1 ? 'moneda' : 'monedas'}</span>}
+            {running && liveCoins > 0 && <span className="live-coins"><BagIcon size={18} /> +{liveCoins} {liveCoins === 1 ? 'moneda' : 'monedas'}</span>}
             {running && info.billing !== 'hora' && <span>{info.billing === 'interno' ? 'Personal: suma tiempo, no plata' : 'Se cobra por pagos: el tiempo te muestra cuánto rinde la hora'}</span>}
             {resourceLinks(info.project, info.client).map((l, i) => <LinkChip key={i} link={l} />)}
             {projectNotes.slice(0, 4).map((n) => <button key={n.id} className="link-chip wiki-chip" onClick={() => openNote(n.id)} title="Nota de la wiki"><NotebookText /> {noteTitle(n)}</button>)}
@@ -906,8 +928,7 @@ export default function Page() {
 
           {loaded && today && <GameCard monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} summary={lootSummary} onOpenGame={() => setActiveTab('Juego')} onDefineGoal={() => { setActiveTab('Estadísticas'); window.setTimeout(() => document.getElementById('meta')?.scrollIntoView({ behavior: 'smooth' }), 50) }} />}
           <div className="today-block">
-          {loaded && <TodayPlatforms rows={todayRows} running={running} onToggleEmpty={(id) => setClients((cur) => cur.map((c) => (c.id === id ? toggleEmpty(c, today) : c)))} onPick={(id) => pickProject(id)} guide={routineGuide} onOpenGuide={openNote} />}
-          <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} />
+          <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} onOpenBacklog={() => setActiveTab('Tareas')} />
           </div>
           <section className="workspace-grid single">
             <article className="panel">

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { availability, emptyWeeks, trialStatus } from '@/lib/stack'
-import { BookPlus, Target, NotebookText, Radar as RadarIcon, Check, ChevronDown, ChevronRight, ExternalLink, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { BookPlus, CircleSlash, Target, NotebookText, Radar as RadarIcon, Check, ChevronDown, ChevronRight, ExternalLink, FileText, FolderPlus, IdCard, Landmark, LayoutList, Pencil, Plus, Search, StickyNote, Trash2, UserPlus, Users, X } from 'lucide-react'
 import {
   BILLING_LABEL,
   CLIENT_STATUSES,
@@ -61,6 +61,7 @@ import { HealthPanel } from './health-panel'
 import { PipelineView } from './pipeline-view'
 import { RadarView } from './radar-view'
 import { findGuide } from '@/lib/guides'
+import { toggleEmpty } from '@/lib/stack'
 import { CONCENTRATION_LIMIT, concentration, platformFinance, reconcile, type ReconRow } from '@/lib/finance'
 import { download, evidenceMarkdown, slug } from '@/lib/export'
 import { ExportMenu } from './export-menu'
@@ -548,6 +549,11 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 {!client && <div className="row-actions"><button className="icon-button" onClick={() => newProject('', PALETTE[projects.length % PALETTE.length])} aria-label="Agregar proyecto personal" title="Agregar proyecto personal"><FolderPlus /></button></div>}
                 {client && <div className="row-actions">
                   {client.url && <a className="icon-button" href={client.url} target="_blank" rel="noreferrer noopener" aria-label={`Ingresar a ${client.name}`} title={`Ingresar: ${client.url}`}><ExternalLink /></a>}
+                  {status === 'activo' && (() => {
+                    // Días sin tareas: alimentan la sequía del semáforo. Se marca acá cuando entrás y no hay nada.
+                    const empty = (client.emptyDays ?? []).includes(dateKey())
+                    return <button className={`ghost-button empty-toggle ${empty ? 'seg-on' : ''}`} onClick={() => setClients((cs) => cs.map((c) => (c.id === client.id ? toggleEmpty(c, dateKey()) : c)))} aria-pressed={empty} title={empty ? 'Desmarcar: sí hay tareas hoy' : 'Entraste y hoy no hay tareas: cuenta para el semáforo (sequía)'}><CircleSlash /> {empty ? 'Hoy sin tareas' : 'Sin tareas hoy'}</button>
+                  })()}
                   <button className="icon-button" onClick={() => setSheetId(client.id)} aria-label={`Ficha de ${client.name}`} title="Ver ficha"><IdCard /></button>
                   <button className="icon-button" onClick={() => newProject(client.id, client.color)} aria-label={`Agregar proyecto a ${client.name}`} title="Agregar proyecto"><FolderPlus /></button>
                 </div>}

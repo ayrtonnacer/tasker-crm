@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Flame } from 'lucide-react'
-import { Sprite } from '@/components/tracker/sprite'
+import { CoinIcon } from '@/components/tracker/game-icons'
 import type { Wallet } from '@/lib/loot'
 import type { WeekDay } from '@/lib/streakweek'
 
@@ -35,7 +35,7 @@ export function GameHud({ streak, lit, best, week, wallet, liveGold = 0, onOpen 
   return (
     <div className="game-hud" ref={ref}>
       <button className={`hud-pill hud-streak ${lit ? 'lit' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Racha: ${streak} ${streak === 1 ? 'día' : 'días'}`} title="Tu semana"><Flame /> <b>{streak}</b></button>
-      <button className="hud-pill" onClick={onOpen} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} title="Monedas: 1 moneda = 1 dólar ganado"><Sprite name="coin-oro" scale={2} play={spin || hover} duration={0.7} /> <b>{coins.toLocaleString('es-AR')}</b></button>
+      <button className="hud-pill" onClick={onOpen} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} title="Monedas: 1 moneda = 1 dólar ganado"><CoinIcon size={20} spin={spin || hover} /> <b>{coins.toLocaleString('es-AR')}</b></button>
       {open && (
         <div className="streak-pop" role="dialog" aria-label="Tu racha">
           <div className="streak-pop-head"><span className={`streak-big ${lit ? 'lit' : ''}`}><Flame /> <b>{streak}</b></span><small>{streak === 0 ? 'Registrá una tarea y arrancás la racha.' : lit ? '¡Hoy ya sumaste!' : 'Registrá algo hoy para seguir.'}</small></div>

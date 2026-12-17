@@ -312,7 +312,9 @@ export type Goal = { baseline: number; pct: number; months: number; start: strin
  * date vacío = backlog; date <= hoy = va en la lista de Hoy (si quedó de un día anterior, se arrastra sola).
  * hours = estimación en horas (0 = sin estimar). doneAt = día en que se marcó hecha sin cronometrar.
  */
-export type PlanItem = { id: string; date: string; text: string; projectId: string | null; hours: number; done: boolean; note?: string; due?: string /* AAAA-MM-DD: fecha límite */; doneAt?: string }
+/** Prioridad de un pendiente. Sin valor = normal (los datos viejos no la tienen). */
+export type Priority = 'alta' | 'baja'
+export type PlanItem = { id: string; date: string; text: string; projectId: string | null; hours: number; done: boolean; note?: string; due?: string /* AAAA-MM-DD: fecha límite */; doneAt?: string; priority?: Priority }
 
 /** Tarea que se repite ciertos días de la semana (0 = domingo … 6 = sábado). */
 export type Routine = { id: string; text: string; projectId: string | null; days: number[]; tags: string[] }

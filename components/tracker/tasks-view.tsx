@@ -1,12 +1,12 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import { CalendarDays, CalendarPlus, Check, List, Pencil, Play, Plus, Repeat, Search, StickyNote, Trash2, Undo2, X } from 'lucide-react'
+import { CalendarDays, CalendarPlus, Check, ChevronsDown, Flag, List, Pencil, Play, Plus, Repeat, Search, StickyNote, Trash2, Undo2, X } from 'lucide-react'
 import { PERSONAL, PERSONAL_FILTER, canBill, dateKey, fmtHours, fmtMoney, parseTags, uid, type Client, type PlanItem, type Project, type Routine, type Task } from '@/lib/game'
 import { CalendarView } from './calendar-view'
 import { ExportMenu } from './export-menu'
 import { MultiFilter } from './multi-filter'
-import { dueLabel, fmtMinutes, prioritized } from '@/lib/plan'
+import { PRIORITY_LABEL, WIP_TODAY, dueLabel, fmtMinutes, nextPriority, prioritized, todayList } from '@/lib/plan'
 import { ProjectPicker } from './project-picker'
 import { TaskRow } from './task-row'
 
@@ -204,6 +204,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
   }
 
   const weekday = today ? new Date(`${today}T12:00:00`).getDay() : -1
+  const todayCount = todayList(backlog, today).length
   const doneToday = new Set(tasks.filter((t) => t.date === today && t.routineId).map((t) => t.routineId))
   const filterTitle = ['Tareas', clientIds.map((id) => (id === 'personal' ? PERSONAL : clients.find((c) => c.id === id)?.name)).filter(Boolean).join(' + '), projects.find((p) => p.id === projectId)?.name].filter(Boolean).join(' · ')
 
@@ -250,7 +251,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
       </div>
 
       <div className="day-group backlog-group">
-        <div className="day-head"><strong>Backlog</strong><span>{backlog.length} {backlog.length === 1 ? 'pendiente' : 'pendientes'}</span><button className="text-button" onClick={newPlan}><Plus /> Nueva tarea</button></div>
+        <div className="day-head"><strong>Backlog</strong><span>{backlog.length} {backlog.length === 1 ? 'pendiente' : 'pendientes'}{todayCount > WIP_TODAY ? ` · ${todayCount} para hoy (conviene ${WIP_TODAY})` : ''}</span><button className="text-button" onClick={newPlan}><Plus /> Nueva tarea</button></div>
         {backlog.length === 0 && <p className="empty-list">Backlog vacío. Anotá lo que tenés que hacer acá o con la tecla N desde Inicio.</p>}
         <div className="task-list">
           {prioritized(backlog, today).map((i) => {
@@ -258,6 +259,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
             const forToday = !!i.date && i.date <= today
             return (
               <div className="task-row" key={i.id}>
+                <button className={`icon-button prio-button prio-${i.priority ?? 'normal'}`} onClick={() => { const priority = nextPriority(i.priority); const { priority: _old, ...rest } = i; onUpdatePlan(priority ? { ...rest, priority } : rest) }} aria-label={`${PRIORITY_LABEL[i.priority ?? 'normal']}: tocá para cambiarla`} title={`${PRIORITY_LABEL[i.priority ?? 'normal']} · tocá para cambiarla`}>{i.priority === 'baja' ? <ChevronsDown /> : <Flag />}</button>
                 <button className="icon-button row-check" onClick={() => onDonePlan(i)} aria-label={`Marcar “${i.text}” como hecha`} title="Hecha, sin cronometrar"><Check /></button>
                 <button className="task-info" onClick={() => openPlan(i)} title="Editar">
                   <strong>{i.text}</strong>

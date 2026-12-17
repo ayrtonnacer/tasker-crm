@@ -1,10 +1,9 @@
 'use client'
 
 import { ChevronRight } from 'lucide-react'
-import { Sprite } from '@/components/tracker/sprite'
+import { BagIcon } from '@/components/tracker/game-icons'
 import { fmtMoney, fmtShort } from '@/lib/game'
 import type { LootSummary, Milestone } from '@/lib/loot'
-import type { SpriteName } from '@/lib/sprites'
 
 type Props = {
   monthName: string
@@ -21,8 +20,6 @@ type Props = {
   onOpenGame: () => void
 }
 
-/** Todos los hitos son la misma bolsa de dinero (como las zanahorias): lo que cambia es si ya los pasaste. */
-const markSprite = (): SpriteName => 'bag-dolar'
 
 /** Tarjeta del mes: lo ganado con su barra de hitos, y una línea con nivel y misiones que lleva a Juego. */
 export function GameCard(p: Props) {
@@ -39,7 +36,7 @@ export function GameCard(p: Props) {
             {p.marks.map((m, i) => {
               const done = p.monthLive >= m.value
               const name = m.goal ? 'Meta del mes' : `Micro objetivo ${i + 1}`
-              return <span key={m.value} className={`track-chest ${done ? 'done' : ''} ${m === nextMark ? 'next' : ''}`} style={{ left: `${Math.min(100, (m.value / p.barTarget) * 100)}%` }}><Sprite name={markSprite()} scale={1} /><em className="step-tip">{name}: US$ {fmtShort(m.value)}{done ? ' · cumplido' : ''}</em></span>
+              return <span key={m.value} className={`track-chest ${done ? 'done' : ''} ${m === nextMark ? 'next' : ''}`} style={{ left: `${Math.min(100, (m.value / p.barTarget) * 100)}%` }}><BagIcon size={20} /><em className="step-tip">{name}: US$ {fmtShort(m.value)}{done ? ' · cumplido' : ''}</em></span>
             })}
           </div>
           <div className="card-foot">

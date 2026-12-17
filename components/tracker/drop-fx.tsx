@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
-import { Sprite } from '@/components/tracker/sprite'
+import { BagIcon, CoinIcon } from '@/components/tracker/game-icons'
 import { fmtHours } from '@/lib/game'
 import { playCoins } from '@/lib/sound'
 
@@ -48,18 +48,18 @@ export function DropFx({ fx, soundOn, onDone }: { fx: Fx | null; soundOn: boolea
         <div className="task-done-hero">
           <span className="task-done-glow" />
           {fx.coins > 0
-            ? <Sprite name="coin-oro" play scale={9} duration={0.7} className="task-done-coin" />
+            ? <span className="task-done-coin"><CoinIcon size={112} spin /></span>
             : <span className="task-done-check"><Check /></span>}
           {Array.from({ length: n }, (_, i) => {
             const a = (Math.PI * 2 * i) / n + (i % 2) * 0.3
             const dist = 80 + (i % 4) * 24
-            return <span key={i} className="task-done-spark" style={{ ['--x' as string]: `${Math.cos(a) * dist}px`, ['--y' as string]: `${Math.sin(a) * dist}px`, animationDelay: `${0.25 + i * 0.035}s` }}><Sprite name="coin-oro" play scale={3} duration={0.5} /></span>
+            return <span key={i} className="task-done-spark" style={{ ['--x' as string]: `${Math.cos(a) * dist}px`, ['--y' as string]: `${Math.sin(a) * dist}px`, animationDelay: `${0.25 + i * 0.035}s` }}><CoinIcon size={30} spin /></span>
           })}
         </div>
         <strong>¡Tarea completa!</strong>
         <span className="task-done-name">{fx.name || 'Tarea'} · {fmtHours(fx.seconds)}</span>
         {fx.coins > 0
-          ? <span className="task-done-coins"><Sprite name="bag-dolar" scale={2} /> +{shown} {shown === 1 ? 'moneda' : 'monedas'}</span>
+          ? <span className="task-done-coins"><BagIcon size={22} /> +{shown} {shown === 1 ? 'moneda' : 'monedas'}</span>
           : <span className="task-done-coins task-done-plain">Sumaste a tu racha de hoy</span>}
       </div>
     </div>

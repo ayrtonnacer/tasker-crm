@@ -1,4 +1,4 @@
-import type { PlanItem } from './game'
+import type { PlanItem, Priority } from './game'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
@@ -40,7 +40,7 @@ export function dueLabel(due: string, today: string): string {
 
 // ---- Hoy y "tu próxima tarea" ----
 
-type Plannable = { date?: string; due?: string; done?: boolean }
+type Plannable = { date?: string; due?: string; done?: boolean; priority?: Priority }
 const validDay = (d?: string) => (d && DAY.test(d) ? d : '')
 
 /** 0 vencida · 1 vence hoy · 2 planeada para hoy (o de un día anterior que no se hizo) · 3 con fecha límite futura · 4 sin fecha. */
@@ -53,20 +53,41 @@ export function rank(i: Plannable, today: string): number {
   return due ? 3 : 4
 }
 
-/** Los pendientes en el orden en que conviene hacerlos. A igual prioridad, el más cercano de fecha límite y después el que se anotó primero. */
+/** alta 0 · normal 1 · baja 2. */
+export const priorityWeight = (p?: Priority): number => (p === 'alta' ? 0 : p === 'baja' ? 2 : 1)
+
+/** Normal → alta → baja → normal (el botón de la bandera). */
+export const nextPriority = (p?: Priority): Priority | undefined => (p === undefined ? 'alta' : p === 'alta' ? 'baja' : undefined)
+
+export const PRIORITY_LABEL: Record<Priority | 'normal', string> = { alta: 'Prioridad alta', normal: 'Prioridad normal', baja: 'Prioridad baja' }
+
+/**
+ * Los pendientes en el orden en que conviene hacerlos. Lo que vence (o venció) primero, porque una fecha límite no espera;
+ * después la prioridad; a igual prioridad, lo planeado para hoy, la fecha límite más cercana y lo anotado primero.
+ */
 export function prioritized<T extends Plannable>(plan: T[], today: string): T[] {
   return plan
     .filter((i) => !i.done)
-    .map((item, n) => ({ item, n, r: rank(item, today), due: validDay(item.due) || '9999-99-99' }))
-    .sort((a, b) => a.r - b.r || a.due.localeCompare(b.due) || a.n - b.n)
+    .map((item, n) => ({ item, n, r: rank(item, today), w: priorityWeight(item.priority), due: validDay(item.due) || '9999-99-99' }))
+    .sort((a, b) => Number(a.r > 1) - Number(b.r > 1) || a.w - b.w || a.r - b.r || a.due.localeCompare(b.due) || a.n - b.n)
     .map((x) => x.item)
+}
+
+/** Límite WIP: cuántas cosas conviene tener para hoy a la vez. Más que esto se ve en Inicio como aviso, no se bloquea. */
+export const WIP_TODAY = 3
+
+/** "!" al principio o al final marca el pendiente como prioridad alta: "!mandar el examen" o "mandar el examen !". */
+export function parsePriority(raw: string): { text: string; priority?: Priority } {
+  const t = raw.trim()
+  const m = t.match(/^!+\s*(.+)$/) ?? t.match(/^(.+?)\s+!+$/)
+  return m ? { text: m[1].trim(), priority: 'alta' } : { text: t }
 }
 
 /** Lo de Hoy: vencido, con fecha límite hoy o planeado para hoy. */
 export const todayList = <T extends Plannable>(plan: T[], today: string): T[] => prioritized(plan, today).filter((i) => rank(i, today) <= 2)
 
 /** Lo que conviene hacer ahora: el primero de Hoy o, si no hay nada, el primero del backlog. */
-export const nextTask = <T extends Plannable>(plan: T[], today: string): T | null => prioritized(plan, today)[0] ?? null
+export const nextTask = <T extends Plannable>(plan: T[], today: string): T | null => todayList(plan, today)[0] ?? prioritized(plan, today)[0] ?? null
 
 /** Minutos estimados de una lista de pendientes. */
 export const plannedMinutes = (list: { hours?: number }[]): number => Math.round(list.reduce((s, i) => s + Math.max(0, i.hours || 0), 0) * 60)

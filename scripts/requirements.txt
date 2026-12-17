@@ -1,5 +1,5 @@
 # Herramientas de scripts/ (no son parte de la app). Instalar en un entorno aparte:
 #   python3 -m venv .venv-scripts && .venv-scripts/bin/pip install -r scripts/requirements.txt
-Pillow>=10          # build-sprites.py
+Pillow>=10          # ver_video.py (hojas de cuadros)
 faster-whisper>=1.1 # ver_video.py (Whisper local). OJO: se decodifica con ffmpeg, no con av (la versión de av que trae no abre el video)
 numpy

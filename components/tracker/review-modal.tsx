@@ -39,7 +39,11 @@ export function ReviewModal({ steps, reviewDay, setReviewDay, onTodo, onGo, onFi
               <div className="review-body">
                 <strong>{s.title}{s.count > 0 && <small className="review-count">{s.count}</small>}</strong>
                 <span>{s.detail}</span>
-                {!!s.items?.length && <ul>{s.items.map((it) => <li key={it}>{it}</li>)}</ul>}
+                {!!s.items?.length && <ul>{s.items.map((it) => {
+                  const todo = s.todos?.[it]
+                  const key = `${s.id}:${it}`
+                  return <li key={it} className={todo ? 'review-item-todo' : ''}><span>{it}</span>{todo && <button className="text-button" disabled={sent.has(key)} onClick={() => send(key, todo)} title={todo}><ListPlus /> {sent.has(key) ? 'En el backlog' : 'Al backlog'}</button>}</li>
+                })}</ul>}
                 <div className="pipeline-actions">
                   {s.todo && <button className="ghost-button" disabled={sent.has(s.id)} onClick={() => send(s.id, s.todo!)}><ListPlus /> {sent.has(s.id) ? 'En el backlog' : s.todo}</button>}
                   {s.go && <button className="ghost-button" onClick={() => onGo(s.go!)}>{GO_LABEL[s.go]} <ArrowRight /></button>}

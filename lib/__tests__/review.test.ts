@@ -39,5 +39,10 @@ describe('revisión semanal', () => {
     expect(by.postulaciones).toMatchObject({ count: 3, todo: 'Postularme a 2 proyectos o plataformas', items: ['p: 13 días en espera'] })
     expect(by.pagos.count).toBe(1)
     expect(by.backlog).toMatchObject({ count: 1, items: ['vencida'] })
+    // Cada alerta del semáforo que sugiere algo se puede mandar al backlog desde la revisión.
+    for (const [item, todo] of Object.entries(by.semaforo.todos ?? {})) {
+      expect(by.semaforo.items).toContain(item)
+      expect(todo.length).toBeGreaterThan(0)
+    }
   })
 })
