@@ -479,8 +479,8 @@ export default function Page() {
     setTasks((cur) => [task, ...cur])
     celebrate()
     if (soundOn) playChime()
-    // Una moneda por dólar cobrado; sin cobro, no hay monedas (ver lib/loot.ts).
-    setFx(coinsOf(task.amount) > 0 ? { key: Date.now(), coins: coinsOf(task.amount) } : null)
+    // Festejo al terminar: una moneda por dólar cobrado; sin cobro no hay monedas, pero igual se festeja (ver lib/loot.ts).
+    setFx({ key: Date.now(), coins: coinsOf(task.amount), name: task.name, seconds: task.seconds })
     toast(`Tarea terminada · ${fmtHours(task.seconds)}`, `${task.amount > 0 ? `+US$ ${fmtMoney(task.amount)} · ` : ''}${task.project}`)
   }
 
@@ -882,7 +882,7 @@ export default function Page() {
             </button>}
             {running && active.target && <span>Cuenta regresiva de {fmtHours(active.target)}: al llegar a cero se registra sola</span>}
             {running && liveGold > 0 && <span>+US$ {fmtMoney(liveGold)} · {info.rate} USD/h</span>}
-            {running && liveCoins > 0 && <span className="live-coins"><Sprite name="coin-oro" scale={1} /> +{liveCoins} {liveCoins === 1 ? 'moneda' : 'monedas'}</span>}
+            {running && liveCoins > 0 && <span className="live-coins"><Sprite name="bag-dolar" scale={1} /> +{liveCoins} {liveCoins === 1 ? 'moneda' : 'monedas'}</span>}
             {running && info.billing !== 'hora' && <span>{info.billing === 'interno' ? 'Personal: suma tiempo, no plata' : 'Se cobra por pagos: el tiempo te muestra cuánto rinde la hora'}</span>}
             {resourceLinks(info.project, info.client).map((l, i) => <LinkChip key={i} link={l} />)}
             {projectNotes.slice(0, 4).map((n) => <button key={n.id} className="link-chip wiki-chip" onClick={() => openNote(n.id)} title="Nota de la wiki"><NotebookText /> {noteTitle(n)}</button>)}

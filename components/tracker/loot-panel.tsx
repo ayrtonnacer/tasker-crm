@@ -65,7 +65,7 @@ export function LootPanel({ summary, setState, soundOn }: Props) {
 
       <div className="loot-side">
         <ul className="wallet-list">
-          <li><Sprite name="coin-oro" scale={2} /><span><b>{wallet.coins.toLocaleString('es-AR')}</b> monedas</span><small>1 moneda = 1 dólar ganado. Lo que no se cobra no suma.</small></li>
+          <li><Sprite name="bag-dolar" scale={2} /><span><b>{wallet.coins.toLocaleString('es-AR')}</b> monedas</span><small>1 moneda = 1 dólar ganado. Lo que no se cobra no suma.</small></li>
           <li><Sprite name="gem-azul" scale={2} /><span><b>{wallet.gems}</b> {wallet.gems === 1 ? 'gema' : 'gemas'}</span><small>Una cada 5 días con tareas. Si un día no registrás, se gasta sola y la racha sigue.</small></li>
           <li><Sprite name="star" scale={2} /><span><b>{wallet.stars}</b> {wallet.stars === 1 ? 'estrella' : 'estrellas'}</span><small>Una por cada misión reclamada.</small></li>
         </ul>

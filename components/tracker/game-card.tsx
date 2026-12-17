@@ -21,7 +21,8 @@ type Props = {
   onOpenGame: () => void
 }
 
-const markSprite = (m: Milestone, i: number): SpriteName => (m.goal ? 'bag-dolar' : i >= 2 ? 'coin-oro' : i === 1 ? 'coin-plata' : 'coin-bronce')
+/** Todos los hitos son la misma bolsa de dinero (como las zanahorias): lo que cambia es si ya los pasaste. */
+const markSprite = (): SpriteName => 'bag-dolar'
 
 /** Tarjeta del mes: lo ganado con su barra de hitos, y una línea con nivel y misiones que lleva a Juego. */
 export function GameCard(p: Props) {
@@ -38,7 +39,7 @@ export function GameCard(p: Props) {
             {p.marks.map((m, i) => {
               const done = p.monthLive >= m.value
               const name = m.goal ? 'Meta del mes' : `Micro objetivo ${i + 1}`
-              return <span key={m.value} className={`track-chest ${done ? 'done' : ''} ${m === nextMark ? 'next' : ''}`} style={{ left: `${Math.min(100, (m.value / p.barTarget) * 100)}%` }}><Sprite name={markSprite(m, i)} scale={m === nextMark ? 2 : 1} /><em className="step-tip">{name}: US$ {fmtShort(m.value)}{done ? ' · cumplido' : ''}</em></span>
+              return <span key={m.value} className={`track-chest ${done ? 'done' : ''} ${m === nextMark ? 'next' : ''}`} style={{ left: `${Math.min(100, (m.value / p.barTarget) * 100)}%` }}><Sprite name={markSprite()} scale={1} /><em className="step-tip">{name}: US$ {fmtShort(m.value)}{done ? ' · cumplido' : ''}</em></span>
             })}
           </div>
           <div className="card-foot">
