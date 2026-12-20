@@ -75,7 +75,7 @@ import { longestStreak, weekStrip } from '@/lib/streakweek'
 import { DropFx, type Fx } from '@/components/tracker/drop-fx'
 import { DEFAULT_FOCUS, buildExtState, mergeDistractions, treeStage, type Distraction, type Focus } from '@/lib/focus'
 import { FocusModal } from '@/components/tracker/focus-modal'
-import type { AppData } from '@/lib/sync'
+import type { AppData, Profile } from '@/lib/sync'
 import { BACKUP_REMINDER_DAYS, backupAgeDays, downloadBackup, markBackup, readBackupTime, parseBackup } from '@/lib/backup'
 
 // Se mantiene la clave de versiones anteriores para no perder los datos guardados.
@@ -185,7 +185,9 @@ export default function Page() {
   const running = active.startedAt !== null
 
   // Los datos que se guardan como .md en GitHub (el timer en curso queda sólo en este navegador).
-  const data = useMemo(() => ({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas }), [tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas])
+  // El perfil (nombre, ajustes, revisión, juego, sitios del modo foco) también viaja, para ver lo mismo en todos los dispositivos.
+  const profile = useMemo<Profile>(() => ({ ...(userName.trim() ? { userName } : {}), settings, ...(lastReview ? { lastReview } : {}), loot, ...(focus.sites.length ? { focusSites: focus.sites } : {}) }), [userName, settings, lastReview, loot, focus.sites])
+  const data = useMemo(() => ({ tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas, profile }), [tasks, clients, projects, payments, goal, plan, routines, wiki, contacts, signals, ideas, profile])
   const applyData = (d: AppData) => {
     setTasks(d.tasks.map(migrateTask))
     setClients(d.clients)
@@ -198,6 +200,14 @@ export default function Page() {
     if (d.contacts) setContacts(d.contacts)
     if (d.signals) setSignals(d.signals)
     if (d.ideas) setIdeas(d.ideas)
+    const pr = d.profile
+    if (pr) {
+      if (pr.userName?.trim()) setUserName(pr.userName)
+      if (pr.settings) setSettings({ ...DEFAULT_SETTINGS, ...pr.settings })
+      if (pr.lastReview) setLastReview(pr.lastReview)
+      if (pr.loot) setLoot(migrateLoot(pr.loot))
+      if (pr.focusSites) setFocus((f) => ({ ...f, sites: pr.focusSites! }))
+    }
   }
   const sync = useGitSync({ loaded, data, apply: applyData })
   // Al borrar un proyecto o una plataforma, sus notas pasan a General. Sin datos todavía (carga, sync) no se toca nada.

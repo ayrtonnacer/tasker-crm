@@ -1583,3 +1583,39 @@ button.goal-compact:hover { background: var(--soft); }
 .wip-note .text-button { padding: 0; font-size: inherit; text-decoration: underline; }
 button.reminders-more { display: block; padding: 0; }
 
+
+/* ---- celular: nada más ancho que la pantalla ---- */
+/* Red de seguridad: la página nunca se desplaza de costado (clip no rompe position: sticky como hidden). */
+html, body { max-width: 100%; overflow-x: clip; }
+select, input, textarea { max-width: 100%; }
+.panel-heading { flex-wrap: wrap; }
+.panel-links { flex-wrap: wrap; }
+/* Las etiquetas de las bolsitas no ocupan lugar hasta que se muestran. */
+.step-tip { display: none; }
+.track-step:hover .step-tip, .carrot:hover .step-tip, .track-chest:hover .step-tip, .track-chest:focus-within .step-tip { display: block; }
+@media (max-width: 760px) {
+  /* Número protagonista: nunca en dos renglones, se achica con la pantalla. */
+  .hero-number { font-size: clamp(32px, 11vw, 44px); white-space: nowrap; }
+  /* Montos y fechas: el número no se parte ("US$ / 690,00"). */
+  .card-foot b, .card-label > span:last-child, .day-head > span { white-space: nowrap; }
+  .card-foot { flex-wrap: wrap; gap: 2px 10px; }
+  .panel-links { gap: 4px 14px; }
+  .panel-links .text-button { padding: 0; white-space: nowrap; }
+  /* Filas de tareas: nombre hasta 2 renglones y plataforma en 1, a todo el ancho disponible. */
+  .task-info strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+  .task-info > span { display: block; overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+  .task-info > span .dot { display: inline-block; margin-right: 4px; vertical-align: middle; }
+  .task-note { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+  .task-money { min-width: 0; }
+  .task-money strong { white-space: nowrap; }
+  .day-head { gap: 8px; }
+  /* Plataformas: los botones bajan a su propio renglón y el nombre usa todo el ancho. */
+  .client-head { flex-wrap: wrap; row-gap: 6px; }
+  .client-head .row-actions { width: 100%; justify-content: flex-end; }
+  .client-title strong { flex-wrap: wrap; row-gap: 4px; }
+  .client-title > span { line-height: 1.4; }
+  /* Semáforo: los botones de cada alerta bajan debajo del texto, así el texto usa todo el ancho. */
+  .health-body .signal { flex-wrap: wrap; }
+  .health-body .signal > div { flex: 1 1 100%; min-width: 0; }
+  .day-head strong { white-space: nowrap; }
+}

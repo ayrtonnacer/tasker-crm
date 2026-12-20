@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { SyncError, checkRepo, diffFiles, mergeData, parseFiles, pullAll, pushChanges, serialize, type AppData, type SyncConfig } from './sync'
+import { SyncError, checkRepo, diffFiles, mergeData, mergeProfile, parseFiles, pullAll, pushChanges, serialize, type AppData, type SyncConfig } from './sync'
 
 const CONFIG_KEY = 'tasker-sync'
 const DIRTY_KEY = 'tasker-sync-dirty'
@@ -115,7 +115,7 @@ export function useGitSync({ loaded, data, apply }: { loaded: boolean; data: App
         busy.current = false
         return await push()
       }
-      const merged: AppData = { ...local, ...parsed.data } as AppData
+      const merged: AppData = { ...local, ...parsed.data, profile: parsed.data.profile ? mergeProfile(local.profile, parsed.data.profile) : local.profile } as AppData
       const remoteKnown = pick(serialize(merged), Object.keys(remote.files))
       const identical = diffFiles(localFiles, remoteKnown).length === 0
       const dirty = store.get(DIRTY_KEY) === '1' || diffFiles(localFiles, lastPushed.current).length > 0 && Object.keys(lastPushed.current).length > 0

@@ -3,9 +3,16 @@
 // el dato exacto: ese bloque es la fuente de verdad al leer. Editar la tabla a mano no
 // cambia nada; para corregir algo, usá la app (o editá el bloque de datos).
 import { migrateNote, importMarkdown, type WikiNote } from './wiki'
-import { PAYMENT_KIND_LABEL, clientStatus, fmtClock, fmtMoney, paymentClientId, paymentKind, type Client, type Contact, type ContentIdea, type Goal, type Payment, type PlanItem, type Project, type Routine, type Signal, type Task } from './game'
+import { PAYMENT_KIND_LABEL, clientStatus, fmtClock, fmtMoney, paymentClientId, paymentKind, type Client, type Contact, type ContentIdea, type Goal, type Payment, type PlanItem, type Project, type Routine, type Settings, type Signal, type Task } from './game'
+import type { LootState } from './loot'
 
-export type AppData = { tasks: Task[]; clients: Client[]; projects: Project[]; payments: Payment[]; goal: Goal | null; plan: PlanItem[]; routines: Routine[]; wiki: WikiNote[]; contacts?: Contact[]; signals?: Signal[]; ideas?: ContentIdea[] }
+/**
+ * Lo tuyo que no es un registro pero tiene que ser igual en todos los dispositivos: nombre, ajustes, última revisión,
+ * el estado del juego (misiones reclamadas, gemas gastadas) y los sitios del modo foco. Se guarda en perfil.md.
+ * Lo que es del dispositivo (tema, sonido, timer en curso, borrador) no viaja.
+ */
+export type Profile = { userName?: string; settings?: Settings; lastReview?: string; loot?: LootState; focusSites?: string[] }
+export type AppData = { tasks: Task[]; clients: Client[]; projects: Project[]; payments: Payment[]; goal: Goal | null; plan: PlanItem[]; routines: Routine[]; wiki: WikiNote[]; contacts?: Contact[]; signals?: Signal[]; ideas?: ContentIdea[]; profile?: Profile }
 export type SyncConfig = { repo: string; branch: string; dir: string; token: string }
 export type Change = { path: string; content: string | null } // null = borrar
 
@@ -16,6 +23,7 @@ const GOALS_FILE = 'metas.md'
 const WIKI_DIR = 'wiki'
 const RADAR_FILE = 'radar.md'
 const CONTENT_FILE = 'contenido.md'
+const PROFILE_FILE = 'perfil.md'
 const DAY_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S']
 
 export class SyncError extends Error {
@@ -127,6 +135,37 @@ function contentFile(d: AppData) {
   return out.join('\n')
 }
 
+function profileFile(pr: Profile) {
+  const out = ['# Perfil', '', 'Nombre, ajustes y estado del juego: lo mismo en todos tus dispositivos.', '']
+  if (pr.userName) out.push(`**Nombre:** ${cell(pr.userName)}`, '')
+  if (pr.lastReview) out.push(`**Última revisión semanal:** ${pr.lastReview}`, '')
+  out.push(block(json(pr)))
+  return out.join('\n')
+}
+
+const maxStr = (a?: string, b?: string) => (!a ? b : !b ? a : a > b ? a : b)
+const minStr = (a?: string, b?: string) => (!a ? b : !b ? a : a < b ? a : b)
+const union = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])].sort()
+
+/** Une dos perfiles. Nombre, ajustes y sitios: gana `over` si tiene algo. Juego y revisión: se suman (nada se pierde). */
+export function mergeProfile(base: Profile = {}, over: Profile = {}): Profile {
+  const out: Profile = {
+    userName: over.userName?.trim() ? over.userName : base.userName,
+    settings: over.settings ?? base.settings,
+    lastReview: maxStr(base.lastReview, over.lastReview),
+    focusSites: over.focusSites ?? base.focusSites,
+  }
+  if (base.loot || over.loot) {
+    const a = base.loot ?? { claimed: [], shields: [] }
+    const b = over.loot ?? { claimed: [], shields: [] }
+    out.loot = { claimed: union(a.claimed, b.claimed), shields: union(a.shields, b.shields), since: minStr(a.since, b.since), settled: maxStr(a.settled, b.settled) }
+    if (!out.loot.since) delete out.loot.since
+    if (!out.loot.settled) delete out.loot.settled
+  }
+  ;(Object.keys(out) as (keyof Profile)[]).forEach((k) => { if (out[k] === undefined) delete out[k] })
+  return out
+}
+
 // Cada nota de la wiki es un .md legible (título + texto, se abre igual en Obsidian). Los datos van en el bloque del final.
 // Un .md suelto en wiki/ sin bloque (por ejemplo, uno que escribió Claude) se lee igual como nota.
 const wikiPath = (id: string) => `${WIKI_DIR}/${id}.md`
@@ -162,6 +201,7 @@ export function serialize(d: AppData): Record<string, string> {
   const files: Record<string, string> = { [CLIENTS_FILE]: clientsFile(d), [GOALS_FILE]: goalsFile(d) }
   if (d.contacts?.length || d.signals?.length) files[RADAR_FILE] = radarFile(d)
   if (d.ideas?.length) files[CONTENT_FILE] = contentFile(d)
+  if (d.profile && Object.keys(d.profile).length) files[PROFILE_FILE] = profileFile(d.profile)
   d.wiki.forEach((n) => { files[wikiPath(n.id)] = wikiFile(n) })
   const months = new Map<string, Task[]>()
   d.tasks.forEach((t) => months.set(t.date.slice(0, 7), [...(months.get(t.date.slice(0, 7)) ?? []), t]))
@@ -196,6 +236,9 @@ export function parseFiles(files: Record<string, string>) {
   }
   const content = files[CONTENT_FILE] ? readBlock(files[CONTENT_FILE]) : null
   if (content) { found = true; data.ideas = content.ideas ?? [] }
+  // Un repo sin perfil.md (anterior a esta versión) no borra el perfil local.
+  const profile = files[PROFILE_FILE] ? readBlock(files[PROFILE_FILE]) : null
+  if (profile && typeof profile === 'object') { found = true; data.profile = profile as Profile }
   const wikiFiles = Object.keys(files).filter((p) => p.startsWith(`${WIKI_DIR}/`) && p.endsWith('.md'))
   if (wikiFiles.length) {
     // Sólo se reemplaza la wiki local si el repo tiene notas: un repo anterior a la wiki no debe borrarlas.
@@ -239,6 +282,7 @@ export function mergeData(base: AppData, over: AppData): AppData {
     contacts: mergeById(base.contacts ?? [], over.contacts ?? []),
     signals: mergeById(base.signals ?? [], over.signals ?? []),
     ideas: mergeById(base.ideas ?? [], over.ideas ?? []),
+    profile: mergeProfile(base.profile, over.profile),
   }
 }
 
@@ -260,6 +304,7 @@ export function mergeConflict(path: string, local: string, remote: string): stri
   const r = readBlock(remote)
   if (!l || !r) return null
   if (path === CLIENTS_FILE) return clientsFile({ ...EMPTY, clients: mergeById(r.clients ?? [], l.clients ?? []), projects: mergeById(r.projects ?? [], l.projects ?? []), payments: mergeById(r.payments ?? [], l.payments ?? []) })
+  if (path === PROFILE_FILE) return profileFile(mergeProfile(r, l))
   if (path === CONTENT_FILE) return contentFile({ ...EMPTY, ideas: mergeById(r.ideas ?? [], l.ideas ?? []) })
   if (path === RADAR_FILE) return radarFile({ ...EMPTY, contacts: mergeById(r.contacts ?? [], l.contacts ?? []), signals: mergeById(r.signals ?? [], l.signals ?? []) })
   if (path === GOALS_FILE) return goalsFile({ ...EMPTY, goal: l.goal ?? r.goal ?? null, plan: mergeById(r.plan ?? [], l.plan ?? []), routines: mergeById(r.routines ?? [], l.routines ?? []) })
