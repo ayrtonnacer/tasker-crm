@@ -45,7 +45,7 @@ export function GameCard(p: Props) {
           </div>
           {pace && (
             <div className="pace-tiles" aria-label="Ritmo del mes">
-              <div><small>Ganado</small><strong className="is-accent">US$ {fmtShort(Math.round(p.monthLive))}</strong><span>de {fmtShort(p.monthTarget)}</span></div>
+              <div><small>Cobrado</small><strong className={p.collected !== null ? 'is-accent' : ''}>{p.collected !== null ? `US$ ${fmtShort(Math.round(p.collected))}` : '—'}</strong><span>{p.collected === null ? 'sin cobros cargados' : p.collected >= p.monthEarned ? 'al día con lo estimado' : `faltan US$ ${fmtShort(Math.round(p.monthEarned - p.collected))} por cobrar`}</span></div>
               <div><small>Falta</small><strong>{pace.done ? '¡Listo!' : `US$ ${fmtShort(Math.ceil(pace.remaining))}`}</strong><span>{pace.done ? 'meta cumplida' : `quedan ${pace.daysLeft} día${pace.daysLeft === 1 ? '' : 's'}`}</span></div>
               <div><small>Ritmo necesario</small><strong>{pace.done ? '—' : `US$ ${fmtShort(Math.ceil(pace.perDay))}/día`}</strong><span>{pace.done ? 'seguí si querés' : pace.hoursPerDay > 0 ? `unas ${(Math.round(pace.hoursPerDay * 10) / 10).toString().replace('.', ',')} h por día` : `US$ ${fmtShort(Math.ceil(pace.perWeek))} por semana`}</span></div>
             </div>
@@ -54,7 +54,7 @@ export function GameCard(p: Props) {
             {nextMark ? <span>Faltan <b>US$ {fmtShort(Math.ceil((nextMark.value - p.monthLive) * 100) / 100)}</b> para {nextMark.goal ? <b>la meta del mes</b> : <b>el próximo hito</b>}</span> : p.monthTarget ? <span><b>¡Meta del mes cumplida!</b></span> : <span>Con una meta vas a ver micro objetivos en esta barra.</span>}
             <span>Hoy US$ {fmtMoney(p.todayGold)}</span>
           </div>
-          {p.collected !== null && <div className="card-foot"><span>Cobrado en {p.monthName} <b>US$ {fmtMoney(p.collected)}</b></span>{p.monthEarned > 0 && <span>{p.collected >= p.monthEarned ? 'Al día' : `Falta cobrar US$ ${fmtShort(Math.round(p.monthEarned - p.collected))}`}</span>}</div>}
+          {!pace && p.collected !== null && <div className="card-foot"><span>Cobrado en {p.monthName} <b>US$ {fmtMoney(p.collected)}</b></span>{p.monthEarned > 0 && <span>{p.collected >= p.monthEarned ? 'Al día' : `Falta cobrar US$ ${fmtShort(Math.round(p.monthEarned - p.collected))}`}</span>}</div>}
         </div>
       </div>
       <button className="game-strip" onClick={p.onOpenGame}>
