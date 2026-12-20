@@ -1,15 +1,15 @@
 // Juego sobre el trabajo real: monedas, misiones del día, gemas (protectores de racha) y niveles.
 //
-// Regla de oro: 1 moneda = 1 dólar ganado de verdad. Sin azar, sin cofres, sin bonus. Una tarea que no se cobra no da
-// monedas (la racha, las misiones y las estrellas sí cuentan tu constancia). El número de monedas siempre cierra con
-// "Ganado" de la tarjeta del mes: horas × tarifa más cobros y bonus (los payouts no suman, sus horas ya están).
+// Regla de oro: 1 moneda = 1 dólar COBRADO (lo que entró al banco o a la cuenta). Sin azar, sin cofres, sin bonus.
+// Terminar una tarea no da monedas: suma a lo estimado (por cobrar) y a la racha; las monedas llegan cuando marcás el
+// pago como cobrado. El número de monedas cierra con "Cobrado" de Pagos (todos los pagos cobrados, payouts incluidos).
 //
 // Gemas = protector de racha: se gana una cada 5 días con tareas y, si un día no registrás, se gasta sola y la racha
 // sigue. No hay vidas ni castigos.
 //
 // Todo se DERIVA de las tareas y los pagos. Lo único que se guarda es lo que no se puede recalcular: misiones reclamadas
 // y días protegidos con una gema.
-import { paymentKind, type Payment, type Task } from './game'
+import type { Payment, Task } from './game'
 
 /** Cada cuántos días con tareas se gana una gema. */
 export const GEM_EVERY = 5
@@ -24,14 +24,12 @@ export function addDays(date: string, n: number): string {
 
 // ---- monedas: 1 por dólar ----
 
-/** Dólares ganados en total: tareas (horas × tarifa) más cobros y bonus. Los payouts no suman. */
-export function earnedDollars(tasks: Task[], payments: Payment[] = []): number {
-  const fromTasks = tasks.reduce((s, t) => s + (t.amount > 0 ? t.amount : 0), 0)
-  const fromPayments = payments.filter((p) => p.paid && paymentKind(p) !== 'payout').reduce((s, p) => s + (p.amount > 0 ? p.amount : 0), 0)
-  return Math.round((fromTasks + fromPayments) * 100) / 100
+/** Dólares cobrados en total: todos los pagos marcados como cobrados (cobros, payouts y bonus). Las tareas no suman. */
+export function collectedDollars(payments: Payment[]): number {
+  return Math.round(payments.filter((p) => p.paid).reduce((s, p) => s + (p.amount > 0 ? p.amount : 0), 0) * 100) / 100
 }
 
-/** Monedas de un monto: las enteras. US$ 12,90 son 12 monedas; sin cobro, ninguna. */
+/** Monedas de un monto: las enteras. US$ 12,90 son 12 monedas. */
 export const coinsOf = (dollars: number): number => Math.floor(Math.max(0, dollars) + 1e-9)
 
 // ---- metas del mes ----
@@ -177,7 +175,7 @@ export type Wallet = { coins: number; dollars: number; stars: number; gems: numb
 export type LootSummary = { wallet: Wallet; xp: number; level: Level; quests: Quest[] }
 
 export function summarize(tasks: Task[], payments: Payment[], state: LootState, today: string): LootSummary {
-  const dollars = earnedDollars(tasks, payments)
+  const dollars = collectedDollars(payments)
   const coins = coinsOf(dollars)
   // Misiones reclamadas: sólo valen si de verdad estaban cumplidas.
   const stars = state.claimed.filter((key) => questStatus(key.split(':')[0], tasks).some((q) => q.key === key && q.done)).length

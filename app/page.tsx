@@ -66,13 +66,12 @@ import { TasksView, dayLabel } from '@/components/tracker/tasks-view'
 import { STATUS_LABEL, SyncModal } from '@/components/tracker/sync-modal'
 import { useGitSync } from '@/lib/use-sync'
 import { playChime, playChestFound, playCoins, unlockAudio } from '@/lib/sound'
-import { EMPTY_LOOT, coinsOf, migrateLoot, milestoneMarks, settleDays, summarize, type LootState } from '@/lib/loot'
+import { EMPTY_LOOT, migrateLoot, milestoneMarks, settleDays, summarize, type LootState } from '@/lib/loot'
 import { GameCard } from '@/components/tracker/game-card'
 import { effectiveRate } from '@/lib/finance'
 import { GameHud } from '@/components/tracker/game-hud'
 import { GameView } from '@/components/tracker/game-view'
 import { longestStreak, weekStrip } from '@/lib/streakweek'
-import { BagIcon, CoinIcon } from '@/components/tracker/game-icons'
 import { DropFx, type Fx } from '@/components/tracker/drop-fx'
 import { DEFAULT_FOCUS, buildExtState, mergeDistractions, treeStage, type Distraction, type Focus } from '@/lib/focus'
 import { FocusModal } from '@/components/tracker/focus-modal'
@@ -171,8 +170,8 @@ export default function Page() {
   const [pieces, setPieces] = useState<Piece[]>([])
   const [loot, setLoot] = useState<LootState>(EMPTY_LOOT)
   const [fx, setFx] = useState<Fx | null>(null)
-  const [pops, setPops] = useState<number[]>([]) // monedas que saltan del reloj
-  const lastCoins = useRef(-1)
+  const payEdit = useRef(false) // el próximo cambio de pagos lo hiciste vos: si suma cobrado, se festeja
+  const lastCollected = useRef(-1)
   const [theme, setTheme] = useState<'dark' | 'light'>('light')
   const [toasts, setToasts] = useState<Toast[]>([])
   const [syncOpen, setSyncOpen] = useState(false)
@@ -482,8 +481,8 @@ export default function Page() {
     setTasks((cur) => [task, ...cur])
     celebrate()
     if (soundOn) playChime()
-    // Festejo al terminar: una moneda por dólar cobrado; sin cobro no hay monedas, pero igual se festeja (ver lib/loot.ts).
-    setFx({ key: Date.now(), coins: coinsOf(task.amount), name: task.name, seconds: task.seconds })
+    // Festejo al terminar: sin monedas (llegan al cobrar), con lo estimado por cobrar (ver lib/loot.ts).
+    setFx({ key: Date.now(), coins: 0, pending: task.amount > 0 ? task.amount : undefined, name: task.name, seconds: task.seconds })
     toast(`Tarea terminada · ${fmtHours(task.seconds)}`, `${task.amount > 0 ? `+US$ ${fmtMoney(task.amount)} · ` : ''}${task.project}`)
   }
 
@@ -763,20 +762,17 @@ export default function Page() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, today])
 
-  // Mientras corre el timer, cada dólar nuevo (1 moneda) salta del reloj. Sin cobro no hay monedas.
-  const liveCoins = running ? coinsOf(liveGold) : 0
+  // Las monedas llegan al cobrar: cuando VOS marcás o cargás un pago cobrado, se festeja (lo que llega por sync, no).
+  const collectedCoins = lootSummary.wallet.coins
   useEffect(() => {
-    if (!running) { lastCoins.current = -1; return }
-    if (lastCoins.current < 0) { lastCoins.current = liveCoins; return } // al recargar no se festeja lo ya ganado
-    if (liveCoins <= lastCoins.current) return
-    const n = Math.min(3, liveCoins - lastCoins.current)
-    lastCoins.current = liveCoins
-    const ids = Array.from({ length: n }, (_, i) => Date.now() + i)
-    setPops((cur) => [...cur, ...ids])
-    timers.current.push(window.setTimeout(() => setPops((cur) => cur.filter((x) => !ids.includes(x))), 1100))
-    if (soundOn) playCoins(1, 0.05)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, liveCoins])
+    const prev = lastCollected.current
+    lastCollected.current = collectedCoins
+    const mine = payEdit.current
+    payEdit.current = false
+    if (prev < 0 || !mine || collectedCoins <= prev) return
+    setFx({ key: Date.now(), coins: collectedCoins - prev, name: 'Pago registrado', seconds: 0, title: '¡Cobraste!' })
+  }, [collectedCoins, payments])
+  const setPaymentsMine: typeof setPayments = (v) => { payEdit.current = true; setPayments(v) }
 
   useEffect(() => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light') }, [])
   function toggleTheme() {
@@ -836,7 +832,7 @@ export default function Page() {
             {TABS.map(({ id, icon: Icon }) => <button key={id} role="menuitem" className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null); setNavOpen(false) }}><Icon />{id}</button>)}
           </nav>}
         </div>
-        {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} wallet={lootSummary.wallet} liveGold={liveGold} onOpen={() => setActiveTab('Juego')} />}
+        {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} wallet={lootSummary.wallet} onOpen={() => setActiveTab('Juego')} />}
         <div className="header-actions">
           <button className="sync-button" onClick={toggleTheme} title={theme === 'dark' ? 'Pasar al tema claro' : 'Pasar al tema oscuro'} aria-label={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>{theme === 'dark' ? <Sun /> : <Moon />}</button>
           <button className="sync-button" onClick={() => { const next = !soundOn; setSoundOn(next); if (next) { unlockAudio(); playChime() } }} title={soundOn ? 'Sonido al terminar una tarea: activado' : 'Sonido al terminar una tarea: silenciado'} aria-label={soundOn ? 'Silenciar el sonido' : 'Activar el sonido'} aria-pressed={soundOn}>{soundOn ? <Volume2 /> : <VolumeX />}</button>
@@ -899,7 +895,7 @@ export default function Page() {
               <button className={`billable-toggle ${noteOpen || draft.note.trim() ? 'billable-on' : ''}`} onClick={() => setNoteOpen((o) => !o)} aria-pressed={noteOpen} title={draft.note.trim() ? 'Memo de la tarea' : 'Memo: pegá las indicaciones de la tarea o anotá qué hiciste'} aria-label="Memo"><StickyNote /></button>
               {draftCanBill && <button className={`billable-toggle ${draft.billable ? 'billable-on' : ''}`} onClick={() => setDraft({ ...draft, billable: !draft.billable })} aria-pressed={draft.billable} title={draft.billable ? (info.rate > 0 ? `Facturable a ${info.rate} USD/h` : 'Facturable: horas taskeadas en la plataforma') : 'No facturable'} aria-label="Facturable"><DollarSign /></button>}
               <button className={`billable-toggle ${mode.down ? 'billable-on' : ''}`} onClick={() => setMode((m) => ({ ...m, down: !m.down }))} disabled={running} aria-pressed={mode.down} title={mode.down ? 'Cuenta regresiva: tocá para contar hacia arriba' : 'Contando hacia arriba: tocá para usar cuenta regresiva'} aria-label="Modo del timer">{mode.down ? <ArrowDown /> : <ArrowUp />}</button>
-              <span className="clock-wrap"><span className="timer-clock" aria-live="off">{fmtClock(shown)}</span>{pops.map((id, k) => <span key={id} className="coin-pop" style={{ ['--dx' as string]: `${(k - 1) * 14}px` }}><CoinIcon size={18} spin /></span>)}</span>
+              <span className="clock-wrap"><span className="timer-clock" aria-live="off">{fmtClock(shown)}</span></span>
               {!running && draft.name.trim() && !draft.planId && <button className="icon-button" onClick={saveForLater} aria-label="Guardar en el backlog" title="Guardar en el backlog para hacerla después"><ListPlus /></button>}
               <button className={`play-button ${running ? 'stop' : ''}`} onClick={running ? stopTask : startTask} aria-label={running ? 'Terminar y registrar' : 'Empezar'} title={running ? 'Terminar y registrar' : 'Empezar'}>{running ? <Square /> : <Play />}</button>
               {elapsed > 0 && <button className="icon-button" onClick={discardTask} aria-label="Descartar" title="Descartar sin registrar"><X /></button>}
@@ -920,7 +916,6 @@ export default function Page() {
             </button>}
             {running && active.target && <span>Cuenta regresiva de {fmtHours(active.target)}: al llegar a cero se registra sola</span>}
             {running && liveGold > 0 && <span>+US$ {fmtMoney(liveGold)} · {info.rate} USD/h</span>}
-            {running && liveCoins > 0 && <span className="live-coins"><BagIcon size={18} /> +{liveCoins} {liveCoins === 1 ? 'moneda' : 'monedas'}</span>}
             {running && info.billing !== 'hora' && <span>{info.billing === 'interno' ? 'Personal: suma tiempo, no plata' : 'Se cobra por pagos: el tiempo te muestra cuánto rinde la hora'}</span>}
             {resourceLinks(info.project, info.client).map((l, i) => <LinkChip key={i} link={l} />)}
             {projectNotes.slice(0, 4).map((n) => <button key={n.id} className="link-chip wiki-chip" onClick={() => openNote(n.id)} title="Nota de la wiki"><NotebookText /> {noteTitle(n)}</button>)}
@@ -958,10 +953,10 @@ export default function Page() {
           <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />
           <section className="panel year-panel"><div className="panel-heading"><h3>Actividad del año</h3></div><ActivityGrid secsByDay={stats.secsByDay} today={today} liveSecs={elapsed} /></section>
         </>}
-        {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPayments} today={today} />}
+        {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPaymentsMine} today={today} />}
         {activeTab === 'Contenido' && today && <ContentView ideas={ideas} setIdeas={setIdeas} wiki={wiki} onOpenNote={openNote} onNewScript={(title) => { const n = buildNote({ title, tags: ['guion'] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true); return n.id }} today={today} />}
         {activeTab === 'Wiki' && <WikiView key={wikiFocus?.n ?? 0} focus={wikiFocus} notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}
-        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} onNewIdea={(sig) => { setIdeas((cur) => [...cur, ideaFromSignal(sig, uid(), today)]); toast('Idea anotada en Contenido', sig.title) }} onNewGuide={(tag, title) => { const n = buildNote({ title, tags: [tag] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true) }} layoutRequest={clientsLayout} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPayments} />}
+        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} onNewIdea={(sig) => { setIdeas((cur) => [...cur, ideaFromSignal(sig, uid(), today)]); toast('Idea anotada en Contenido', sig.title) }} onNewGuide={(tag, title) => { const n = buildNote({ title, tags: [tag] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true) }} layoutRequest={clientsLayout} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPaymentsMine} />}
       </div>
 
 

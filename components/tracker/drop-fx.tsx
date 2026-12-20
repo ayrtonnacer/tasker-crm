@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { BagIcon, CoinIcon } from '@/components/tracker/game-icons'
-import { fmtHours } from '@/lib/game'
+import { fmtHours, fmtMoney } from '@/lib/game'
 import { playCoins } from '@/lib/sound'
 
-/** Lo que se festeja al terminar una tarea. `coins` = dólares cobrados (enteros): sin cobro es 0 y no hay monedas. */
-export type Fx = { key: number; coins: number; name: string; seconds: number }
+/** Lo que se festeja. Al terminar una tarea: `coins` = 0 y `pending` = lo estimado (por cobrar). Al cobrar: `coins` = dólares cobrados y `title`. */
+export type Fx = { key: number; coins: number; name: string; seconds: number; pending?: number; title?: string }
 
 /** Cuenta de 0 a `to` en ~0,8 s, para que las monedas "caigan" una por una. */
 function useCountUp(to: number, active: boolean) {
@@ -56,11 +56,11 @@ export function DropFx({ fx, soundOn, onDone }: { fx: Fx | null; soundOn: boolea
             return <span key={i} className="task-done-spark" style={{ ['--x' as string]: `${Math.cos(a) * dist}px`, ['--y' as string]: `${Math.sin(a) * dist}px`, animationDelay: `${0.25 + i * 0.035}s` }}><CoinIcon size={30} spin /></span>
           })}
         </div>
-        <strong>¡Tarea completa!</strong>
-        <span className="task-done-name">{fx.name || 'Tarea'} · {fmtHours(fx.seconds)}</span>
+        <strong>{fx.title ?? '¡Tarea completa!'}</strong>
+        <span className="task-done-name">{fx.name || 'Tarea'}{fx.seconds > 0 ? ` · ${fmtHours(fx.seconds)}` : ''}</span>
         {fx.coins > 0
           ? <span className="task-done-coins"><BagIcon size={22} /> +{shown} {shown === 1 ? 'moneda' : 'monedas'}</span>
-          : <span className="task-done-coins task-done-plain">Sumaste a tu racha de hoy</span>}
+          : <span className="task-done-coins task-done-plain">{fx.pending ? `US$ ${fmtMoney(fx.pending)} por cobrar · ` : ''}Sumaste a tu racha de hoy</span>}
       </div>
     </div>
   )

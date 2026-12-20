@@ -1327,16 +1327,6 @@ button.goal-compact:hover { background: var(--soft); }
 .xp-track { display: block; width: 160px; height: 8px; overflow: hidden; border-radius: 4px; background: var(--soft); }
 .xp-track i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .5s; }
 
-/* ---- monedas que saltan del reloj ---- */
-.clock-wrap { position: relative; display: inline-flex; }
-.coin-pop { position: absolute; left: 50%; top: -4px; pointer-events: none; animation: coin-pop 1.05s cubic-bezier(.2, .9, .3, 1) forwards; }
-@keyframes coin-pop {
-  0% { opacity: 0; transform: translate(-50%, 6px) scale(.5); }
-  20% { opacity: 1; transform: translate(calc(-50% + var(--dx) * .4), -22px) scale(1.1); }
-  55% { opacity: 1; transform: translate(calc(-50% + var(--dx)), -34px) scale(1); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), -12px) scale(.8); }
-}
-.live-coins { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-weight: 700; }
 
 /* ---- misiones y cofres (pegados al timer) ---- */
 .loot-panel { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px 26px; margin: 14px 0 18px; border: 2px solid var(--line); border-radius: 14px; padding: 16px 18px; background: var(--surface); box-shadow: var(--lift); }
@@ -1423,7 +1413,7 @@ button.goal-compact:hover { background: var(--soft); }
 @keyframes reveal-out { to { opacity: 0; transform: translateY(-12px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .gi-spin, .chest-btn, .chest-big, .quest-claim, .drop-coins > span, .track-chest.next, .coin-pop { animation: none; }
+  .gi-spin, .chest-btn, .chest-big, .quest-claim, .drop-coins > span, .track-chest.next { animation: none; }
   .drop-mystery, .drop-mystery.miss { animation: none; }
 }
 

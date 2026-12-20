@@ -6,11 +6,10 @@ import { CoinIcon } from '@/components/tracker/game-icons'
 import type { Wallet } from '@/lib/loot'
 import type { WeekDay } from '@/lib/streakweek'
 
-/** liveGold: los dólares que va ganando la tarea en curso (todavía no registrada). */
-type Props = { streak: number; lit: boolean; best: number; week: WeekDay[]; wallet: Wallet; liveGold?: number; onOpen: () => void }
+type Props = { streak: number; lit: boolean; best: number; week: WeekDay[]; wallet: Wallet; onOpen: () => void }
 
-/** Barra de arriba, simple como Brilliant: sólo la racha y la plata ganada (1 moneda = 1 dólar). La racha abre un resumen de la semana. */
-export function GameHud({ streak, lit, best, week, wallet, liveGold = 0, onOpen }: Props) {
+/** Barra de arriba, simple como Brilliant: sólo la racha y la plata cobrada (1 moneda = 1 dólar). La racha abre un resumen de la semana. */
+export function GameHud({ streak, lit, best, week, wallet, onOpen }: Props) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -19,7 +18,7 @@ export function GameHud({ streak, lit, best, week, wallet, liveGold = 0, onOpen 
     document.addEventListener('mousedown', close); document.addEventListener('keydown', close)
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
   }, [open])
-  const coins = Math.floor(wallet.dollars + liveGold + 1e-9)
+  const coins = wallet.coins
   // La moneda gira un par de segundos cuando suma y mientras tenés el mouse encima; el resto del tiempo queda quieta.
   const [spin, setSpin] = useState(false)
   const [hover, setHover] = useState(false)
@@ -35,7 +34,7 @@ export function GameHud({ streak, lit, best, week, wallet, liveGold = 0, onOpen 
   return (
     <div className="game-hud" ref={ref}>
       <button className={`hud-pill hud-streak ${lit ? 'lit' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Racha: ${streak} ${streak === 1 ? 'día' : 'días'}`} title="Tu semana"><Flame /> <b>{streak}</b></button>
-      <button className="hud-pill" onClick={onOpen} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} title="Monedas: 1 moneda = 1 dólar ganado"><CoinIcon size={20} spin={spin || hover} /> <b>{coins.toLocaleString('es-AR')}</b></button>
+      <button className="hud-pill" onClick={onOpen} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} title="Monedas: 1 moneda = 1 dólar cobrado"><CoinIcon size={20} spin={spin || hover} /> <b>{coins.toLocaleString('es-AR')}</b></button>
       {open && (
         <div className="streak-pop" role="dialog" aria-label="Tu racha">
           <div className="streak-pop-head"><span className={`streak-big ${lit ? 'lit' : ''}`}><Flame /> <b>{streak}</b></span><small>{streak === 0 ? 'Registrá una tarea y arrancás la racha.' : lit ? '¡Hoy ya sumaste!' : 'Registrá algo hoy para seguir.'}</small></div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Payment, Task } from '../game'
-import { EMPTY_LOOT, GEM_EVERY, addDays, coinsOf, earnedDollars, freeGems, levelFor, migrateLoot, milestoneMarks, questStatus, questsFor, rng, settleDays, summarize } from '../loot'
+import { EMPTY_LOOT, GEM_EVERY, addDays, coinsOf, collectedDollars, freeGems, levelFor, migrateLoot, milestoneMarks, questStatus, questsFor, rng, settleDays, summarize } from '../loot'
 
 const task = (id: number, over: Partial<Task> = {}): Task => ({
   id, name: 't', client: 'C', project: 'P', projectId: null, seconds: 1800, billable: false, rate: 0, amount: 0, currency: 'USD', color: '#000', tags: [], date: '2026-03-02', long: false, ...over,
@@ -26,12 +26,13 @@ describe('monedas: 1 moneda = 1 dólar', () => {
     const t = task(1, { seconds: 7200, note: 'hice X', ref: 'abc', amount: 0 })
     expect(summarize([t], [], EMPTY_LOOT, '2026-03-02').wallet.coins).toBe(0)
   })
-  it('suma lo cobrado por horas y los pagos, pero no los payouts', () => {
+  it('las monedas son lo cobrado: pagos marcados como cobrados, payouts incluidos; las tareas solas no suman', () => {
     const pay = (over: Partial<Payment>): Payment => ({ id: 'p', date: '2026-03-02', amount: 0, paid: true, ...over }) as Payment
     const tasks = [task(1, { amount: 10.4 }), task(2, { amount: 5.4 })]
-    expect(earnedDollars(tasks)).toBe(15.8)
-    expect(earnedDollars(tasks, [pay({ amount: 4.2 }), pay({ amount: 100, paid: false })])).toBe(20)
-    expect(summarize(tasks, [], EMPTY_LOOT, '2026-03-02').wallet).toMatchObject({ coins: 15, dollars: 15.8 })
+    expect(summarize(tasks, [], EMPTY_LOOT, '2026-03-02').wallet.coins).toBe(0)
+    const pays = [pay({ amount: 12.5, kind: 'payout' }), pay({ amount: 4.2 }), pay({ amount: 100, paid: false })]
+    expect(collectedDollars(pays)).toBe(16.7)
+    expect(summarize(tasks, pays, EMPTY_LOOT, '2026-03-02').wallet).toMatchObject({ coins: 16, dollars: 16.7 })
   })
 })
 
