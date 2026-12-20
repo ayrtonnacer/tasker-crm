@@ -68,6 +68,7 @@ import { useGitSync } from '@/lib/use-sync'
 import { playChime, playChestFound, playCoins, unlockAudio } from '@/lib/sound'
 import { EMPTY_LOOT, coinsOf, migrateLoot, milestoneMarks, settleDays, summarize, type LootState } from '@/lib/loot'
 import { GameCard } from '@/components/tracker/game-card'
+import { effectiveRate } from '@/lib/finance'
 import { GameHud } from '@/components/tracker/game-hud'
 import { GameView } from '@/components/tracker/game-view'
 import { longestStreak, weekStrip } from '@/lib/streakweek'
@@ -926,7 +927,7 @@ export default function Page() {
             {!running && suggestedTags.length > 0 && <span className="tag-suggestions">{suggestedTags.map((t) => <button key={t} onClick={() => addTag(t)}>+ {t}</button>)}</span>}
           </div>
 
-          {loaded && today && <GameCard monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} summary={lootSummary} onOpenGame={() => setActiveTab('Juego')} onDefineGoal={() => { setActiveTab('Estadísticas'); window.setTimeout(() => document.getElementById('meta')?.scrollIntoView({ behavior: 'smooth' }), 50) }} />}
+          {loaded && today && <GameCard today={today} hourRate={effectiveRate(projects, tasks, payments, today, 90)} monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} summary={lootSummary} onOpenGame={() => setActiveTab('Juego')} onDefineGoal={() => { setActiveTab('Estadísticas'); window.setTimeout(() => document.getElementById('meta')?.scrollIntoView({ behavior: 'smooth' }), 50) }} />}
           <div className="today-block">
           <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} onOpenBacklog={() => setActiveTab('Tareas')} />
           </div>

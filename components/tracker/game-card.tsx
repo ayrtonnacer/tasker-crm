@@ -4,8 +4,11 @@ import { ChevronRight } from 'lucide-react'
 import { BagIcon } from '@/components/tracker/game-icons'
 import { fmtMoney, fmtShort } from '@/lib/game'
 import type { LootSummary, Milestone } from '@/lib/loot'
+import { monthPace } from '@/lib/pace'
 
 type Props = {
+  today: string
+  hourRate: number
   monthName: string
   monthLive: number
   monthTarget: number
@@ -25,6 +28,7 @@ type Props = {
 export function GameCard(p: Props) {
   const doneCount = p.summary.quests.filter((q) => q.done).length
   const nextMark = p.marks.find((m) => m.value > p.monthLive)
+  const pace = p.monthTarget > 0 ? monthPace(p.monthTarget, p.monthLive, p.today, p.hourRate) : null
   return (
     <section className="card game-card" aria-label="Tu mes y tu juego">
       <div className="game-top">
@@ -39,6 +43,13 @@ export function GameCard(p: Props) {
               return <span key={m.value} className={`track-chest ${done ? 'done' : ''} ${m === nextMark ? 'next' : ''}`} style={{ left: `${Math.min(100, (m.value / p.barTarget) * 100)}%` }}><BagIcon size={20} /><em className="step-tip">{name}: US$ {fmtShort(m.value)}{done ? ' · cumplido' : ''}</em></span>
             })}
           </div>
+          {pace && (
+            <div className="pace-tiles" aria-label="Ritmo del mes">
+              <div><small>Ganado</small><strong className="is-accent">US$ {fmtShort(Math.round(p.monthLive))}</strong><span>de {fmtShort(p.monthTarget)}</span></div>
+              <div><small>Falta</small><strong>{pace.done ? '¡Listo!' : `US$ ${fmtShort(Math.ceil(pace.remaining))}`}</strong><span>{pace.done ? 'meta cumplida' : `quedan ${pace.daysLeft} día${pace.daysLeft === 1 ? '' : 's'}`}</span></div>
+              <div><small>Ritmo necesario</small><strong>{pace.done ? '—' : `US$ ${fmtShort(Math.ceil(pace.perDay))}/día`}</strong><span>{pace.done ? 'seguí si querés' : pace.hoursPerDay > 0 ? `unas ${(Math.round(pace.hoursPerDay * 10) / 10).toString().replace('.', ',')} h por día` : `US$ ${fmtShort(Math.ceil(pace.perWeek))} por semana`}</span></div>
+            </div>
+          )}
           <div className="card-foot">
             {nextMark ? <span>Faltan <b>US$ {fmtShort(Math.ceil((nextMark.value - p.monthLive) * 100) / 100)}</b> para {nextMark.goal ? <b>la meta del mes</b> : <b>el próximo hito</b>}</span> : p.monthTarget ? <span><b>¡Meta del mes cumplida!</b></span> : <span>Con una meta vas a ver micro objetivos en esta barra.</span>}
             <span>Hoy US$ {fmtMoney(p.todayGold)}</span>

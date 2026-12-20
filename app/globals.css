@@ -1592,3 +1592,12 @@ button.goal-compact:hover { background: var(--soft); }
 .wip-note { margin: 6px 8px 8px; color: var(--warn-text); font-size: calc(14px * var(--fs)); }
 .wip-note .text-button { padding: 0; font-size: inherit; text-decoration: underline; }
 button.reminders-more { display: block; padding: 0; }
+
+/* Ritmo del mes (idea de Liftoff): tres datos grandes debajo de la barra */
+.pace-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; border-top: 1px solid var(--line); padding-top: 14px; }
+.pace-tiles > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pace-tiles small { color: var(--muted); font-size: calc(13px * var(--fs)); letter-spacing: .04em; text-transform: uppercase; }
+.pace-tiles strong { color: var(--strong); font-size: calc(22px * var(--fs)); font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pace-tiles strong.is-accent { color: var(--ok); }
+.pace-tiles span { color: var(--muted); font-size: calc(13px * var(--fs)); }
+@media (max-width: 520px) { .pace-tiles strong { font-size: calc(18px * var(--fs)); } }
