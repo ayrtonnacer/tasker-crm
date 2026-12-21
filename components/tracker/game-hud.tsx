@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { BearIcon, CoinIcon, FlameIcon, GemIcon, ShieldIcon } from '@/components/tracker/game-icons'
+import { CoinIcon, FlameIcon, GemIcon, ShieldIcon } from '@/components/tracker/game-icons'
 import { GemRules, ProtectorShop } from '@/components/tracker/gem-shop'
 import { MAX_PROTECTORS, type LootSummary } from '@/lib/loot'
 import type { WeekDay } from '@/lib/streakweek'
@@ -49,7 +49,7 @@ export function GameHud({ streak, lit, best, week, summary, onBuy, onOpen }: Pro
         {flameGain && <i className="hud-plus" key={flameGain.key}>+{flameGain.n}</i>}
       </button>
       <button className="hud-pill hud-coin" onClick={() => toggle('monedas')} aria-expanded={open === 'monedas'} aria-label={`Monedas: ${coins}`} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} title="Monedas: 1 moneda = 1 dólar cobrado">
-        <BearIcon size={20} idle className={coinGain ? 'gi-pop' : ''} /><CoinIcon size={20} spin={!!coinGain || hover} idle /> <b className={coinGain ? 'bump' : ''}>{coins.toLocaleString('es-AR')}</b>
+        <CoinIcon size={20} spin={!!coinGain || hover} idle /> <b className={coinGain ? 'bump' : ''}>{coins.toLocaleString('es-AR')}</b>
         {coinGain && <i className="hud-plus" key={coinGain.key}>+{coinGain.n.toLocaleString('es-AR')}</i>}
       </button>
       <button className="hud-pill hud-gem" onClick={() => toggle('gemas')} aria-expanded={open === 'gemas'} aria-label={`Gemas: ${gems}`} title="Gemas: se ganan con tus buenos hábitos">

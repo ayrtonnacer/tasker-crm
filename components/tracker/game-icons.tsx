@@ -20,23 +20,6 @@ export function CoinIcon({ size = 20, ...p }: Props) {
   )
 }
 
-/** Oso: la mascota que acompaña a las monedas. `idle` le hace mover la cabeza cada tanto. */
-export function BearIcon({ size = 20, ...p }: Props) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} className={cls('bear', p)} aria-hidden="true">
-      <circle cx="5.6" cy="5.8" r="2.9" className="gi-fill" />
-      <circle cx="18.4" cy="5.8" r="2.9" className="gi-fill" />
-      <circle cx="12" cy="13" r="9" className="gi-fill" />
-      <circle cx="5.6" cy="5.8" r="1.2" className="gi-nose" />
-      <circle cx="18.4" cy="5.8" r="1.2" className="gi-nose" />
-      <ellipse cx="12" cy="16.2" rx="3.3" ry="2.6" className="gi-muzzle" />
-      <ellipse cx="12" cy="15.2" rx="1.3" ry=".9" className="gi-nose" />
-      <circle cx="8.7" cy="11.2" r=".9" className="gi-nose" />
-      <circle cx="15.3" cy="11.2" r=".9" className="gi-nose" />
-    </svg>
-  )
-}
-
 /** Bolsa de dinero: los hitos de la barra del mes y el total de monedas. */
 export function BagIcon({ size = 20, ...p }: Props) {
   return (
