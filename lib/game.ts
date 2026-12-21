@@ -315,7 +315,7 @@ export type Goal = { baseline: number; pct: number; months: number; start: strin
  */
 /** Prioridad de un pendiente. Sin valor = normal (los datos viejos no la tienen). */
 export type Priority = 'alta' | 'baja'
-export type PlanItem = { id: string; date: string; text: string; projectId: string | null; hours: number; done: boolean; note?: string; due?: string /* AAAA-MM-DD: fecha límite */; doneAt?: string; priority?: Priority }
+export type PlanItem = { id: string; date: string; text: string; projectId: string | null; hours: number; done: boolean; note?: string; due?: string /* AAAA-MM-DD: fecha límite */; doneAt?: string; priority?: Priority; sprint?: string /* AAAA-MM-DD: sprint al que se comprometió (ver lib/sprint.ts) */ }
 
 /** Tarea que se repite ciertos días de la semana (0 = domingo … 6 = sábado). */
 export type Routine = { id: string; text: string; projectId: string | null; days: number[]; tags: string[] }

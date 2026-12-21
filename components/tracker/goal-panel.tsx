@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Carrot, Check, ChevronDown, Plus, Target, X } from 'lucide-react'
 import {
   addMonths,
@@ -26,6 +26,9 @@ type Props = {
   payments: Payment[]
   today: string
   hourRate?: number // tarifa efectiva de los últimos 90 días: sirve para traducir lo que falta en horas
+  /** Sólo el editor de la meta (se abre solo y avisa al cerrarse): lo usa Inicio. */
+  editOnly?: boolean
+  onClose?: () => void
 }
 
 type GoalDraft = { baseline: string; pct: string; months: string; start: string; milestones: string; custom: boolean; fixed: string; kind: 'pct' | 'fixed' }
@@ -36,7 +39,7 @@ function monthLabel(m: string) {
 }
 
 /** Meta de ingresos, siempre la del mes en curso (no cambia con el período de las estadísticas): el objetivo de cada mes y sus micro objetivos (la zanahoria de Inicio). */
-export function GoalPanel({ goal, setGoal, tasks, payments, today, hourRate = 0 }: Props) {
+export function GoalPanel({ goal, setGoal, tasks, payments, today, hourRate = 0, editOnly, onClose }: Props) {
   const thisMonth = today.slice(0, 7)
   const [draft, setDraft] = useState<GoalDraft | null>(null)
   const [open, setOpen] = useState(true)
@@ -47,6 +50,10 @@ export function GoalPanel({ goal, setGoal, tasks, payments, today, hourRate = 0 
       ? { baseline: String(goal.baseline), pct: String(goal.pct), months: String(goal.months), start: goal.start, milestones: goal.milestones.join(', '), custom: goal.milestones.length > 0, fixed: goal.fixed ? String(goal.fixed) : '', kind: goal.fixed ? 'fixed' : 'pct' }
       : { baseline: suggested ? String(suggested) : '', pct: '20', months: '3', start: thisMonth, milestones: '', custom: false, fixed: '', kind: 'pct' })
   }
+
+  const close = () => { setDraft(null); onClose?.() }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (editOnly) openDraft() }, [])
 
   function saveDraft() {
     if (!draft) return
@@ -62,7 +69,7 @@ export function GoalPanel({ goal, setGoal, tasks, payments, today, hourRate = 0 
       milestones: !draft.custom ? [] : draft.milestones.split(/[,;\s]+/).map(parseAmount).filter((n) => n > 0),
       actions: goal?.actions ?? [],
     })
-    setDraft(null)
+    close()
   }
 
   // ---- meta ----
@@ -77,7 +84,7 @@ export function GoalPanel({ goal, setGoal, tasks, payments, today, hourRate = 0 
 
   return (
     <>
-        <article className={`panel goal-panel ${open ? 'is-open' : ''}`} id="meta">
+        {!editOnly && <article className={`panel goal-panel ${open ? 'is-open' : ''}`} id="meta">
           {!goal ? (
             <div className="goal-compact">
               <span className="goal-compact-title"><Target /> Meta de ingresos</span>
@@ -125,12 +132,12 @@ export function GoalPanel({ goal, setGoal, tasks, payments, today, hourRate = 0 
               )}
             </>
           )}
-        </article>
+        </article>}
 
       {draft && (
-        <div className="modal-backdrop" onClick={() => setDraft(null)}>
+        <div className="modal-backdrop" onClick={() => close()}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <button className="modal-close" onClick={() => setDraft(null)} aria-label="Cerrar"><X /></button>
+            <button className="modal-close" onClick={() => close()} aria-label="Cerrar"><X /></button>
             <h2>Meta de ingresos</h2>
             <div className="segmented small" role="tablist" aria-label="Tipo de meta">
               <button type="button" className={draft.kind === 'fixed' ? 'seg-on' : ''} onClick={() => setDraft({ ...draft, kind: 'fixed' })}>Monto por mes</button>
@@ -166,8 +173,8 @@ export function GoalPanel({ goal, setGoal, tasks, payments, today, hourRate = 0 
               {draft.kind === 'pct' && parseAmount(draft.baseline) > 0 && <small className="field-help">Meta final: US$ {fmtShort(Math.round(parseAmount(draft.baseline) * (1 + (Number(draft.pct) || 0) / 100)))} por mes en {monthLabel(addMonths(draft.start || monthKey(), Math.max(1, Number(draft.months) || 1) - 1))}.</small>}
             </div>
             <div className="modal-actions">
-              {goal && <button className="ghost-button danger-text" onClick={() => { if (window.confirm('¿Borrar la meta y sus acciones?')) { setGoal(null); setDraft(null) } }}>Borrar meta</button>}
-              <button className="ghost-button" onClick={() => setDraft(null)}>Cancelar</button>
+              {goal && <button className="ghost-button danger-text" onClick={() => { if (window.confirm('¿Borrar la meta y sus acciones?')) { setGoal(null); close() } }}>Borrar meta</button>}
+              <button className="ghost-button" onClick={() => close()}>Cancelar</button>
               <button className="primary-button" onClick={saveDraft} disabled={parseAmount(draft.kind === 'fixed' ? draft.fixed : draft.baseline) <= 0}>Guardar meta</button>
             </div>
           </div>

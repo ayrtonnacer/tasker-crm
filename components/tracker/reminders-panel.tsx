@@ -16,6 +16,8 @@ type Props = {
   onSetToday: (i: PlanItem, on: boolean) => void
   onAdd: (text: string, toToday: boolean) => void
   onOpenBacklog: () => void
+  /** Avance del sprint en curso, si hay uno armado. */
+  sprint?: { done: number; total: number }
 }
 
 /** Id del campo de captura rápida: la tecla N lo enfoca desde cualquier pestaña. */
@@ -23,7 +25,7 @@ export const QUICK_ADD_ID = 'quick-add'
 
 // Inicio: el backlog de hoy con límite WIP (tu próxima tarea y, como mucho, WIP_TODAY en total) y dónde anotar un pendiente.
 // El resto del backlog vive en Tareas y aparece en la caja del timer: acá no se repite.
-export function RemindersPanel({ plan, projects, today, running, onStart, onDone, onSetToday, onAdd, onOpenBacklog }: Props) {
+export function RemindersPanel({ plan, projects, today, running, onStart, onDone, onSetToday, onAdd, onOpenBacklog, sprint }: Props) {
   const [text, setText] = useState('')
   const list = todayList(plan, today)
   const next = nextTask(plan, today)
@@ -50,6 +52,7 @@ export function RemindersPanel({ plan, projects, today, running, onStart, onDone
       <h3><CalendarClock /> Backlog
         <small>{[list.length ? `${list.length} para hoy` : '', done ? `${done} hecha${done === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || 'nada para hoy'}</small>
       </h3>
+      {sprint && <button className="sprint-line" onClick={onOpenBacklog} title="Ver el sprint en Tareas"><span className="thin-track"><span style={{ width: `${Math.round((sprint.done / sprint.total) * 100)}%` }} /></span><span>Sprint: <b>{sprint.done} de {sprint.total}</b> hechas</span></button>}
 
       {next && (
         <div className={`next-task reminder-${toneOf(next)}`}>

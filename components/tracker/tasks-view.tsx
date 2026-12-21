@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
-import { CalendarDays, CalendarPlus, Check, ChevronsDown, Flag, List, Pencil, Play, Plus, Repeat, Search, StickyNote, Trash2, Undo2, X } from 'lucide-react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { CalendarDays, CalendarPlus, Check, ChevronsDown, Flag, List, Pencil, Play, Plus, Repeat, Search, StickyNote, Trash2, Undo2, X, Rocket } from 'lucide-react'
 import { PERSONAL, PERSONAL_FILTER, canBill, dateKey, fmtHours, fmtMoney, parseTags, uid, type Client, type PlanItem, type Project, type Routine, type Task } from '@/lib/game'
 import { CalendarView } from './calendar-view'
 import { ExportMenu } from './export-menu'
@@ -82,9 +82,14 @@ type Props = {
   onEdit: (task: Task) => void
   onToggleBillable: (id: number) => void
   onAddManual: () => void
+  /** Id del sprint en curso y cómo meter o sacar un pendiente de él (ver lib/sprint.ts). */
+  sprint?: string
+  onToggleSprint?: (i: PlanItem) => void
+  /** Lo que va arriba de todo: el timer y el sprint (los arma app/page.tsx). */
+  top?: ReactNode
 }
 
-export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutine, onCreateProject, projects, clients, onStartPlan, onRemovePlan, onUpdatePlan, onDonePlan, onSetPlanToday, today, onDelete, onDeleteMany, onSetBillable, onRepeat, onEdit, onToggleBillable, onAddManual }: Props) {
+export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutine, onCreateProject, projects, clients, onStartPlan, onRemovePlan, onUpdatePlan, onDonePlan, onSetPlanToday, today, onDelete, onDeleteMany, onSetBillable, onRepeat, onEdit, onToggleBillable, onAddManual, sprint, onToggleSprint, top }: Props) {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [query, setQuery] = useState('')
   const [range, setRange] = useState<Range>('todo')
@@ -214,13 +219,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
 
   return (
     <section className="view">
-      <div className="view-heading">
-        <div><h2>Tareas</h2><p className="view-sub">Tocá una tarea para editarla y agregarle una nota, y ▶ para repetirla, como plantilla. Marcá varias con la casilla (Shift + clic para un rango) para borrarlas o cambiar si se cobran de una vez.</p></div>
-        <div className="heading-actions">
-          <ExportMenu tasks={visible} title={filterTitle} />
-          <button className="primary-button" onClick={onAddManual}><Plus /> Cargar tiempo a mano</button>
-        </div>
-      </div>
+      {top}
 
       <div className="day-group routines-group">
         <div className="day-head"><strong><Repeat className="inline-icon" /> Rutinas</strong><button className="text-button" onClick={() => { setRoutineDraft({ text: '', projectId: null, days: WEEKDAYS_ONLY, tags: '' }); setRoutineError('') }}><Plus /> Nueva rutina</button></div>
@@ -267,6 +266,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
                   {i.note && <em className="task-note" title={i.note}><StickyNote /> {i.note}</em>}
                 </button>
                 <div className="row-actions">
+                  {sprint && onToggleSprint && <button className={`icon-button sprint-toggle ${i.sprint === sprint ? 'sprint-on' : ''}`} onClick={() => onToggleSprint(i)} aria-pressed={i.sprint === sprint} aria-label={i.sprint === sprint ? `Sacar “${i.text}” del sprint` : `Meter “${i.text}” en el sprint`} title={i.sprint === sprint ? 'En el sprint · tocá para sacarla' : 'Meter en el sprint'}><Rocket /></button>}
                   <button className="icon-button" onClick={() => onSetPlanToday(i, !forToday)} aria-label={forToday ? `Sacar “${i.text}” de hoy` : `Pasar “${i.text}” a hoy`} title={forToday ? 'Sacar de hoy' : 'Pasar a hoy'}>{forToday ? <Undo2 /> : <CalendarPlus />}</button>
                   <button className="icon-button hide-mobile" onClick={() => openPlan(i)} aria-label={`Editar “${i.text}”`} title="Editar"><Pencil /></button>
                   <button className="icon-button" onClick={() => onStartPlan(i)} aria-label={`Empezar “${i.text}”`} title="Empezar"><Play /></button>
@@ -275,6 +275,14 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
               </div>
             )
           })}
+        </div>
+      </div>
+
+      <div className="view-heading">
+        <div><h2>Registros</h2><p className="view-sub">Lo que ya hiciste. Tocá uno para editarlo, ▶ para repetirlo y la casilla para marcar varios (Shift + clic, un rango).</p></div>
+        <div className="heading-actions">
+          <ExportMenu tasks={visible} title={filterTitle} />
+          <button className="primary-button" onClick={onAddManual}><Plus /> Cargar tiempo a mano</button>
         </div>
       </div>
 

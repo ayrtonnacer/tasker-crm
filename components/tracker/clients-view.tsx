@@ -92,7 +92,7 @@ type Props = {
   setSignals: (fn: (s: RadarSignal[]) => RadarSignal[]) => void
   radarAlerts: number
   onNewGuide: (tag: string, title: string) => void
-  onNewIdea: (s: RadarSignal) => void
+  onNewIdea?: (s: RadarSignal) => void
   /** Pedido de abrir una pestaña (desde la revisión semanal): n cambia en cada pedido. */
   layoutRequest?: { layout: 'clientes' | 'postulaciones' | 'radar'; n: number } | null
 }
@@ -382,7 +382,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
           <span className="project-meta">{fmtHours(pt.seconds)}{billing !== 'interno' && <> · US$ {fmtMoney(pt.amount)}{perHour > 0 && billing !== 'hora' && <> · {fmtShort(Math.round(perHour * 100) / 100)}/h reales</>}</>}</span>
           <div className="row-actions">
             {usesPayments && <button className="text-button" onClick={() => setOpenPayments((o) => ({ ...o, [p.id]: !o[p.id] }))}>Cobros ({pt.payments.length})</button>}
-            <button className="icon-button" onClick={() => onNewNote({ projectId: p.id, clientId: null })} aria-label={`Nueva nota de ${p.name}`} title="Nueva nota en la wiki (instrucciones, guía…)"><BookPlus /></button>
+            <button className="icon-button" onClick={() => onNewNote({ projectId: p.id, clientId: null })} aria-label={`Nueva nota de ${p.name}`} title="Nuevo doc (instrucciones, guía…)"><BookPlus /></button>
             <button className="icon-button" onClick={() => editProject(p)} aria-label={`Editar ${p.name}`} title="Editar"><Pencil /></button>
             <button className="icon-button danger" onClick={() => deleteProject(p)} aria-label={`Borrar ${p.name}`} title="Borrar"><Trash2 /></button>
           </div>
@@ -391,7 +391,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
           const own = wiki.filter((n) => n.projectId === p.id)
           return p.links?.length || own.length ? <div className="project-links">
             {p.links?.map((l, i) => <LinkChip key={i} link={l} />)}
-            {own.slice(0, 4).map((n) => <button key={n.id} className="link-chip wiki-chip" onClick={() => onOpenNote(n.id)} title="Nota de la wiki"><NotebookText /> {noteTitle(n)}</button>)}
+            {own.slice(0, 4).map((n) => <button key={n.id} className="link-chip wiki-chip" onClick={() => onOpenNote(n.id)} title="Doc"><NotebookText /> {noteTitle(n)}</button>)}
             {own.length > 4 && <small className="muted">+{own.length - 4} en la wiki</small>}
           </div> : null
         })()}
@@ -436,7 +436,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                   <select value={clientDraft.others} onChange={(e) => setClientDraft({ ...clientDraft, others: e.target.value as OthersPolicy | '' })} aria-label="Otras plataformas"><option value="">Otras plataformas…</option>{OTHERS_POLICIES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select>
                 </div>
                 <input value={clientDraft.tracker} onChange={(e) => setClientDraft({ ...clientDraft, tracker: e.target.value })} placeholder="Registro de horas: Hubstaff, Insightful, capturas cada minuto…" aria-label="Registro de horas" maxLength={80} />
-                <small className="field-help">Se muestran al empezar el día, para no mezclar las reglas de una con otra. El detalle va en la guía “Reglas de cada plataforma” de la wiki.</small>
+                <small className="field-help">Se muestran al empezar el día, para no mezclar las reglas de una con otra. El detalle va en la guía “Reglas de cada plataforma” de Docs.</small>
               </div>
               <div className="field"><span>Objetivo y fecha de salida</span>
                 <div className="modal-fields two">
@@ -454,7 +454,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
                 <small className="field-help">Así reconocés el pago en Airtm o tu banco y sabés quién te lo hizo.</small>
               </div>
               <LinksEditor names={linkNames} links={clientDraft.links} onChange={(links) => setClientDraft({ ...clientDraft, links })} urlPlaceholder="app.outlier.ai" />
-              <label>Notas rápidas<textarea rows={3} value={clientDraft.notes} onChange={(e) => setClientDraft({ ...clientDraft, notes: e.target.value })} placeholder="Próximos pasos, recordatorios cortos…" /><small className="field-help">Para instrucciones o guías largas, mejor una nota de la wiki (desde la ficha).</small></label>
+              <label>Notas rápidas<textarea rows={3} value={clientDraft.notes} onChange={(e) => setClientDraft({ ...clientDraft, notes: e.target.value })} placeholder="Próximos pasos, recordatorios cortos…" /><small className="field-help">Para instrucciones o guías largas, mejor un doc (desde la ficha).</small></label>
               <div className="field"><span>Color</span><div className="swatches">{PALETTE.map((col) => <button type="button" key={col} className={clientDraft.color === col ? 'swatch-on' : ''} style={{ background: col }} onClick={() => setClientDraft({ ...clientDraft, color: col })} aria-label={`Color ${col}`} />)}</div></div>
             </div>
   ) : null
@@ -636,8 +636,8 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
               {(() => {
                 const ns = wiki.filter((n) => inScope(n, `c:${sheet.id}`, projects)).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updated.localeCompare(a.updated))
                 return <div className="sheet-section">
-                  <h4>Wiki <small>{ns.length}</small></h4>
-                  {ns.length === 0 && <p className="muted-line">Instrucciones, guías y lo que vas a volver a leer: en la wiki, no en las notas de acá ni en los memos.</p>}
+                  <h4>Docs <small>{ns.length}</small></h4>
+                  {ns.length === 0 && <p className="muted-line">Instrucciones, guías y lo que vas a volver a leer: en Docs, no en las notas de acá ni en los memos.</p>}
                   {ns.map((n) => { const p = projects.find((x) => x.id === n.projectId); return <div className="sheet-row" key={n.id}><NotebookText className="inline-icon" /><button className="text-button sheet-note" onClick={() => onOpenNote(n.id)}>{noteTitle(n)}</button><small>{p ? p.name : 'Toda la plataforma'}</small></div> })}
                   <button className="text-button" onClick={() => onNewNote({ projectId: null, clientId: sheet.id })}><BookPlus /> Nueva nota de la plataforma</button>
                 </div>
