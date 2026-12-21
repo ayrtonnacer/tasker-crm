@@ -23,8 +23,10 @@ const GOALS_FILE = 'metas.md'
 const WIKI_DIR = 'wiki'
 const RADAR_FILE = 'radar.md'
 const CONTENT_FILE = 'contenido.md'
-const PROFILE_FILE = 'perfil.md'
+export const PROFILE_FILE = 'perfil.md'
 const DAY_LETTERS = ['D', 'L', 'M', 'X', 'J', 'V', 'S']
+/** Archivos sueltos (fuera de tareas/ y wiki/) que se suben y se bajan. */
+export const SYNCED_FILES = [CLIENTS_FILE, GOALS_FILE, RADAR_FILE, CONTENT_FILE, PROFILE_FILE]
 
 export class SyncError extends Error {
   status: number
@@ -378,7 +380,9 @@ export async function pullAll(c: SyncConfig) {
     }
   }
   const [taskNames, wikiNames] = await Promise.all([names(TASKS_DIR), names(WIKI_DIR)])
-  await Promise.all([CLIENTS_FILE, GOALS_FILE, ...taskNames, ...wikiNames].map(async (p) => {
+  // Todo lo que `serialize` escribe se tiene que leer acá: un archivo que se sube pero no se baja nunca llega a los
+  // otros dispositivos y queda para siempre como "cambios sin subir" (ver SYNCED_FILES y su test).
+  await Promise.all([...SYNCED_FILES, ...taskNames, ...wikiNames].map(async (p) => {
     const f = await getFile(c, p)
     if (f) { files[p] = f.text; shas[p] = f.sha }
   }))
