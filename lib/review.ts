@@ -86,3 +86,30 @@ export function weeklyReview({ health, clients, projects, payments, plan, contac
     },
   ]
 }
+
+/** Una línea del informe: algo que pide atención, con su tarea para el sprint o a dónde ir a verlo. */
+export type ReportItem = { key: string; step: string; text: string; todo?: string; go?: StepAction }
+
+/**
+ * El informe del sprint en una lista corta: cada cosa que pide atención en una línea (no un paso con su explicación),
+ * y los pasos que están en orden juntos en una sola línea (`calm`). `skip` saca textos que ya se muestran aparte
+ * (la restricción, arriba de todo).
+ */
+export function reportItems(steps: ReviewStep[], skip: string[] = []): { alerts: ReportItem[]; calm: string[] } {
+  const alerts: ReportItem[] = []
+  const calm: string[] = []
+  for (const s of steps) {
+    if (s.count <= 0) { calm.push(s.title); continue }
+    const items = (s.items ?? []).filter((it) => !skip.includes(it))
+    let usedTodo = false
+    items.forEach((it) => {
+      const todo = s.todos?.[it] ?? (items.length === 1 && !s.todos ? s.todo : undefined)
+      if (todo && todo === s.todo) usedTodo = true
+      alerts.push({ key: `${s.id}:${it}`, step: s.title, text: it, todo, go: s.go })
+    })
+    // Lo que el paso pide sin un ítem propio (por ejemplo, postulaciones que faltan para el mínimo).
+    if (s.todo && !usedTodo) alerts.push({ key: s.id, step: s.title, text: s.detail.split(/(?<=\.)\s/)[0], todo: s.todo, go: s.go })
+    else if (!items.length && !s.todo && !(s.items ?? []).length) alerts.push({ key: s.id, step: s.title, text: s.detail.split(/(?<=\.)\s/)[0], go: s.go })
+  }
+  return { alerts, calm }
+}

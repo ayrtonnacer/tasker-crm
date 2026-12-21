@@ -59,3 +59,28 @@ export function SideNav({ active, collapsed, onToggle, onGo }: Props) {
     </aside>
   )
 }
+
+/** Barra de pestañas de abajo en el celular, como en las apps: una por sección; Finanzas abre la última que usaste. */
+export function BottomNav({ active, onGo }: { active: string; onGo: (id: string) => void }) {
+  return (
+    <nav className="bottom-nav" aria-label="Secciones">
+      {NAV.map((e) => {
+        const on = isGroup(e) ? e.items.some((i) => i.id === active) : e.id === active
+        const go = isGroup(e) ? (on ? active : e.items[0].id) : e.id
+        const Icon = e.icon
+        return <button key={isGroup(e) ? e.group : e.id} className={on ? 'nav-active' : ''} onClick={() => onGo(go)} aria-current={on ? 'page' : undefined}><Icon /><span>{isGroup(e) ? e.group : e.label}</span></button>
+      })}
+    </nav>
+  )
+}
+
+/** En el celular, arriba de una sección de un grupo (Finanzas): pasar de una a otra (Plataformas | Pagos). */
+export function GroupSwitch({ active, onGo }: { active: string; onGo: (id: string) => void }) {
+  const group = NAV.find((e): e is NavGroup => isGroup(e) && e.items.some((i) => i.id === active))
+  if (!group) return null
+  return (
+    <div className="group-switch" role="tablist" aria-label={group.group}>
+      {group.items.map((i) => <button key={i.id} role="tab" aria-selected={i.id === active} className={i.id === active ? 'is-on' : ''} onClick={() => onGo(i.id)}>{i.label}</button>)}
+    </div>
+  )
+}

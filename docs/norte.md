@@ -16,7 +16,7 @@ No es un Toggl, un Notion, un CRM ni un Duolingo por separado. Es **un sistema o
 
 La gracia de la app es llevar registro de cuánto ganás, ver tu progreso, detectar en qué estás fallando para ganar más y llevar tus plataformas. Todo lo demás está al servicio de eso: **qué tareas necesito hacer para ganar más.**
 
-**Teoría de restricciones.** Los ingresos salen de una cadena: conseguir trabajo → tener horas → cobrar buena tarifa → que te paguen (y cuidarte para sostenerlo). La cadena rinde lo que rinde su eslabón más débil, así que lo que más paga es trabajar ahí y no en otro lado. La app lo calcula con las alertas del semáforo (`lib/constraint.ts`) y lo muestra arriba de todo en Inicio ("Dónde poner el foco"), con la tarea concreta para mandarla al sprint.
+**Teoría de restricciones.** Los ingresos salen de una cadena: conseguir trabajo → tener horas → cobrar buena tarifa → que te paguen (y cuidarte para sostenerlo). La cadena rinde lo que rinde su eslabón más débil, así que lo que más paga es trabajar ahí y no en otro lado. La app lo calcula con las alertas del semáforo (`lib/constraint.ts`) y lo muestra en el informe del sprint ("Dónde poner el foco", se abre con el chip de Inicio), con la tarea concreta para mandarla al sprint.
 
 **Sprint.** Cada semana la revisión del sprint mira el negocio y la app arma el sprint sola desde el backlog (lo que vence y lo más prioritario). Vos lo confirmás o lo ajustás.
 
@@ -34,7 +34,7 @@ Cada función tiene que ayudar a contestar al menos una:
 
 | # | Pregunta | Dónde |
 |---|---|---|
-| 1 | ¿Qué hago ahora? | Dónde poner el foco, sprint, timer y backlog |
+| 1 | ¿Qué hago ahora? | Informe del sprint (foco), sprint, timer y backlog |
 | 2 | ¿Cuánto cobré de verdad y cuánto me deben? | Tarjeta del mes, Pagos |
 | 3 | ¿Llego a fin de mes / a la meta? ¿Cómo vengo en el año? | Meta, ritmo necesario, planeado vs. cobrado, prueba de supervivencia |
 | 4 | ¿Tengo que buscar otra plataforma? | Semáforo, stack |

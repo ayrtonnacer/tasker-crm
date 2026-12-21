@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commitSprint, proposeSprint, sprintEnd, sprintId, sprintItems, toggleSprint } from '../sprint'
+import { commitSprint, fillSprint, prevSprintId, proposeSprint, sprintEnd, sprintId, sprintItems, toggleSprint } from '../sprint'
 import type { PlanItem } from '../game'
 
 const item = (id: string, extra: Partial<PlanItem> = {}): PlanItem => ({ id, date: '', text: id, projectId: null, hours: 0, done: false, ...extra })
@@ -40,5 +40,13 @@ describe('sprint', () => {
     const on = toggleSprint(item('a'), '2026-12-20')
     expect(on.sprint).toBe('2026-12-20')
     expect('sprint' in toggleSprint(on, '2026-12-20')).toBe(false)
+  })
+})
+
+describe('cerrar la revisión', () => {
+  it('lo metido a mano se queda y se completa con la propuesta', () => {
+    const plan = [item('a', { sprint: '2026-12-20' }), item('b', { priority: 'alta' }), item('c'), item('d', { due: '2026-12-22' })]
+    expect(fillSprint(plan, '2026-12-20', '2026-12-20', 3).map((i) => i.id)).toEqual(['a', 'd', 'b'])
+    expect(prevSprintId('2026-12-20')).toBe('2026-12-13')
   })
 })

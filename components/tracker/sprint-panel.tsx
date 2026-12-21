@@ -36,13 +36,13 @@ export function SprintPanel({ id, today, open, done, proposal, projects, running
         <h3><Rocket className="inline-icon" /> Sprint <small>del {short(id)} al {short(sprintEnd(id))}</small></h3>
         <span className="panel-links">
           {total > 0 && <button className="text-button" onClick={() => onCommit(proposal.map((i) => i.id))} title="Vuelve a armarlo con lo que vence y lo más prioritario del backlog"><RefreshCw /> Rearmar</button>}
-          <button className="text-button" onClick={onReview}>Revisión del sprint</button>
+          <button className="text-button" onClick={onReview}>Ver informe</button>
         </span>
       </div>
 
       {total === 0 ? (
         proposal.length === 0 ? <p className="muted-line">Backlog vacío: anotá lo que tenés que hacer y la app arma el sprint sola.</p> : <>
-          <p className="muted-line">La app te propone esto: lo que vence esta semana y lo más prioritario del backlog. Confirmalo o ajustalo desde el backlog con <Rocket className="inline-icon" />.</p>
+          <p className="muted-line">La app te propone esto: lo que vence esta semana y lo más prioritario del backlog. Arrancalo así o cambialo desde el backlog con “+ Sprint”.</p>
           <ol className="sprint-list is-proposal">{proposal.map((i) => <li key={i.id}><span>{flag(i)}{i.text}</span>{meta(i) && <small>{meta(i)}</small>}</li>)}</ol>
           <button className="primary-button" onClick={() => onCommit(proposal.map((i) => i.id))}><Rocket /> Arrancar sprint con {proposal.length}</button>
         </>
@@ -59,7 +59,7 @@ export function SprintPanel({ id, today, open, done, proposal, projects, running
           ))}
           {done.map((i) => <li key={i.id} className="is-done"><span className="sprint-main"><span><Check className="inline-icon" /> {i.text}</span></span></li>)}
         </ol>
-        {open.length === 0 && <p className="muted-line">¡Sprint completo! Sumá algo del backlog con <Rocket className="inline-icon" /> o esperá a la revisión.</p>}
+        {open.length === 0 && <p className="muted-line">¡Sprint completo! Sumá algo del backlog con “+ Sprint” o esperá a la revisión.</p>}
       </>}
     </section>
   )
