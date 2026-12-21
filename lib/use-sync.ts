@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { SyncError, checkRepo, diffFiles, mergeData, mergeProfile, parseFiles, pullAll, pushChanges, serialize, type AppData, type SyncConfig } from './sync'
+import { PROFILE_FILE, SyncError, checkRepo, diffFiles, mergeData, mergeProfile, parseFiles, pullAll, pushChanges, serialize, type AppData, type SyncConfig } from './sync'
 
 const CONFIG_KEY = 'tasker-sync'
 const DIRTY_KEY = 'tasker-sync-dirty'
@@ -117,6 +117,8 @@ export function useGitSync({ loaded, data, apply }: { loaded: boolean; data: App
       }
       const merged: AppData = { ...local, ...parsed.data, profile: parsed.data.profile ? mergeProfile(local.profile, parsed.data.profile) : local.profile } as AppData
       const remoteKnown = pick(serialize(merged), Object.keys(remote.files))
+      // El perfil se fusiona con lo de este dispositivo: lo que hay en el repo es el archivo tal cual, así lo fusionado se sube.
+      if (remote.files[PROFILE_FILE]) remoteKnown[PROFILE_FILE] = remote.files[PROFILE_FILE]
       const identical = diffFiles(localFiles, remoteKnown).length === 0
       const dirty = store.get(DIRTY_KEY) === '1' || diffFiles(localFiles, lastPushed.current).length > 0 && Object.keys(lastPushed.current).length > 0
       let useRemote = !identical
@@ -175,7 +177,9 @@ export function useGitSync({ loaded, data, apply }: { loaded: boolean; data: App
 
   // Cada cambio de datos se sube con una pequeña demora.
   useEffect(() => {
-    if (!cfgRef.current || !ready || busy.current) return
+    // Aunque se esté subiendo o bajando algo, el cambio se marca y se agenda (push reintenta si está ocupado):
+    // si no, un cambio hecho durante una lectura del repo podía quedar sin subir o pisado por lo remoto.
+    if (!cfgRef.current || !ready) return
     if (!hasPending()) return
     store.set(DIRTY_KEY, '1')
     if (statusRef.current !== 'saving') set('pending')
