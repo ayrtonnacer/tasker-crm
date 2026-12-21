@@ -6,7 +6,7 @@ import { GemRules, ProtectorShop } from '@/components/tracker/gem-shop'
 import { MAX_PROTECTORS, type LootSummary } from '@/lib/loot'
 import type { WeekDay } from '@/lib/streakweek'
 
-type Props = { streak: number; lit: boolean; best: number; week: WeekDay[]; summary: LootSummary; onBuy: () => void; onOpen: () => void }
+type Props = { streak: number; lit: boolean; best: number; week: WeekDay[]; summary: LootSummary; onBuy: () => void; onOpen?: () => void }
 type Pop = 'racha' | 'monedas' | 'gemas' | null
 
 /** Cuando un número sube: devuelve cuánto subió durante ~1,5 s (para el "+N" flotante y el saltito del ícono). `max` evita festejar saltos que no hizo el usuario (ej. una sincronización). */
@@ -77,7 +77,7 @@ export function GameHud({ streak, lit, best, week, summary, onBuy, onOpen }: Pro
             <span className="level-badge">{lvl.n}</span>
             <span className="level-text"><b>{lvl.title}</b><span className="xp-track"><i style={{ width: `${lvl.pct}%` }} /></span><small>US$ {(lvl.to - lvl.xp).toLocaleString('es-AR')} para el nivel {lvl.n + 1}</small></span>
           </div>
-          <button className="text-button pop-link" onClick={() => { setOpen(null); onOpen() }}>Ver Juego →</button>
+          {onOpen && <button className="text-button pop-link" onClick={() => { setOpen(null); onOpen() }}>Ver Juego →</button>}
         </div>
       )}
       {open === 'gemas' && (
@@ -85,7 +85,7 @@ export function GameHud({ streak, lit, best, week, summary, onBuy, onOpen }: Pro
           <div className="streak-pop-head"><span className="streak-big"><GemIcon size={28} idle /> <b>{gems}</b></span><small>Las gemas premian tus hábitos. Las usás para comprar protectores de racha.</small></div>
           <GemRules />
           <ProtectorShop gems={gems} owned={protectors} onBuy={onBuy} />
-          <button className="text-button pop-link" onClick={() => { setOpen(null); onOpen() }}>Misiones y logros →</button>
+          {onOpen && <button className="text-button pop-link" onClick={() => { setOpen(null); onOpen() }}>Misiones y logros →</button>}
         </div>
       )}
     </div>

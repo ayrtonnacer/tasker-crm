@@ -44,7 +44,7 @@ export function ContentView({ ideas, setIdeas, wiki, onOpenNote, onNewScript, to
   return (
     <section className="view content-view">
       <div className="view-heading">
-        <div><h2>Contenido</h2><p className="view-sub">Lo que aprendés trabajando es material para tu marca. Anotá la idea acá, escribí el guion en la wiki y llevala hasta publicarla.</p></div>
+        <div><h2>Contenido</h2><p className="view-sub">Lo que aprendés trabajando es material para tu marca. Anotá la idea acá, escribí el guion en Docs y llevala hasta publicarla.</p></div>
       </div>
       <div className="pipeline-head">
         <span>{ideas.length === 0 ? 'Todavía no anotaste ideas.' : <><b>{stats.pipeline}</b> en camino · <b>{stats.published30}</b> publicada{stats.published30 === 1 ? '' : 's'} en 30 días{stats.published30 > 0 && <> ({String(stats.perWeek).replace('.', ',')} por semana)</>}{stats.weeksSinceLast !== null && stats.weeksSinceLast >= 2 && <> · hace {stats.weeksSinceLast} semanas que no publicás</>}</>}</span>
@@ -72,7 +72,7 @@ export function ContentView({ ideas, setIdeas, wiki, onOpenNote, onNewScript, to
               <div className="pipeline-actions">
                 {note
                   ? <button className="ghost-button" onClick={() => onOpenNote(note.id)} title={noteTitle(note)}><BookOpen /> Guion</button>
-                  : i.status !== 'publicado' && <button className="ghost-button" onClick={() => { const id = onNewScript(i.title); setIdeas((cur) => cur.map((x) => (x.id === i.id ? { ...x, noteId: id, status: x.status === 'idea' ? 'guion' : x.status } : x))) }} title="Crea una nota en la wiki para el guion"><Plus /> Guion</button>}
+                  : i.status !== 'publicado' && <button className="ghost-button" onClick={() => { const id = onNewScript(i.title); setIdeas((cur) => cur.map((x) => (x.id === i.id ? { ...x, noteId: id, status: x.status === 'idea' ? 'guion' : x.status } : x))) }} title="Crea un doc para el guion"><Plus /> Guion</button>}
                 {next && <button className="ghost-button" onClick={() => move(i, next)}>{CONTENT_STATUSES.find((s) => s.id === next)!.label} <ArrowRight /></button>}
                 <button className="icon-button" onClick={() => setDraft({ id: i.id, title: i.title, channel: i.channel ?? '', url: i.url ?? '', noteId: i.noteId ?? '' })} aria-label={`Editar ${i.title}`} title="Editar"><Pencil /></button>
               </div>
@@ -96,7 +96,7 @@ export function ContentView({ ideas, setIdeas, wiki, onOpenNote, onNewScript, to
               <label>Nota con el guion<select value={draft.noteId} onChange={(e) => setDraft({ ...draft, noteId: e.target.value })}><option value="">Ninguna</option>{wiki.map((n) => <option key={n.id} value={n.id}>{noteTitle(n)}</option>)}</select></label>
             </div>
             <div className="modal-actions">
-              <button className="ghost-button danger-text" onClick={() => { if (window.confirm('¿Borrar esta idea? La nota de la wiki no se toca.')) { setIdeas((cur) => cur.filter((x) => x.id !== draft.id)); setDraft(null) } }}><Trash2 /> Borrar</button>
+              <button className="ghost-button danger-text" onClick={() => { if (window.confirm('¿Borrar esta idea? El doc del guion no se toca.')) { setIdeas((cur) => cur.filter((x) => x.id !== draft.id)); setDraft(null) } }}><Trash2 /> Borrar</button>
               <button className="ghost-button" onClick={() => setDraft(null)}>Cancelar</button>
               <button className="primary-button" onClick={save}><Check /> Guardar</button>
             </div>

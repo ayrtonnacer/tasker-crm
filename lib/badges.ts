@@ -121,7 +121,7 @@ export function badgeStatus(i: BadgeInput): Badge[] {
     b('racha-7', 'constancia', 'flame', 'Racha de 7 días', 'Una semana seguida registrando (los protectores cuentan).', i.bestStreak, 7),
     b('racha-30', 'constancia', 'flame', 'Racha de 30 días', 'Un mes seguido registrando.', i.bestStreak, 30),
     b('racha-100', 'constancia', 'flame', 'Racha de 100 días', 'Cien días seguidos registrando.', i.bestStreak, 100),
-    b('revisiones-4', 'constancia', 'calendar', '4 revisiones seguidas', 'Hacé la revisión semanal cuatro semanas seguidas.', reviews, 4),
+    b('revisiones-4', 'constancia', 'calendar', '4 revisiones seguidas', 'Hacé la revisión del sprint cuatro semanas seguidas.', reviews, 4),
     b('semana-sana', 'cuidarte', 'heart', 'Semana sana', i.settings.weeklyHours > 0 && i.settings.maxWeeklyHours > 0 ? `Una semana completa con al menos ${i.settings.weeklyHours} h y sin pasar tu techo de ${i.settings.maxWeeklyHours} h.` : 'Cargá tus horas por semana y tu techo en ajustes: llegá a la meta sin pasarte.', healthy, 1),
     b('tarifa-sube', 'crecer', 'trend', 'Tarifa en alza', 'Tu tarifa efectiva de los últimos 90 días supera la de los 90 anteriores.', before > 0 && now > before ? 1 : 0, 1),
   ]

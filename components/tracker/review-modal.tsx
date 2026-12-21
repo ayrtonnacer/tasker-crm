@@ -17,7 +17,7 @@ type Props = {
 
 const GO_LABEL: Record<StepAction, string> = { semaforo: 'Ver el semáforo', radar: 'Abrir el radar', postulaciones: 'Ver postulaciones', pagos: 'Ver pagos', tareas: 'Ver backlog' }
 
-// Revisión semanal paso a paso. Los pasos salen de lib/review.ts; acá sólo se marcan y se mandan cosas al backlog.
+// Revisión del sprint (una por semana) paso a paso. Los pasos salen de lib/review.ts; acá sólo se marcan y se mandan cosas al backlog.
 export function ReviewModal({ steps, reviewDay, setReviewDay, onTodo, onGo, onFinish, onClose }: Props) {
   const [done, setDone] = useState<Set<string>>(new Set())
   const [todos, setTodos] = useState(0)
@@ -30,8 +30,8 @@ export function ReviewModal({ steps, reviewDay, setReviewDay, onTodo, onGo, onFi
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card wide review-modal" onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" onClick={onClose} aria-label="Cerrar"><X /></button>
-        <h2>Revisión semanal</h2>
-        <p>Veinte minutos para mirar todo el negocio y dejar armado el backlog de la semana. Lo que vayas a hacer, mandalo al backlog.</p>
+        <h2>Revisión del sprint</h2>
+        <p>Veinte minutos para mirar todo el negocio. Lo que vayas a hacer, mandalo al backlog: al terminar, la app arma el sprint de la semana con lo que vence y lo más prioritario.</p>
         <ol className="review-steps">
           {steps.map((s) => (
             <li key={s.id} className={done.has(s.id) ? 'review-done' : ''}>
@@ -58,7 +58,7 @@ export function ReviewModal({ steps, reviewDay, setReviewDay, onTodo, onGo, onFi
         <div className="modal-actions review-actions">
           <label className="review-day">Revisar los<select value={reviewDay} onChange={(e) => setReviewDay(Number(e.target.value))}>{WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select></label>
           <button className="ghost-button" onClick={onClose}>Seguir después</button>
-          <button className="primary-button" onClick={() => onFinish({ todos })}><Check /> Terminé la revisión</button>
+          <button className="primary-button" onClick={() => onFinish({ todos })}><Check /> Terminé: armar el sprint</button>
         </div>
       </div>
     </div>

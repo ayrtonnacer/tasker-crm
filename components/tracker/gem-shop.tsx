@@ -9,7 +9,7 @@ export function GemRules() {
     ['Un día con tareas registradas', `+${GEM_RULES.day}`],
     ['Cada misión del día cumplida', `+${GEM_RULES.quest}`],
     [`Cada pago cargado (hasta ${GEM_RULES.paymentsPerDay} por día)`, `+${GEM_RULES.payment}`],
-    ['La revisión semanal', `+${GEM_RULES.review}`],
+    ['La revisión del sprint', `+${GEM_RULES.review}`],
     ['Cada logro nuevo', `+${GEM_RULES.badge}`],
   ]
   return (

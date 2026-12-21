@@ -12,6 +12,14 @@ Un profesional de la economía gig (tasker, freelancer) que vive de varias plata
 
 No es un Toggl, un Notion, un CRM ni un Duolingo por separado. Es **un sistema operativo para vivir del trabajo gig**, y toma de cada uno solo lo que sirve para esos tres fines.
 
+## El foco: ganar más
+
+La gracia de la app es llevar registro de cuánto ganás, ver tu progreso, detectar en qué estás fallando para ganar más y llevar tus plataformas. Todo lo demás está al servicio de eso: **qué tareas necesito hacer para ganar más.**
+
+**Teoría de restricciones.** Los ingresos salen de una cadena: conseguir trabajo → tener horas → cobrar buena tarifa → que te paguen (y cuidarte para sostenerlo). La cadena rinde lo que rinde su eslabón más débil, así que lo que más paga es trabajar ahí y no en otro lado. La app lo calcula con las alertas del semáforo (`lib/constraint.ts`) y lo muestra arriba de todo en Inicio ("Dónde poner el foco"), con la tarea concreta para mandarla al sprint.
+
+**Sprint.** Cada semana la revisión del sprint mira el negocio y la app arma el sprint sola desde el backlog (lo que vence y lo más prioritario). Vos lo confirmás o lo ajustás.
+
 ## La regla de la plata
 
 **Lo cobrado es la verdad. Lo estimado es un pronóstico.**
@@ -26,11 +34,11 @@ Cada función tiene que ayudar a contestar al menos una:
 
 | # | Pregunta | Dónde |
 |---|---|---|
-| 1 | ¿Qué hago ahora? | Timer, backlog, Inicio |
+| 1 | ¿Qué hago ahora? | Dónde poner el foco, sprint, timer y backlog |
 | 2 | ¿Cuánto cobré de verdad y cuánto me deben? | Tarjeta del mes, Pagos |
-| 3 | ¿Llego a fin de mes / a la meta? | Meta, ritmo necesario, prueba de supervivencia |
+| 3 | ¿Llego a fin de mes / a la meta? ¿Cómo vengo en el año? | Meta, ritmo necesario, planeado vs. cobrado, prueba de supervivencia |
 | 4 | ¿Tengo que buscar otra plataforma? | Semáforo, stack |
-| 5 | ¿Cuál es mi próximo paso para ganar más? | Postulaciones, radar, revisión semanal |
+| 5 | ¿Cuál es mi próximo paso para ganar más? | La restricción, postulaciones, radar, revisión del sprint |
 | 6 | ¿Me estoy cuidando? (horas, tarifa piso, tope anual) | Semáforo, ajustes |
 
 ## Núcleo, apoyo y extra
@@ -49,10 +57,14 @@ Cada función tiene que ayudar a contestar al menos una:
 - **Fricción mínima para lo que importa:** arrancar el timer y anotar algo tiene que tomar un toque.
 - **Mirar hacia adelante una vez por semana:** la revisión semanal convierte alertas en tareas concretas.
 
+## Menú: lo principal
+
+Inicio (resumen), Tareas (timer, sprint, backlog, registros), Finanzas (Plataformas y Pagos: la estructura de la plata) y Docs (la wiki). Estadísticas, Juego, Noticias y Contenido quedan fuera del menú por ahora: son *nice to have*. Vuelven si contestan mejor una pregunta de la tabla.
+
 ## Diseño
 
 - **Un número protagonista por tarjeta.** El resto, en líneas chicas. Si dos datos dicen lo mismo, queda uno.
-- **Resumen en Inicio, detalle en su pestaña.** Inicio contesta "qué hago y cómo voy" en un vistazo de celular.
+- **Resumen en Inicio, detalle en su pestaña.** Inicio contesta "dónde pongo el foco y cómo voy" en un vistazo de celular; se trabaja (timer) en Tareas.
 - **Pensado primero para el celular:** columnas que no se aprieten, textos de 15 px efectivos o más.
 - **Variables de tema, no colores fijos.** Voseo rioplatense en toda la UI.
 

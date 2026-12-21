@@ -180,13 +180,13 @@ export function WikiView({ notes, setNotes, projects, clients, focus }: Props) {
     <section className={`view wiki ${note ? 'wiki-open' : ''}`}>
       <aside className="wiki-side">
         <div className="wiki-actions">
-          <label className="wiki-search"><Search /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar en la wiki" aria-label="Buscar en la wiki" /></label>
+          <label className="wiki-search"><Search /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar en Docs" aria-label="Buscar en Docs" /></label>
           <button className="primary-button" onClick={() => create()}><Plus /> Nota</button>
           <button className="icon-button" onClick={() => fileRef.current?.click()} title="Importar: el .zip del export de Notion (Markdown y CSV) o archivos .md" aria-label="Importar notas"><FileUp /></button>
           <input ref={fileRef} type="file" accept=".zip,.md,.markdown,.txt,text/markdown,text/plain,application/zip" multiple hidden onChange={(e) => void importFiles(e.target.files)} />
         </div>
         {scopeOptions.length > 0 && <select className="wiki-scope" value={scope} onChange={(e) => setScope(e.target.value as Scope)} aria-label="Ámbito">
-          <option value="all">Toda la wiki</option>
+          <option value="all">Todos los docs</option>
           <option value="general">General (sin plataforma)</option>
           {scopeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>}

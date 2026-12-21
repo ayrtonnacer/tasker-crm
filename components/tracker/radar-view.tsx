@@ -19,7 +19,8 @@ type Props = {
   wiki: WikiNote[]
   onOpenNote: (id: string) => void
   onNewGuide: (tag: string, title: string) => void
-  onNewIdea: (s: Signal) => void
+  /** Pasa una señal a Contenido. Sin ella (Contenido fuera del menú) no se ofrece. */
+  onNewIdea?: (s: Signal) => void
   today: string
 }
 
@@ -179,7 +180,7 @@ export function RadarView({ clients, contacts, signals, setContacts, setSignals,
                       </div>
                       <div className="pipeline-actions">
                         <button className="ghost-button" onClick={() => onAddPlan(signalTodo(s, uid()))} title="Crear una tarea en el backlog"><ListPlus /> Al backlog</button>
-                        <button className="ghost-button" onClick={() => onNewIdea(s)} title="Anotarla como idea de contenido para tu marca"><Megaphone /> Idea</button>
+                        {onNewIdea && <button className="ghost-button" onClick={() => onNewIdea(s)} title="Anotarla como idea de contenido para tu marca"><Megaphone /> Idea</button>}
                         <button className="icon-button" onClick={() => { setError(''); setSignalDraft({ id: s.id, date: s.date, kind: s.kind, platform: s.platform ?? '', title: s.title, url: s.url ?? '', note: s.note ?? '' }) }} aria-label="Editar señal" title="Editar"><Pencil /></button>
                       </div>
                     </li>
@@ -191,7 +192,7 @@ export function RadarView({ clients, contacts, signals, setContacts, setSignals,
 
       <section className="panel radar-section">
         <div className="panel-heading"><h3><BookOpen /> Mis guías</h3></div>
-        <p className="field-help radar-foot">Viven en la wiki (con la etiqueta de cada una); acá sólo las abrís. Las que no escribiste todavía quedan para armar.</p>
+        <p className="field-help radar-foot">Viven en Docs (con la etiqueta de cada una); acá sólo las abrís. Las que no escribiste todavía quedan para armar.</p>
         <ul className="radar-guides">
           {GUIDES.map((g) => {
             const n = findGuide(wiki, g.tag)

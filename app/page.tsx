@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ChevronDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, Cloud, CloudOff, Check, Copy, DollarSign, Flame, Gamepad2, History, Home, Landmark, Newspaper, ListChecks, Megaphone, Menu, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
+import { ArrowDown, ChevronDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, Cloud, CloudOff, Check, Copy, DollarSign, Flame, Gamepad2, History, Home, Landmark, Newspaper, ListChecks, Megaphone, Menu, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X, Crosshair, Rocket } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -43,6 +43,9 @@ import {
   DEFAULT_SETTINGS,
 } from '@/lib/game'
 import { incomeHealth } from '@/lib/health'
+import { STAGES, currentConstraint } from '@/lib/constraint'
+import { yearProgress } from '@/lib/progress'
+import { GoalPanel } from '@/components/tracker/goal-panel'
 import { radarRanking, staleContacts, troubledPlatforms } from '@/lib/radar'
 import { ideaFromSignal } from '@/lib/content'
 import { parseCapture } from '@/lib/capture'
@@ -64,6 +67,10 @@ import { StatsView } from '@/components/tracker/stats-view'
 import { TaskRow } from '@/components/tracker/task-row'
 import { TasksView, dayLabel } from '@/components/tracker/tasks-view'
 import { STATUS_LABEL, SyncModal } from '@/components/tracker/sync-modal'
+import { NAV, NAV_ITEMS, SideNav, isGroup, navLabel } from '@/components/tracker/side-nav'
+import { ProgressPanel } from '@/components/tracker/progress-panel'
+import { SprintPanel } from '@/components/tracker/sprint-panel'
+import { commitSprint, proposeSprint, sprintId, sprintItems, toggleSprint } from '@/lib/sprint'
 import { useGitSync } from '@/lib/use-sync'
 import { playChime, playChestFound, playCoins, unlockAudio } from '@/lib/sound'
 import { EMPTY_LOOT, GEM_RULES, PROTECTOR_COST, addReview, buyProtector, migrateLoot, milestoneMarks, settleDays, summarize, weekStart, type LootState } from '@/lib/loot'
@@ -86,20 +93,10 @@ const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 
 const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const SETUP_SKIP_KEY = 'tasker-setup-skip'
 
-// Orden por importancia para el negocio (ver docs/analisis-mvp.md). Las secundarias van en "Más".
-const TABS: { id: string; icon: typeof Home; more?: boolean }[] = [
-  { id: 'Inicio', icon: Home },
-  { id: 'Tareas', icon: ListChecks },
-  { id: 'Plataformas', icon: Users },
-  { id: 'Pagos', icon: Landmark },
-  { id: 'Wiki', icon: BookOpen },
-  { id: 'Estadísticas', icon: BarChart3 },
-  { id: 'Juego', icon: Gamepad2 },
-  { id: 'Noticias', icon: Newspaper, more: true },
-  { id: 'Contenido', icon: Megaphone, more: true },
-]
-const MAIN_TABS = TABS.filter((t) => !t.more)
-const MORE_TABS = TABS.filter((t) => t.more)
+// Pestañas que siguen en el código pero no están en el menú por ahora (ver docs/norte.md: primero lo principal).
+// Si alguien quedó en una de ellas, vuelve a Inicio.
+const HIDDEN_TABS = ['Estadísticas', 'Juego', 'Noticias', 'Contenido']
+const SIDE_KEY = 'tasker-side' // 'mini' = menú lateral achicado a íconos (preferencia de este dispositivo)
 
 type Active = { base: number; startedAt: number | null; startTime?: string; startDate?: string; target?: number } // target: segundos de la cuenta regresiva
 type Mode = { down: boolean; minutes: number }
@@ -135,7 +132,11 @@ function startDateOf(active: Active) {
 }
 
 export default function Page() {
-  const [activeTab, setActiveTab] = useState('Inicio')
+  const [activeTab, setActiveTabRaw] = useState('Inicio')
+  const setActiveTab = (id: string) => setActiveTabRaw(HIDDEN_TABS.includes(id) ? 'Inicio' : id)
+  const [sideMini, setSideMini] = useState(false)
+  useEffect(() => { setSideMini(localStorage.getItem(SIDE_KEY) === 'mini') }, [])
+  const toggleSide = () => setSideMini((m) => { localStorage.setItem(SIDE_KEY, m ? '' : 'mini'); return !m })
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
   const [active, setActive] = useState<Active>({ base: 0, startedAt: null })
   const [now, setNow] = useState(0)
@@ -152,6 +153,7 @@ export default function Page() {
   const [ideas, setIdeas] = useState<ContentIdea[]>([])
   const [lastReview, setLastReview] = useState<string | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
+  const [goalEdit, setGoalEdit] = useState(false)
   const [clientsLayout, setClientsLayout] = useState<{ layout: 'clientes' | 'postulaciones' | 'radar'; n: number } | null>(null)
   const [wikiFocus, setWikiFocus] = useState<{ id: string; edit?: boolean; n: number } | null>(null)
   const [mode, setMode] = useState<Mode>(DEFAULT_MODE)
@@ -393,6 +395,12 @@ export default function Page() {
 
   // ¿Hay que buscar otra plataforma? Se evalúa con lo que hay cargado; sin día todavía (primer render) no se calcula.
   const health = useMemo(() => incomeHealth({ clients, projects, tasks, payments, today: today || dateKey(), settings, contacts, radar: signals }), [clients, projects, tasks, payments, today, settings, contacts, signals])
+  const constraint = useMemo(() => currentConstraint(health), [health])
+  const progress = useMemo(() => yearProgress(goal, payments, today || dateKey()), [goal, payments, today])
+  // Sprint: va de revisión a revisión. La app propone qué entra; vos lo confirmás o lo ajustás (lib/sprint.ts).
+  const currentSprint = sprintId(today || dateKey(), settings.reviewDay)
+  const sprintNow = useMemo(() => sprintItems(plan, currentSprint, today || dateKey()), [plan, currentSprint, today])
+  const sprintProposal = useMemo(() => proposeSprint(plan, currentSprint, today || dateKey()), [plan, currentSprint, today])
   // Lo que pide atención en el radar: gente sin revisar y plataformas tuyas con señales malas.
   const radarAlerts = useMemo(() => {
     const day = today || dateKey()
@@ -470,7 +478,7 @@ export default function Page() {
   function memoToWiki(name: string, note: string, projectId: string | null, date?: string) {
     const r = memoToNote({ name, note, projectId, existing: wiki, date })
     setWiki((cur) => [r.note, ...cur])
-    toast('Memo pasado a la wiki', r.note.title)
+    toast('Memo pasado a Docs', r.note.title)
     return r.memo
   }
   const projectNotes = notesForProject(wiki, draft.projectId, projects)
@@ -610,8 +618,12 @@ export default function Page() {
     })
     // Si venía del backlog queda marcada: cuenta para la misión "Terminá una tarea del backlog".
     record(draft.planId ? { ...built, plan: true } : built)
-    // Si venía del backlog, ya está hecha: sale del backlog.
-    if (draft.planId) removePlan(draft.planId)
+    // Si venía del backlog, ya está hecha: sale del backlog. Si era del sprint queda como hecha, para que cuente en su avance.
+    if (draft.planId) {
+      const id = draft.planId
+      if (plan.some((x) => x.id === id && x.sprint)) setPlan((cur) => cur.map((x) => (x.id === id ? markDone(x, today) : x)))
+      else removePlan(id)
+    }
     setActive({ base: 0, startedAt: null })
     setDraft((d) => ({ ...d, name: '', tags: '', note: '', ref: undefined, planId: undefined, routineId: undefined, toWiki: undefined }))
     setNoteOpen(false)
@@ -630,7 +642,7 @@ export default function Page() {
     if (elapsed > 0 && !window.confirm('Hay una tarea en curso. ¿Descartarla y empezar esta?')) return
     setDraft(next)
     setNoteOpen(!!next.note)
-    setActiveTab('Inicio')
+    setActiveTab('Tareas')
     window.scrollTo({ top: 0, behavior: 'smooth' })
     const t = Date.now()
     setNow(t)
@@ -861,7 +873,7 @@ export default function Page() {
   const hasBusiness = contacts.length + signals.length + clients.length + plan.length > 0
   const alertChips = hasBusiness && (reviewIsDue || reviewPending > 0) ? (
     <button className={`alert-chip chip-${health.level}`} onClick={() => setReviewOpen(true)} title={[health.level !== 'ok' ? health.headline : '', 'Semáforo, gente, mercado, postulaciones, pagos y backlog'].filter(Boolean).join(' · ')}>
-      <i className="health-dot" /> {reviewIsDue ? 'Toca la revisión semanal' : 'Revisión semanal'}{reviewPending > 0 ? ` · ${reviewPending}` : ''}
+      <i className="health-dot" /> {reviewIsDue ? 'Toca la revisión del sprint' : 'Revisión del sprint'}{reviewPending > 0 ? ` · ${reviewPending}` : ''}
     </button>
   ) : null
 
@@ -870,29 +882,24 @@ export default function Page() {
   const backupNag = !showSetup && loaded && sync.status === 'off' && (tasks.length > 0 || payments.length > 0) && backupAgeDays(lastBackup) >= BACKUP_REMINDER_DAYS
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell ${sideMini ? 'side-mini' : ''}`}>
+      <SideNav active={activeTab} collapsed={sideMini} onToggle={toggleSide} onGo={(id) => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null) }} />
+      <div className="main-col">
       <header className="topbar">
-        <div className="brand"><div className="brand-mark"><Pickaxe /></div><strong>Tasker CRM</strong></div>
-        <nav className="desktop-nav" aria-label="Secciones">
-          {MAIN_TABS.map(({ id }) => <button key={id} className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null) }}>{id}</button>)}
-          <details className="nav-more" ref={moreRef}>
-            <summary className={MORE_TABS.some((t) => t.id === activeTab) ? 'nav-active' : ''}>{MORE_TABS.find((t) => t.id === activeTab)?.id ?? 'Más'} <ChevronDown /></summary>
-            <div className="nav-panel" role="menu">
-              {MORE_TABS.map(({ id, icon: Icon }) => <button key={id} role="menuitem" className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); moreRef.current?.removeAttribute('open') }}><Icon />{id}</button>)}
-            </div>
-          </details>
-        </nav>
+        <div className="brand topbar-brand"><div className="brand-mark"><Pickaxe /></div><strong>Tasker CRM</strong></div>
         <div className="nav-menu" ref={navRef}>
-          <button className={`nav-trigger ${navOpen ? 'nav-open' : ''}`} onClick={() => setNavOpen((o) => !o)} aria-expanded={navOpen} aria-haspopup="menu" aria-label="Menú de secciones"><Menu /><span>{activeTab}</span></button>
+          <button className={`nav-trigger ${navOpen ? 'nav-open' : ''}`} onClick={() => setNavOpen((o) => !o)} aria-expanded={navOpen} aria-haspopup="menu" aria-label="Menú de secciones"><Menu /><span>{navLabel(activeTab)}</span></button>
           {navOpen && <nav className="nav-panel" aria-label="Secciones" role="menu">
-            {TABS.map(({ id, icon: Icon }) => <button key={id} role="menuitem" className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null); setNavOpen(false) }}><Icon />{id}</button>)}
+            {NAV.map((e) => isGroup(e)
+              ? <div key={e.group} className="nav-panel-group"><small>{e.group}</small>{e.items.map(({ id, label, icon: Icon }) => <button key={id} role="menuitem" className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); setNavOpen(false) }}><Icon />{label}</button>)}</div>
+              : <button key={e.id} role="menuitem" className={activeTab === e.id ? 'nav-active' : ''} onClick={() => { setActiveTab(e.id); if (e.id === 'Wiki') setWikiFocus(null); setNavOpen(false) }}><e.icon />{e.label}</button>)}
           </nav>}
         </div>
-        {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} summary={lootSummary} onBuy={buyProtectorNow} onOpen={() => setActiveTab('Juego')} />}
+        {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} summary={lootSummary} onBuy={buyProtectorNow} />}
         <div className="header-actions">
           <button className="sync-button" onClick={toggleTheme} title={theme === 'dark' ? 'Pasar al tema claro' : 'Pasar al tema oscuro'} aria-label={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>{theme === 'dark' ? <Sun /> : <Moon />}</button>
           <button className="sync-button" onClick={() => { const next = !soundOn; setSoundOn(next); if (next) { unlockAudio(); playChime() } }} title={soundOn ? 'Sonido al terminar una tarea: activado' : 'Sonido al terminar una tarea: silenciado'} aria-label={soundOn ? 'Silenciar el sonido' : 'Activar el sonido'} aria-pressed={soundOn}>{soundOn ? <Volume2 /> : <VolumeX />}</button>
-          {running && activeTab !== 'Inicio' && <button className="running-pill" onClick={() => setActiveTab('Inicio')}><i /> {fmtClock(shown)}</button>}
+          {running && activeTab !== 'Tareas' && <button className="running-pill" onClick={() => setActiveTab('Tareas')} title="Ir al timer"><i /> {fmtClock(shown)}</button>}
           {/* Sin GitHub y con el aviso de backup a la vista, el aviso ya ofrece conectarlo: no se repite acá. */}
           {!backupNag && <button className={`sync-button sync-${sync.status}`} onClick={() => setSyncOpen(true)} title={sync.status === 'off' ? 'Backup y guardado en GitHub' : STATUS_LABEL[sync.status]} aria-label={sync.status === 'off' ? 'Backup y guardado en GitHub' : STATUS_LABEL[sync.status]}>{sync.status === 'off' ? <CloudOff /> : <Cloud />}{sync.status !== 'off' && <span>{STATUS_LABEL[sync.status]}</span>}</button>}
         </div>
@@ -923,6 +930,40 @@ export default function Page() {
             : <h1><button className="greeting" onClick={() => setNameEdit(userName)} title="Cambiar tu nombre">{greetingFor(hour)}{userName ? `, ${userName}` : ''}</button>{!userName && <button className="text-button name-ask" onClick={() => setNameEdit('')}>¿Cómo te llamás?</button>}</h1>}</div>
             {loaded && <div className="alert-chips">{alertChips}</div>}</section>
 
+          {running && <button className="now-strip" onClick={() => setActiveTab('Tareas')} title="Ir al timer"><i className="now-dot" /><span>{draft.name.trim() || (draft.ref ? `Task ${shortRef(draft.ref)}` : 'Tarea en curso')}</span><b>{fmtClock(shown)}</b><small>Ir al timer →</small></button>}
+          {loaded && today && hasBusiness && <section className={`panel constraint-card ${constraint ? `chip-${constraint.signal.level}` : 'chip-ok'}`} aria-label="Dónde poner el foco">
+            <div className="card-label"><span><Crosshair className="inline-icon" /> Dónde poner el foco</span>{constraint && constraint.more > 0 && <button className="text-button" onClick={() => setReviewOpen(true)}>{constraint.more} alerta{constraint.more === 1 ? '' : 's'} más</button>}</div>
+            {constraint ? <>
+              <p className="constraint-stage"><b>{STAGES[constraint.stage].label}</b> · {constraint.signal.title}</p>
+              <p className="constraint-detail">{constraint.signal.detail}</p>
+              <div className="constraint-actions">
+                {constraint.signal.todo && (plan.some((x) => !x.done && x.text === constraint.signal.todo)
+                  ? <span className="muted-line"><Check className="inline-icon" /> Ya está en el backlog</span>
+                  : <button className="ghost-button" onClick={() => { upsertPlan({ id: uid(), date: '', text: constraint.signal.todo!, projectId: null, hours: 0, done: false, priority: 'alta', sprint: currentSprint }); toast('Al sprint', constraint.signal.todo!) }}><Rocket /> {constraint.signal.todo}</button>)}
+                <button className="text-button" onClick={() => goFromReview(constraint.stage === 'cobro' ? 'pagos' : constraint.stage === 'tiempo' ? 'tareas' : 'semaforo')}>Ver →</button>
+              </div>
+            </> : <p className="constraint-detail">Nada frena tus ingresos ahora: tus plataformas tienen trabajo, la tarifa está bien y te pagan. Usá el tiempo en lo que más paga.</p>}
+          </section>}
+          {loaded && today && <GameCard today={today} hourRate={effectiveRate(projects, tasks, payments, today, 90)} monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} summary={lootSummary} onDefineGoal={() => setGoalEdit(true)} />}
+          {loaded && today && <ProgressPanel progress={progress} today={today} onEditGoal={() => setGoalEdit(true)} />}
+          <div className="today-block">
+          <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} onOpenBacklog={() => setActiveTab('Tareas')} sprint={sprintNow.open.length + sprintNow.done.length > 0 ? { done: sprintNow.done.length, total: sprintNow.open.length + sprintNow.done.length } : undefined} />
+          </div>
+          <section className="workspace-grid single">
+            <article className="panel">
+              <div className="panel-heading"><h3>Esta semana</h3><span className="panel-links"><button className="text-button" onClick={() => setReviewOpen(true)} title={lastReview ? `Última: ${lastReview} · toca los ${REVIEW_DAYS[settings.reviewDay]}` : 'Todavía no hiciste ninguna'}>Revisión del sprint</button></span></div>
+              <div className="mini-chart">
+                {stats.week.map((d) => {
+                  const secs = d.secs + (d.isToday ? elapsed : 0)
+                  return <div key={d.key} className={`mini-col ${d.isToday ? 'is-today' : ''}`} title={fmtHours(secs)}><div className="mini-bar-area"><div className="mini-bar" style={{ height: `${(secs / stats.weekMax) * 100}%` }} /></div><span>{d.letter}</span></div>
+                })}
+              </div>
+              <div className="card-foot"><span>Promedio <b>{fmtHours(weekAvg)}</b> por día trabajado</span><span>{fmtHours(weekWorked)} en total</span></div>
+            </article>
+          </section>
+        </div>}
+
+        {activeTab === 'Tareas' && <TasksView top={<>
           <section className={`timer-bar ${running ? 'is-running' : ''}`}>
             <div className="timer-name-wrap">
               {draft.ref && <span className="ref-chip"><button onClick={() => copyRef(draft.ref!)} title={`Task ID ${draft.ref} · tocá para copiar`}><Copy /> {shortRef(draft.ref)}</button><button onClick={() => setDraft({ ...draft, ref: undefined })} aria-label="Quitar Task ID" title="Quitar Task ID"><X /></button></span>}
@@ -960,7 +1001,7 @@ export default function Page() {
           {(noteOpen || draft.note) && <div className="memo-panel">
             <div className="memo-head">
               <span><StickyNote /> Memo</span>
-              <label className="wiki-check" title="Si lo vas a volver a leer o usar en otras tareas, que viva en la wiki: al terminar, el memo se guarda como nota y en la tarea queda el enlace"><input type="checkbox" checked={!!draft.toWiki} onChange={(e) => setDraft({ ...draft, toWiki: e.target.checked || undefined })} /> Pasar a la wiki al terminar</label>
+              <label className="wiki-check" title="Si lo vas a volver a leer o usar en otras tareas, que viva en Docs: al terminar, el memo se guarda como nota y en la tarea queda el enlace"><input type="checkbox" checked={!!draft.toWiki} onChange={(e) => setDraft({ ...draft, toWiki: e.target.checked || undefined })} /> Pasar a Docs al terminar</label>
               {draft.note && <small>{draft.note.length.toLocaleString('es-AR')} caracteres</small>}
             </div>
             <AutoTextarea className="memo-text" autoFocus={noteOpen && !draft.note} rows={4} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') setNoteOpen(false) }} maxLength={20000} placeholder="Pegá las indicaciones de la tarea o anotá qué hiciste, decisiones, lo que falta…" aria-label="Memo de la tarea" />
@@ -974,35 +1015,12 @@ export default function Page() {
             {running && liveGold > 0 && <span>+US$ {fmtMoney(liveGold)} · {info.rate} USD/h</span>}
             {running && info.billing !== 'hora' && <span>{info.billing === 'interno' ? 'Personal: suma tiempo, no plata' : 'Se cobra por pagos: el tiempo te muestra cuánto rinde la hora'}</span>}
             {resourceLinks(info.project, info.client).map((l, i) => <LinkChip key={i} link={l} />)}
-            {projectNotes.slice(0, 4).map((n) => <button key={n.id} className="link-chip wiki-chip" onClick={() => openNote(n.id)} title="Nota de la wiki"><NotebookText /> {noteTitle(n)}</button>)}
+            {projectNotes.slice(0, 4).map((n) => <button key={n.id} className="link-chip wiki-chip" onClick={() => openNote(n.id)} title="Doc"><NotebookText /> {noteTitle(n)}</button>)}
             {!running && suggestedTags.length > 0 && <span className="tag-suggestions">{suggestedTags.map((t) => <button key={t} onClick={() => addTag(t)}>+ {t}</button>)}</span>}
           </div>
 
-          {loaded && today && <GameCard today={today} hourRate={effectiveRate(projects, tasks, payments, today, 90)} monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} summary={lootSummary} onOpenGame={() => setActiveTab('Juego')} onDefineGoal={() => { setActiveTab('Estadísticas'); window.setTimeout(() => document.getElementById('meta')?.scrollIntoView({ behavior: 'smooth' }), 50) }} />}
-          <div className="today-block">
-          <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} onOpenBacklog={() => setActiveTab('Tareas')} />
-          </div>
-          <section className="workspace-grid single">
-            <article className="panel">
-              <div className="panel-heading"><h3>Esta semana</h3><span className="panel-links"><button className="text-button" onClick={() => setReviewOpen(true)} title={lastReview ? `Última: ${lastReview} · toca los ${REVIEW_DAYS[settings.reviewDay]}` : 'Todavía no hiciste ninguna'}>Revisión semanal</button><button className="text-button" onClick={() => setActiveTab('Estadísticas')}>Estadísticas →</button></span></div>
-              <div className="mini-chart">
-                {stats.week.map((d) => {
-                  const secs = d.secs + (d.isToday ? elapsed : 0)
-                  return <div key={d.key} className={`mini-col ${d.isToday ? 'is-today' : ''}`} title={fmtHours(secs)}><div className="mini-bar-area"><div className="mini-bar" style={{ height: `${(secs / stats.weekMax) * 100}%` }} /></div><span>{d.letter}</span></div>
-                })}
-              </div>
-              <div className="card-foot"><span>Promedio <b>{fmtHours(weekAvg)}</b> por día trabajado</span><span>{fmtHours(weekWorked)} en total</span></div>
-            </article>
-          </section>
-
-          <section className="recent-section">
-            <div className="panel-heading"><h3>Últimos registros</h3><button className="text-button" onClick={() => setActiveTab('Tareas')}>Ver todas →</button></div>
-            <div className="task-list">{recent.length === 0 && <p className="empty-list">Todavía no registraste nada. Escribí una tarea y tocá ▶.</p>}{recent.slice(0, 3).map((task) => <TaskRow key={task.id} task={task} dateLabel={dayLabel(task.date, today)} onDelete={deleteTask} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} billable={canBill(task.projectId, projects)} />)}</div>
-            <button className="text-button add-manual" onClick={openManual}><Plus /> Cargar tiempo a mano</button>
-          </section>
-        </div>}
-
-        {activeTab === 'Tareas' && <TasksView tasks={tasks} backlog={backlog} routines={routines} setRoutines={setRoutines} onStartRoutine={startRoutine} onCreateProject={(p) => setProjects((cur) => [...cur, p])} projects={projects} clients={clients} onStartPlan={startPlanItem} onRemovePlan={removePlan} onUpdatePlan={upsertPlan} onDonePlan={donePlan} onSetPlanToday={setPlanToday} today={today} onDelete={deleteTask} onDeleteMany={deleteMany} onSetBillable={setBillable} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} onAddManual={openManual} />}
+          {today && <SprintPanel id={currentSprint} today={today} open={sprintNow.open} done={sprintNow.done} proposal={sprintProposal} projects={projects} running={running} onCommit={(ids) => { setPlan((cur) => commitSprint(cur, currentSprint, ids)); toast('Sprint armado', `${ids.length} tarea${ids.length === 1 ? '' : 's'} hasta la próxima revisión`) }} onRemove={(i) => upsertPlan(toggleSprint(i, currentSprint))} onStart={startPlanItem} onDone={donePlan} onReview={() => setReviewOpen(true)} />}
+        </>} sprint={currentSprint} onToggleSprint={(i) => upsertPlan(toggleSprint(i, currentSprint))} tasks={tasks} backlog={backlog} routines={routines} setRoutines={setRoutines} onStartRoutine={startRoutine} onCreateProject={(p) => setProjects((cur) => [...cur, p])} projects={projects} clients={clients} onStartPlan={startPlanItem} onRemovePlan={removePlan} onUpdatePlan={upsertPlan} onDonePlan={donePlan} onSetPlanToday={setPlanToday} today={today} onDelete={deleteTask} onDeleteMany={deleteMany} onSetBillable={setBillable} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} onAddManual={openManual} />}
         {activeTab === 'Juego' && loaded && today && <GameView summary={lootSummary} badges={badges} unlocked={unlocked} loot={loot} today={today} onBuy={buyProtectorNow} />}
         {activeTab === 'Noticias' && <NewsPanel page settings={settings} setSettings={setSettings} onSignal={(n) => { setSignals((cur) => [...cur, { id: uid(), date: today, kind: 'otro', title: n.title, url: n.url, note: n.feed }]); toast('Señal anotada en el radar', n.title) }} />}
         {activeTab === 'Estadísticas' && today && <>
@@ -1012,7 +1030,8 @@ export default function Page() {
         {activeTab === 'Pagos' && today && <PaymentsView clients={clients} projects={projects} payments={payments} setPayments={setPaymentsMine} today={today} />}
         {activeTab === 'Contenido' && today && <ContentView ideas={ideas} setIdeas={setIdeas} wiki={wiki} onOpenNote={openNote} onNewScript={(title) => { const n = buildNote({ title, tags: ['guion'] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true); return n.id }} today={today} />}
         {activeTab === 'Wiki' && <WikiView key={wikiFocus?.n ?? 0} focus={wikiFocus} notes={wiki} setNotes={setWiki} projects={projects} clients={clients} />}
-        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} onNewIdea={(sig) => { setIdeas((cur) => [...cur, ideaFromSignal(sig, uid(), today)]); toast('Idea anotada en Contenido', sig.title) }} onNewGuide={(tag, title) => { const n = buildNote({ title, tags: [tag] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true) }} layoutRequest={clientsLayout} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPaymentsMine} />}
+        {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} onNewGuide={(tag, title) => { const n = buildNote({ title, tags: [tag] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true) }} layoutRequest={clientsLayout} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPaymentsMine} />}
+      </div>
       </div>
 
 
@@ -1031,7 +1050,7 @@ export default function Page() {
             setManual({ ...manual, note: memo })
             // Si la tarea ya estaba guardada, el memo cambia ya: así no queda el texto en dos lados aunque canceles.
             if (manual.id) setTasks((cur) => cur.map((t) => (t.id === manual.id ? { ...t, note: memo } : t)))
-          }}><BookOpen /> Pasar a la wiki</button>}</label>
+          }}><BookOpen /> Pasar a Docs</button>}</label>
           {canBill(manual.projectId, projects) ? <label className="check-line"><input type="checkbox" checked={manual.billable} onChange={(e) => setManual({ ...manual, billable: e.target.checked })} /> Facturable{manual.billable && (manualRate > 0 ? ` · ${manualRate} USD/h` : ' · sin tarifa por hora')}</label> : <small className="field-help">{manual.projectId ? 'Proyecto personal' : 'Sin proyecto = personal'}: suma tiempo, no se factura.</small>}
         </div>
         {manualError && <p className="form-error">{manualError}</p>}
@@ -1042,9 +1061,16 @@ export default function Page() {
         </div>
       </div></div>}
 
+      {goalEdit && today && <GoalPanel editOnly onClose={() => setGoalEdit(false)} goal={goal} setGoal={setGoal} tasks={tasks} payments={payments} today={today} hourRate={effectiveRate(projects, tasks, payments, today, 90)} />}
       {focusOpen && <FocusModal focus={focus} extVersion={extVersion} blocking={blocking} onSave={(f) => { setFocus(f); setFocusOpen(false) }} onClose={() => setFocusOpen(false)} />}
 
-      {reviewOpen && <ReviewModal steps={reviewSteps} reviewDay={settings.reviewDay} setReviewDay={(d) => setSettings({ ...settings, reviewDay: d })} onTodo={(text) => upsertPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false })} onGo={goFromReview} onClose={() => setReviewOpen(false)} onFinish={({ todos }) => { const gem = !loot.reviews.some((r) => weekStart(r) === weekStart(today)); setLastReview(today); setLoot((cur) => addReview(cur, today)); setReviewOpen(false); toast('Revisión semanal lista', `${todos ? `Agregaste ${todos} tarea${todos === 1 ? '' : 's'} al backlog` : 'Hasta la semana que viene'}${gem ? ` · +${GEM_RULES.review} gemas` : ''}`) }} />}
+      {reviewOpen && <ReviewModal steps={reviewSteps} reviewDay={settings.reviewDay} setReviewDay={(d) => setSettings({ ...settings, reviewDay: d })} onTodo={(text) => upsertPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false })} onGo={goFromReview} onClose={() => setReviewOpen(false)} onFinish={({ todos }) => { const gem = !loot.reviews.some((r) => weekStart(r) === weekStart(today)); setLastReview(today); setLoot((cur) => addReview(cur, today)); setReviewOpen(false)
+        // El sprint nuevo se arma solo con lo que vence y lo más prioritario (si ya lo armaste, no se toca).
+        const sid = sprintId(today, settings.reviewDay)
+        const fresh = !plan.some((i) => i.sprint === sid)
+        const picked = fresh ? proposeSprint(plan, sid, today) : []
+        if (picked.length) setPlan((cur) => commitSprint(cur, sid, picked.map((i) => i.id)))
+        toast('Revisión del sprint lista', [todos ? `${todos} tarea${todos === 1 ? '' : 's'} al backlog` : '', picked.length ? `sprint nuevo con ${picked.length}` : 'Hasta la semana que viene', gem ? `+${GEM_RULES.review} gemas` : ''].filter(Boolean).join(' · ')) }} />}
       {syncOpen && <SyncModal cfg={sync.cfg} status={sync.status} message={sync.message} lastSync={sync.lastSync} onConnect={sync.connect} onDisconnect={sync.disconnect} onSyncNow={sync.syncNow} onClose={() => setSyncOpen(false)} data={data} lastBackup={lastBackup} onBackup={() => { markBackup(); setLastBackup(Date.now()) }} onRestore={(raw) => { const d = parseBackup(raw); if (typeof d === 'string') return d; applyData(d); markBackup(); setLastBackup(Date.now()); return '' }} />}
 
       <DropFx fx={fx} soundOn={soundOn} onDone={() => setFx(null)} />
