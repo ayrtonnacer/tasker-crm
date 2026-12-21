@@ -46,3 +46,21 @@ describe('revisión semanal', () => {
     }
   })
 })
+
+describe('informe del sprint', () => {
+  it('una línea por cosa, con su tarea; lo que está en orden va junto', async () => {
+    const { reportItems } = await import('../review')
+    const { alerts, calm } = reportItems([
+      { id: 'semaforo', title: 'Semáforo', detail: 'x', count: 2, items: ['Horas bajas', 'Una sola plataforma'], todos: { 'Una sola plataforma': 'Postularme' }, go: 'semaforo' },
+      { id: 'gente', title: 'Gente', detail: 'Ya revisaste a todos.', count: 0, go: 'radar' },
+      { id: 'postulaciones', title: 'Postulaciones', detail: 'Tenés 0 procesos abiertos: te faltan 2. Seguí.', count: 2, items: [], todo: 'Postularme a 2', go: 'postulaciones' },
+      { id: 'pagos', title: 'Pagos', detail: 'Confirmá.', count: 1, items: ['Outlier · US$ 120'], go: 'pagos' },
+    ], ['Horas bajas'])
+    expect(alerts.map((a) => [a.text, a.todo ?? null])).toEqual([
+      ['Una sola plataforma', 'Postularme'],
+      ['Tenés 0 procesos abiertos: te faltan 2.', 'Postularme a 2'],
+      ['Outlier · US$ 120', null],
+    ])
+    expect(calm).toEqual(['Gente'])
+  })
+})

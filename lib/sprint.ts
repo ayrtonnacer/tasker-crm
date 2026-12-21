@@ -54,3 +54,16 @@ export function toggleSprint(i: PlanItem, id: string): PlanItem {
   if (i.sprint === id) { const { sprint: _s, ...rest } = i; return rest }
   return { ...i, sprint: id }
 }
+
+/** El sprint anterior (una semana antes). */
+export const prevSprintId = (id: string) => addDays(id, -7)
+
+/**
+ * Cómo queda el sprint al cerrar la revisión: lo que ya metiste a mano se queda y se completa con la propuesta
+ * (lo que vence y lo más prioritario) hasta `size`. Las fechas límite entran igual aunque se pase.
+ */
+export function fillSprint(plan: PlanItem[], id: string, today: string, size = SPRINT_SIZE): PlanItem[] {
+  const mine = prioritized(plan.filter((i) => i.sprint === id), today)
+  const rest = proposeSprint(plan.filter((i) => i.sprint !== id), id, today, Math.max(0, size - mine.length))
+  return [...mine, ...rest]
+}

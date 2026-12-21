@@ -1578,10 +1578,7 @@ button.goal-compact:hover { background: var(--soft); }
 
 /* ---- Backlog: prioridad y límite WIP ---- */
 .prio-flag { display: inline-block; width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
-.prio-alta, .prio-button.prio-alta svg { color: var(--danger); fill: color-mix(in srgb, var(--danger) 25%, transparent); }
-.prio-button.prio-normal svg { color: var(--line-strong); }
-.prio-button.prio-baja svg { color: var(--muted); }
-.prio-button.prio-normal:hover svg { color: var(--muted); }
+.prio-alta { color: var(--danger); fill: color-mix(in srgb, var(--danger) 25%, transparent); }
 .wip-note { margin: 6px 8px 8px; color: var(--warn-text); font-size: calc(14px * var(--fs)); }
 .wip-note .text-button { padding: 0; font-size: inherit; text-decoration: underline; }
 button.reminders-more { display: block; padding: 0; }
@@ -1778,7 +1775,7 @@ select, input, textarea { max-width: 100%; }
 .constraint-actions .muted-line { padding: 0; }
 .progress-panel { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
 .progress-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
-.progress-big { color: var(--strong); font-size: calc(30px * var(--fs)); font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.progress-big { color: var(--strong); font-size: calc(20px * var(--fs)); font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .progress-gap { border-radius: 999px; padding: 2px 10px; font-size: calc(14px * var(--fs)); font-weight: 600; white-space: nowrap; }
 .progress-gap.is-ahead { color: var(--ok-strong); background: color-mix(in srgb, var(--ok) 16%, transparent); }
 .progress-gap.is-behind { color: var(--warn-text); background: color-mix(in srgb, var(--gold) 18%, transparent); }
@@ -1820,10 +1817,86 @@ select, input, textarea { max-width: 100%; }
 .sprint-main > span { overflow-wrap: anywhere; }
 .sprint-list li.is-done { color: var(--muted); }
 .sprint-list li.is-done .sprint-main { color: var(--muted); text-decoration: line-through; }
-.sprint-toggle.sprint-on { color: var(--on-accent); background: var(--accent); }
 .sprint-line { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 10px; border: 0; padding: 0; color: var(--muted); background: none; font-size: calc(14px * var(--fs)); text-align: left; white-space: nowrap; }
 .panel-links svg { width: 14px; height: 14px; vertical-align: -2px; }
 .constraint-actions .ghost-button { max-width: 100%; height: auto; min-height: 36px; white-space: normal; text-align: left; line-height: 1.3; }
 .constraint-actions .ghost-button svg { flex: none; }
 .nav-panel-group { border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 4px; }
 .view > .timer-bar:first-child { margin-top: 16px; }
+
+/* ---------- celular: pestañas abajo (como las apps), HUD junto arriba y Finanzas con su selector ---------- */
+.bottom-nav, .group-switch { display: none; }
+@media (max-width: 760px) {
+  .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(10px); }
+  .bottom-nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; border: 0; border-radius: 10px; padding: 6px 2px 4px; color: var(--muted); background: none; font-size: calc(13px * var(--fs)); font-weight: 550; }
+  .bottom-nav svg { width: 22px; height: 22px; }
+  .bottom-nav .nav-active { color: var(--strong); }
+  .bottom-nav .nav-active svg { color: var(--accent-strong); }
+  .app-shell { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .toast-stack { top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .group-switch { display: flex; gap: 4px; margin: 12px 0 0; border-radius: 10px; padding: 3px; background: var(--hover); }
+  .group-switch button { flex: 1; border: 0; border-radius: 8px; padding: 7px 8px; color: var(--muted); background: none; font-size: calc(14px * var(--fs)); font-weight: 600; }
+  .group-switch .is-on { color: var(--strong); background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+  .main-col .topbar { flex-wrap: nowrap; height: 52px; padding-top: 0; padding-bottom: 0; gap: 8px; }
+  .topbar-brand strong { display: none; }
+  .game-hud { order: 0; width: auto; margin: 0 auto 0 0; justify-content: flex-start; gap: 2px; border: 0; padding: 0; }
+  .game-hud .hud-pill { padding-left: 4px; padding-right: 4px; }
+  .header-actions { gap: 2px; }
+}
+
+/* ---------- informe del sprint: corto, una línea por cosa, poca sangría ---------- */
+.report h2 small { margin-left: 6px; color: var(--muted); font-size: calc(14px * var(--fs)); font-weight: 500; }
+.report .report-lead { margin: 0 0 10px; color: var(--muted); font-size: calc(14px * var(--fs)); }
+.report-block { border-top: 1px solid var(--line); padding: 10px 0; }
+.report-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.report-head h3 { margin: 0; color: var(--faint); font-size: calc(13px * var(--fs)); font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
+.report-head b { color: var(--strong); font-size: calc(14px * var(--fs)); font-variant-numeric: tabular-nums; }
+.report .thin-track { display: block; margin-bottom: 6px; }
+.report-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.report-list li { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 3px 0; font-size: calc(15px * var(--fs)); }
+.report-list li + li { border-top: 1px dashed var(--line); }
+.report-list li > span { flex: 1; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.report-list small { display: block; color: var(--faint); font-size: calc(13px * var(--fs)); }
+.report-check { flex: none; display: grid; place-items: center; border: 0; padding: 2px; color: var(--line-strong); background: none; }
+.report-check:hover { color: var(--ok-strong); }
+.report-check svg { width: 20px; height: 20px; }
+.report-muted { margin: 4px 0 0; color: var(--muted); font-size: calc(14px * var(--fs)); line-height: 1.45; }
+.report-calm { padding: 8px 0 2px; border-top: 1px solid var(--line); }
+.report-focus { display: grid; gap: 2px; border-radius: 10px; padding: 8px 10px; background: var(--soft); }
+.report-focus p { margin: 0; color: var(--text); font-size: calc(15px * var(--fs)); }
+.report-focus small { color: var(--muted); font-size: calc(14px * var(--fs)); line-height: 1.4; }
+.report-focus .report-add { justify-self: start; margin-top: 4px; }
+.report-add, .report-go { flex: none; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px 10px; color: var(--text); background: var(--surface); font-size: calc(13px * var(--fs)); font-weight: 600; white-space: nowrap; }
+.report-add svg, .report-go svg { width: 14px; height: 14px; }
+.report-add:disabled { border-color: transparent; color: var(--ok-strong); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.report-go { border-color: transparent; color: var(--muted); background: none; }
+.report-next { margin: 0; padding-left: 20px; font-size: calc(15px * var(--fs)); line-height: 1.6; }
+.report .review-extra { margin-top: 8px; }
+@media (max-width: 760px) {
+  .modal-card.report { padding: 16px 14px; }
+}
+
+/* ---------- backlog: rutinas adentro, prioridad con palabras, sprint con texto ---------- */
+.prio-select { flex: none; width: auto; min-height: 0; border: 1px solid transparent; border-radius: 999px; padding: 3px 8px; color: var(--faint); background: none; font-size: calc(13px * var(--fs)); font-weight: 600; cursor: pointer; }
+.prio-select:hover, .prio-select:focus { border-color: var(--line-strong); color: var(--text); }
+.prio-select.prio-alta { border-color: color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); }
+.prio-select.prio-baja { color: var(--muted); }
+.sprint-pill { flex: none; display: inline-flex; align-items: center; gap: 3px; border: 1px dashed var(--line-strong); border-radius: 999px; padding: 3px 9px; color: var(--muted); background: none; font-size: calc(13px * var(--fs)); font-weight: 600; white-space: nowrap; }
+.sprint-pill svg { width: 13px; height: 13px; }
+.sprint-pill:hover { border-style: solid; color: var(--text); }
+.sprint-pill.sprint-on { border: 1px solid transparent; color: var(--on-accent); background: var(--accent); }
+.row-repeat { flex: none; display: grid; place-items: center; width: 32px; color: var(--accent-strong); }
+.row-repeat svg { width: 16px; height: 16px; }
+.routine-row.is-later { opacity: .6; }
+.routine-row .routine-done { color: var(--ok-strong); }
+.backlog-sub { display: flex; align-items: center; gap: 6px; padding: 10px 4px 4px; color: var(--faint); font-size: calc(13px * var(--fs)); font-weight: 600; }
+.prio-seg { width: max-content; }
+@media (max-width: 760px) {
+  /* Backlog en el celular: el texto ocupa la fila y los botones bajan a otro renglón. */
+  .backlog-group .day-head { flex-wrap: wrap; }
+  .backlog-group .day-head > span { flex: 1 1 100%; order: 3; white-space: normal; }
+  .backlog-group .task-row { flex-wrap: wrap; row-gap: 4px; }
+  .backlog-group .task-row .task-info { flex: 1 1 0; }
+  .backlog-group .task-row:not(.routine-row) .row-actions { flex: 1 1 100%; justify-content: flex-end; gap: 4px; }
+}
+body:has(.modal-backdrop) .bottom-nav { display: none; }

@@ -1,12 +1,12 @@
 'use client'
 
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { CalendarDays, CalendarPlus, Check, ChevronsDown, Flag, List, Pencil, Play, Plus, Repeat, Search, StickyNote, Trash2, Undo2, X, Rocket } from 'lucide-react'
-import { PERSONAL, PERSONAL_FILTER, canBill, dateKey, fmtHours, fmtMoney, parseTags, uid, type Client, type PlanItem, type Project, type Routine, type Task } from '@/lib/game'
+import { CalendarDays, CalendarPlus, Check, List, Pencil, Play, Plus, Repeat, Search, StickyNote, Trash2, Undo2, X } from 'lucide-react'
+import { PERSONAL, PERSONAL_FILTER, canBill, dateKey, fmtHours, fmtMoney, parseTags, uid, type Client, type PlanItem, type Priority, type Project, type Routine, type Task } from '@/lib/game'
 import { CalendarView } from './calendar-view'
 import { ExportMenu } from './export-menu'
 import { MultiFilter } from './multi-filter'
-import { PRIORITY_LABEL, WIP_TODAY, dueLabel, fmtMinutes, nextPriority, prioritized, todayList } from '@/lib/plan'
+import { WIP_TODAY, dueLabel, fmtMinutes, prioritized, todayList } from '@/lib/plan'
 import { ProjectPicker } from './project-picker'
 import { TaskRow } from './task-row'
 
@@ -18,8 +18,13 @@ const DAYS_PAGE = 14
 const WEEKDAYS_ONLY = [1, 2, 3, 4, 5]
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
 
-type RoutineDraft = { id?: string; text: string; projectId: string | null; days: number[]; tags: string }
-type PlanDraft = { item: PlanItem; text: string; projectId: string | null; note: string; due: string; forToday: boolean; minutes: string }
+// Una tarea del backlog y una rutina se cargan con el mismo formulario: la rutina es una tarea que se repite.
+// `fromPlan` / `fromRoutine`: la tarea era de la otra clase y al guardar se pasa (se borra la de antes).
+type RoutineDraft = { id?: string; text: string; projectId: string | null; days: number[]; tags: string; fromPlan?: string }
+type PlanDraft = { item: PlanItem; text: string; projectId: string | null; note: string; due: string; forToday: boolean; minutes: string; priority?: Priority; fromRoutine?: string }
+
+const PRIORITIES: { id: Priority | 'normal'; label: string }[] = [{ id: 'alta', label: 'Alta' }, { id: 'normal', label: 'Normal' }, { id: 'baja', label: 'Baja' }]
+const withPriority = (i: PlanItem, priority?: Priority | 'normal'): PlanItem => { const { priority: _old, ...rest } = i; return priority && priority !== 'normal' ? { ...rest, priority } : rest }
 
 function daysLabel(days: number[]) {
   if (days.length === 7) return 'Todos los días'
@@ -173,6 +178,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
     const data = { text, projectId: routineDraft.projectId, days: [...routineDraft.days].sort(), tags: parseTags(routineDraft.tags) }
     if (routineDraft.id) setRoutines((cur) => cur.map((x) => (x.id === routineDraft.id ? { ...x, ...data } : x)))
     else setRoutines((cur) => [...cur, { id: uid(), ...data }])
+    if (routineDraft.fromPlan) onRemovePlan(routineDraft.fromPlan)
     setRoutineDraft(null)
   }
 
@@ -186,15 +192,31 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
     const minutes = Math.max(0, Math.min(960, Math.round(Number(planDraft.minutes) || 0)))
     // "Para hoy" marca el día; sin marcar se conserva un día futuro ya elegido y, si no, vuelve al backlog.
     const date = planDraft.forToday ? today : rest.date > today ? rest.date : ''
-    const item: PlanItem = { ...rest, text, projectId: planDraft.projectId, date, hours: minutes / 60, ...(note ? { note } : {}), ...(planDraft.due ? { due: planDraft.due } : {}) }
+    const item = withPriority({ ...rest, text, projectId: planDraft.projectId, date, hours: minutes / 60, ...(note ? { note } : {}), ...(planDraft.due ? { due: planDraft.due } : {}) }, planDraft.priority)
     onUpdatePlan(item)
+    if (planDraft.fromRoutine) setRoutines((cur) => cur.filter((y) => y.id !== planDraft.fromRoutine))
     setPlanDraft(null)
     return item
   }
 
   function openPlan(i: PlanItem) {
-    setPlanDraft({ item: i, text: i.text, projectId: i.projectId, note: i.note ?? '', due: i.due ?? '', forToday: !!i.date && i.date <= today, minutes: i.hours > 0 ? String(Math.round(i.hours * 60)) : '' })
+    setPlanDraft({ item: i, text: i.text, projectId: i.projectId, note: i.note ?? '', due: i.due ?? '', forToday: !!i.date && i.date <= today, minutes: i.hours > 0 ? String(Math.round(i.hours * 60)) : '', priority: i.priority })
     setPlanError('')
+  }
+
+  function openRoutine(x: Routine) {
+    setRoutineDraft({ id: x.id, text: x.text, projectId: x.projectId, days: x.days, tags: x.tags.join(', ') })
+    setRoutineError('')
+  }
+
+  /** "Se repite": pasa el formulario de tarea a rutina y al revés, con lo que ya escribiste. */
+  function toRoutine(d: PlanDraft) {
+    setRoutineDraft({ text: d.text, projectId: d.projectId, days: WEEKDAYS_ONLY, tags: '', ...(backlog.some((x) => x.id === d.item.id) ? { fromPlan: d.item.id } : {}) })
+    setPlanDraft(null); setRoutineError('')
+  }
+  function toPlan(d: RoutineDraft) {
+    setPlanDraft({ item: { id: uid(), date: '', text: '', projectId: null, hours: 0, done: false }, text: d.text, projectId: d.projectId, note: '', due: '', forToday: false, minutes: '', ...(d.id ? { fromRoutine: d.id } : {}) })
+    setRoutineDraft(null); setPlanError('')
   }
 
   /** Tarea nueva del backlog: se crea al guardar. */
@@ -213,6 +235,28 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
   const doneToday = new Set(tasks.filter((t) => t.date === today && t.routineId).map((t) => t.routineId))
   const filterTitle = ['Tareas', clientIds.map((id) => (id === 'personal' ? PERSONAL : clients.find((c) => c.id === id)?.name)).filter(Boolean).join(' + '), projects.find((p) => p.id === projectId)?.name].filter(Boolean).join(' · ')
 
+  // Las rutinas viven en el backlog: arriba las que tocan hoy y faltan; abajo, apagadas, las de otros días o ya hechas.
+  const routinesDue = routines.filter((x) => x.days.includes(weekday) && !doneToday.has(x.id))
+  const routinesLater = routines.filter((x) => !routinesDue.includes(x))
+  const routineRow = (x: Routine) => {
+    const p = projects.find((y) => y.id === x.projectId)
+    const done = doneToday.has(x.id)
+    const due = routinesDue.includes(x)
+    return (
+      <div className={`task-row routine-row ${due ? '' : 'is-later'}`} key={x.id}>
+        <span className="row-repeat" title="Se repite"><Repeat /></span>
+        <button className="task-info" onClick={() => openRoutine(x)} title="Editar">
+          <strong>{x.text}</strong>
+          <span>{done ? <b className="routine-done">Hecha hoy · </b> : due ? <b>Toca hoy · </b> : null}{daysLabel(x.days)} · <i className="dot" style={{ background: p?.color ?? 'var(--faint)' }} /> {p?.name ?? 'Sin proyecto'}</span>
+        </button>
+        <div className="row-actions">
+          <button className="icon-button" onClick={() => onStartRoutine(x)} aria-label={`Empezar “${x.text}”`} title="Empezar"><Play /></button>
+          <button className="icon-button hide-mobile" onClick={() => openRoutine(x)} aria-label={`Editar “${x.text}”`} title="Editar"><Pencil /></button>
+        </div>
+      </div>
+    )
+  }
+
   const allVisibleSelected = ordered.length > 0 && ordered.every((id) => selected.has(id))
   const selTasks = tasks.filter((t) => selected.has(t.id))
   const selSeconds = selTasks.reduce((s, t) => s + t.seconds, 0)
@@ -221,44 +265,17 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
     <section className="view">
       {top}
 
-      <div className="day-group routines-group">
-        <div className="day-head"><strong><Repeat className="inline-icon" /> Rutinas</strong><button className="text-button" onClick={() => { setRoutineDraft({ text: '', projectId: null, days: WEEKDAYS_ONLY, tags: '' }); setRoutineError('') }}><Plus /> Nueva rutina</button></div>
-        {routines.length === 0 ? (
-          <p className="muted-line routines-empty">Tareas que se repiten, como “Mandar 5 solicitudes a reclutadores en LinkedIn”. Los días que tocan aparecen solas en la caja del timer, sin escribirlas.</p>
-        ) : (
-          <div className="task-list">
-            {routines.map((x) => {
-              const p = projects.find((y) => y.id === x.projectId)
-              const todays = x.days.includes(weekday)
-              const done = doneToday.has(x.id)
-              return (
-                <div className="task-row" key={x.id}>
-                  <button className="task-info" onClick={() => { setRoutineDraft({ id: x.id, text: x.text, projectId: x.projectId, days: x.days, tags: x.tags.join(', ') }); setRoutineError('') }} title="Editar rutina">
-                    <strong>{x.text}</strong>
-                    <span><i className="dot" style={{ background: p?.color ?? 'var(--faint)' }} /> {p?.name ?? 'Elegí un proyecto'} · {daysLabel(x.days)}</span>
-                  </button>
-                  <span className={`routine-state ${done ? 'routine-done' : ''}`}>{done ? <><Check /> Hecha hoy</> : todays ? 'Toca hoy' : 'Hoy no toca'}</span>
-                  <div className="row-actions">
-                    <button className="icon-button" onClick={() => onStartRoutine(x)} aria-label={`Empezar “${x.text}”`} title="Empezar"><Play /></button>
-                    <button className="icon-button hide-mobile" onClick={() => { setRoutineDraft({ id: x.id, text: x.text, projectId: x.projectId, days: x.days, tags: x.tags.join(', ') }); setRoutineError('') }} aria-label={`Editar “${x.text}”`} title="Editar"><Pencil /></button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
-
       <div className="day-group backlog-group">
-        <div className="day-head"><strong>Backlog</strong><span>{backlog.length} {backlog.length === 1 ? 'pendiente' : 'pendientes'}{todayCount > WIP_TODAY ? ` · ${todayCount} para hoy (conviene ${WIP_TODAY})` : ''}</span><button className="text-button" onClick={newPlan}><Plus /> Nueva tarea</button></div>
-        {backlog.length === 0 && <p className="empty-list">Backlog vacío. Anotá lo que tenés que hacer acá o con la tecla N desde Inicio.</p>}
+        <div className="day-head"><strong>Backlog</strong><span>{backlog.length} {backlog.length === 1 ? 'pendiente' : 'pendientes'}{routines.length ? ` · ${routines.length} que se repite${routines.length === 1 ? '' : 'n'}` : ''}{todayCount > WIP_TODAY ? ` · ${todayCount} para hoy (conviene ${WIP_TODAY})` : ''}</span><button className="text-button" onClick={newPlan}><Plus /> Nueva tarea</button></div>
+        {backlog.length + routines.length === 0 && <p className="empty-list">Backlog vacío. Anotá lo que tenés que hacer; si algo se repite (todos los lunes, de lunes a viernes), marcá “Se repite”.</p>}
         <div className="task-list">
+          {routinesDue.map((x) => routineRow(x))}
           {prioritized(backlog, today).map((i) => {
             const p = projects.find((x) => x.id === i.projectId)
             const forToday = !!i.date && i.date <= today
+            const inSprint = !!sprint && i.sprint === sprint
             return (
               <div className="task-row" key={i.id}>
-                <button className={`icon-button prio-button prio-${i.priority ?? 'normal'}`} onClick={() => { const priority = nextPriority(i.priority); const { priority: _old, ...rest } = i; onUpdatePlan(priority ? { ...rest, priority } : rest) }} aria-label={`${PRIORITY_LABEL[i.priority ?? 'normal']}: tocá para cambiarla`} title={`${PRIORITY_LABEL[i.priority ?? 'normal']} · tocá para cambiarla`}>{i.priority === 'baja' ? <ChevronsDown /> : <Flag />}</button>
                 <button className="icon-button row-check" onClick={() => onDonePlan(i)} aria-label={`Marcar “${i.text}” como hecha`} title="Hecha, sin cronometrar"><Check /></button>
                 <button className="task-info" onClick={() => openPlan(i)} title="Editar">
                   <strong>{i.text}</strong>
@@ -266,15 +283,19 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
                   {i.note && <em className="task-note" title={i.note}><StickyNote /> {i.note}</em>}
                 </button>
                 <div className="row-actions">
-                  {sprint && onToggleSprint && <button className={`icon-button sprint-toggle ${i.sprint === sprint ? 'sprint-on' : ''}`} onClick={() => onToggleSprint(i)} aria-pressed={i.sprint === sprint} aria-label={i.sprint === sprint ? `Sacar “${i.text}” del sprint` : `Meter “${i.text}” en el sprint`} title={i.sprint === sprint ? 'En el sprint · tocá para sacarla' : 'Meter en el sprint'}><Rocket /></button>}
+                  <select className={`prio-select prio-${i.priority ?? 'normal'}`} value={i.priority ?? 'normal'} onChange={(e) => onUpdatePlan(withPriority(i, e.target.value as Priority | 'normal'))} aria-label={`Prioridad de “${i.text}”`} title="Prioridad: lo alto va primero en el backlog y en el sprint">
+                    {PRIORITIES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  </select>
+                  {sprint && onToggleSprint && <button className={`sprint-pill ${inSprint ? 'sprint-on' : ''}`} onClick={() => onToggleSprint(i)} aria-pressed={inSprint} title={inSprint ? 'Está en el sprint de esta semana · tocá para sacarla' : 'Meterla en el sprint de esta semana'}>{inSprint ? <><Check /> Sprint</> : <><Plus /> Sprint</>}</button>}
                   <button className="icon-button" onClick={() => onSetPlanToday(i, !forToday)} aria-label={forToday ? `Sacar “${i.text}” de hoy` : `Pasar “${i.text}” a hoy`} title={forToday ? 'Sacar de hoy' : 'Pasar a hoy'}>{forToday ? <Undo2 /> : <CalendarPlus />}</button>
-                  <button className="icon-button hide-mobile" onClick={() => openPlan(i)} aria-label={`Editar “${i.text}”`} title="Editar"><Pencil /></button>
                   <button className="icon-button" onClick={() => onStartPlan(i)} aria-label={`Empezar “${i.text}”`} title="Empezar"><Play /></button>
-                  <button className="icon-button danger" onClick={() => onRemovePlan(i.id)} aria-label={`Quitar “${i.text}”`} title="Quitar"><Trash2 /></button>
+                  <button className="icon-button danger hide-mobile" onClick={() => onRemovePlan(i.id)} aria-label={`Quitar “${i.text}”`} title="Quitar"><Trash2 /></button>
                 </div>
               </div>
             )
           })}
+          {routinesLater.length > 0 && <div className="backlog-sub"><Repeat className="inline-icon" /> Se repiten otro día</div>}
+          {routinesLater.map((x) => routineRow(x))}
         </div>
       </div>
 
@@ -342,10 +363,12 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
         <div className="modal-backdrop" onClick={() => setPlanDraft(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <button className="modal-close" onClick={() => setPlanDraft(null)} aria-label="Cerrar"><X /></button>
-            <h2>{backlog.some((x) => x.id === planDraft.item.id) ? 'Tarea del backlog' : 'Nueva tarea en el backlog'}</h2>
+            <h2>{backlog.some((x) => x.id === planDraft.item.id) || planDraft.fromRoutine ? 'Editar tarea' : 'Nueva tarea'}</h2>
             <div className="form-grid">
               <label>Tarea<input autoFocus value={planDraft.text} onChange={(e) => setPlanDraft({ ...planDraft, text: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && savePlan()} maxLength={140} /></label>
               <div className="field"><span>Proyecto</span><ProjectPicker projects={projects} clients={clients} value={planDraft.projectId} onChange={(id) => setPlanDraft({ ...planDraft, projectId: id })} onCreateProject={onCreateProject} /></div>
+              <div className="field"><span>Prioridad</span><div className="segmented small prio-seg" role="radiogroup" aria-label="Prioridad">{PRIORITIES.map((o) => <button type="button" key={o.id} role="radio" aria-checked={(planDraft.priority ?? 'normal') === o.id} className={(planDraft.priority ?? 'normal') === o.id ? 'seg-on' : ''} onClick={() => setPlanDraft({ ...planDraft, priority: o.id === 'normal' ? undefined : o.id })}>{o.label}</button>)}</div></div>
+              <label className="check-line"><input type="checkbox" checked={false} onChange={() => toRoutine(planDraft)} /> Se repite</label>
               <label>Fecha límite<span className="due-field"><input type="date" value={planDraft.due} onChange={(e) => setPlanDraft({ ...planDraft, due: e.target.value })} />{planDraft.due && <button type="button" className="text-button" onClick={() => setPlanDraft({ ...planDraft, due: '' })}>Quitar</button>}</span></label>
               <label>Estimación (min)<input type="number" min={0} max={960} step={5} value={planDraft.minutes} onChange={(e) => setPlanDraft({ ...planDraft, minutes: e.target.value })} placeholder="Opcional" /></label>
               <label className="check-line"><input type="checkbox" checked={planDraft.forToday} onChange={(e) => setPlanDraft({ ...planDraft, forToday: e.target.checked })} /> Hacerla hoy</label>
@@ -353,7 +376,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
             </div>
             {planError && <p className="form-error">{planError}</p>}
             <div className="modal-actions">
-              <button className="ghost-button danger-text" onClick={() => { onRemovePlan(planDraft.item.id); setPlanDraft(null) }}>Borrar</button>
+              {backlog.some((x) => x.id === planDraft.item.id) && <button className="ghost-button danger-text" onClick={() => { onRemovePlan(planDraft.item.id); setPlanDraft(null) }}>Borrar</button>}
               <button className="ghost-button" onClick={() => setPlanDraft(null)}>Cancelar</button>
               <button className="ghost-button" onClick={() => { const item = savePlan(); if (item) onStartPlan(item) }}><Play /> Empezar</button>
               <button className="primary-button" onClick={() => savePlan()}><Check /> Guardar</button>
@@ -366,11 +389,12 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
         <div className="modal-backdrop" onClick={() => setRoutineDraft(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <button className="modal-close" onClick={() => setRoutineDraft(null)} aria-label="Cerrar"><X /></button>
-            <h2>{routineDraft.id ? 'Editar rutina' : 'Nueva rutina'}</h2>
-            <p>Los días que elijas aparece sola en la caja del timer, en “Rutinas de hoy”, hasta que la registres. Así no la tenés que escribir.</p>
+            <h2>{routineDraft.id || routineDraft.fromPlan ? 'Editar tarea' : 'Nueva tarea'}</h2>
+            <p>Se repite: los días que elijas aparece arriba del backlog y en la caja del timer, hasta que la registres.</p>
             <div className="form-grid">
               <label>Tarea<input autoFocus value={routineDraft.text} onChange={(e) => setRoutineDraft({ ...routineDraft, text: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && saveRoutine()} maxLength={140} placeholder="Mandar 5 solicitudes a reclutadores en LinkedIn" /></label>
               <div className="field"><span>Proyecto</span><ProjectPicker projects={projects} clients={clients} value={routineDraft.projectId} onChange={(id) => setRoutineDraft({ ...routineDraft, projectId: id })} onCreateProject={onCreateProject} /></div>
+              <label className="check-line"><input type="checkbox" checked onChange={() => toPlan(routineDraft)} /> Se repite</label>
               <div className="field"><span>Días</span>
                 <div className="day-picker">{WEEK.map((w) => {
                   const on = routineDraft.days.includes(w.day)
@@ -384,7 +408,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
             <div className="modal-actions">
               {routineDraft.id && <button className="ghost-button danger-text" onClick={() => removeRoutine(routines.find((x) => x.id === routineDraft.id)!)}>Borrar</button>}
               <button className="ghost-button" onClick={() => setRoutineDraft(null)}>Cancelar</button>
-              <button className="primary-button" onClick={saveRoutine}>Guardar rutina</button>
+              <button className="primary-button" onClick={saveRoutine}><Check /> Guardar</button>
             </div>
           </div>
         </div>

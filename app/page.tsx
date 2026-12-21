@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ChevronDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, Cloud, CloudOff, Check, Copy, DollarSign, Flame, Gamepad2, History, Home, Landmark, Newspaper, ListChecks, Megaphone, Menu, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X, Crosshair, Rocket } from 'lucide-react'
+import { ArrowDown, ChevronDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, Cloud, CloudOff, Check, Copy, DollarSign, Flame, Gamepad2, History, Home, Landmark, Newspaper, ListChecks, Megaphone, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -43,13 +43,13 @@ import {
   DEFAULT_SETTINGS,
 } from '@/lib/game'
 import { incomeHealth } from '@/lib/health'
-import { STAGES, currentConstraint } from '@/lib/constraint'
+import { currentConstraint } from '@/lib/constraint'
 import { yearProgress } from '@/lib/progress'
 import { GoalPanel } from '@/components/tracker/goal-panel'
 import { radarRanking, staleContacts, troubledPlatforms } from '@/lib/radar'
 import { ideaFromSignal } from '@/lib/content'
 import { parseCapture } from '@/lib/capture'
-import { reviewDue, weeklyReview, WEEKDAYS as REVIEW_DAYS, type StepAction } from '@/lib/review'
+import { reviewDue, weeklyReview, type StepAction } from '@/lib/review'
 import { ReviewModal } from '@/components/tracker/review-modal'
 import { ActivityGrid } from '@/components/tracker/activity-grid'
 import { ClientsView } from '@/components/tracker/clients-view'
@@ -67,10 +67,10 @@ import { StatsView } from '@/components/tracker/stats-view'
 import { TaskRow } from '@/components/tracker/task-row'
 import { TasksView, dayLabel } from '@/components/tracker/tasks-view'
 import { STATUS_LABEL, SyncModal } from '@/components/tracker/sync-modal'
-import { NAV, NAV_ITEMS, SideNav, isGroup, navLabel } from '@/components/tracker/side-nav'
+import { BottomNav, GroupSwitch, SideNav } from '@/components/tracker/side-nav'
 import { ProgressPanel } from '@/components/tracker/progress-panel'
 import { SprintPanel } from '@/components/tracker/sprint-panel'
-import { commitSprint, proposeSprint, sprintId, sprintItems, toggleSprint } from '@/lib/sprint'
+import { commitSprint, fillSprint, prevSprintId, proposeSprint, sprintId, sprintItems, toggleSprint } from '@/lib/sprint'
 import { useGitSync } from '@/lib/use-sync'
 import { playChime, playChestFound, playCoins, unlockAudio } from '@/lib/sound'
 import { EMPTY_LOOT, GEM_RULES, PROTECTOR_COST, addReview, buyProtector, migrateLoot, milestoneMarks, settleDays, summarize, weekStart, type LootState } from '@/lib/loot'
@@ -409,6 +409,14 @@ export default function Page() {
   const reviewSteps = useMemo(() => weeklyReview({ health, clients, projects, payments, plan, contacts, signals, settings, today: today || dateKey() }), [health, clients, projects, payments, plan, contacts, signals, settings, today])
   const reviewIsDue = !!today && reviewDue(lastReview, today, settings.reviewDay)
   const reviewPending = reviewSteps.reduce((n, s) => n + s.count, 0)
+  // El informe muestra el sprint que termina si toca la revisión (y no lo cerraste todavía), si no el que está en curso.
+  const reviewSprint = useMemo(() => {
+    const prev = prevSprintId(currentSprint)
+    const showPrev = reviewIsDue && plan.some((i) => i.sprint === prev)
+    const id = showPrev ? prev : currentSprint
+    return { id, ...sprintItems(plan, id, today || dateKey()) }
+  }, [plan, currentSprint, reviewIsDue, today])
+  const nextSprint = useMemo(() => (reviewIsDue || !plan.some((i) => i.sprint === currentSprint && !i.done) ? fillSprint(plan, currentSprint, today || dateKey()) : []), [plan, currentSprint, reviewIsDue, today])
   function goFromReview(where: StepAction) {
     setReviewOpen(false)
     if (where === 'semaforo' || where === 'radar' || where === 'postulaciones') { setClientsLayout((cur) => ({ layout: where === 'semaforo' ? 'clientes' : where, n: (cur?.n ?? 0) + 1 })); setActiveTab('Plataformas') }
@@ -763,8 +771,6 @@ export default function Page() {
     }
     return out
   })()
-  const weekWorked = stats.weekSeconds + elapsed
-  const weekAvg = weekWorked / Math.max(1, stats.weekDays + (elapsed > 0 && !stats.week.find((d) => d.isToday)?.secs ? 1 : 0))
   const workedToday = stats.todaySeconds + elapsed > 0
   const streak = stats.streak + (elapsed > 0 && stats.todaySeconds === 0 ? 1 : 0)
   // Meta de horas por día = tus horas por semana ÷ 5 (0 = sin meta: no sale esa misión).
@@ -853,27 +859,20 @@ export default function Page() {
   const nextMark = marks.find((m) => m.value > monthLive)
   const monthName = today ? MONTHS[Number(today.slice(5, 7)) - 1] : ''
 
-  const [navOpen, setNavOpen] = useState(false)
-  const navRef = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     const close = (e: MouseEvent | KeyboardEvent) => { const el = moreRef.current; if (el?.open && (e instanceof KeyboardEvent ? e.key === 'Escape' : !el.contains(e.target as Node))) el.removeAttribute('open') }
     document.addEventListener('mousedown', close); document.addEventListener('keydown', close)
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
   }, [])
-  useEffect(() => {
-    if (!navOpen) return
-    const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !navRef.current?.contains(e.target as Node)) setNavOpen(false) }
-    document.addEventListener('mousedown', close); document.addEventListener('keydown', close)
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
-  }, [navOpen])
 
   // Un solo aviso en Inicio: la revisión semanal. Adentro están el semáforo, la gente y el radar, postulaciones, pagos y backlog.
   // El punto toma el color del semáforo; el número es lo que pide atención en todos los pasos.
   const hasBusiness = contacts.length + signals.length + clients.length + plan.length > 0
-  const alertChips = hasBusiness && (reviewIsDue || reviewPending > 0) ? (
-    <button className={`alert-chip chip-${health.level}`} onClick={() => setReviewOpen(true)} title={[health.level !== 'ok' ? health.headline : '', 'Semáforo, gente, mercado, postulaciones, pagos y backlog'].filter(Boolean).join(' · ')}>
-      <i className="health-dot" /> {reviewIsDue ? 'Toca la revisión del sprint' : 'Revisión del sprint'}{reviewPending > 0 ? ` · ${reviewPending}` : ''}
+  const sprintTotal = sprintNow.open.length + sprintNow.done.length
+  const alertChips = hasBusiness ? (
+    <button className={`alert-chip chip-${health.level}`} onClick={() => setReviewOpen(true)} title={[health.level !== 'ok' ? health.headline : '', 'Tu sprint: avance, foco y lo que pide atención'].filter(Boolean).join(' · ')}>
+      <i className="health-dot" /> {reviewIsDue ? 'Toca la revisión del sprint' : sprintTotal ? `Sprint · ${sprintNow.done.length} de ${sprintTotal}` : 'Revisión del sprint'}{reviewPending > 0 ? ` · ${reviewPending}` : ''}
     </button>
   ) : null
 
@@ -887,14 +886,6 @@ export default function Page() {
       <div className="main-col">
       <header className="topbar">
         <div className="brand topbar-brand"><div className="brand-mark"><Pickaxe /></div><strong>Tasker CRM</strong></div>
-        <div className="nav-menu" ref={navRef}>
-          <button className={`nav-trigger ${navOpen ? 'nav-open' : ''}`} onClick={() => setNavOpen((o) => !o)} aria-expanded={navOpen} aria-haspopup="menu" aria-label="Menú de secciones"><Menu /><span>{navLabel(activeTab)}</span></button>
-          {navOpen && <nav className="nav-panel" aria-label="Secciones" role="menu">
-            {NAV.map((e) => isGroup(e)
-              ? <div key={e.group} className="nav-panel-group"><small>{e.group}</small>{e.items.map(({ id, label, icon: Icon }) => <button key={id} role="menuitem" className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); setNavOpen(false) }}><Icon />{label}</button>)}</div>
-              : <button key={e.id} role="menuitem" className={activeTab === e.id ? 'nav-active' : ''} onClick={() => { setActiveTab(e.id); if (e.id === 'Wiki') setWikiFocus(null); setNavOpen(false) }}><e.icon />{e.label}</button>)}
-          </nav>}
-        </div>
         {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} summary={lootSummary} onBuy={buyProtectorNow} />}
         <div className="header-actions">
           <button className="sync-button" onClick={toggleTheme} title={theme === 'dark' ? 'Pasar al tema claro' : 'Pasar al tema oscuro'} aria-label={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>{theme === 'dark' ? <Sun /> : <Moon />}</button>
@@ -906,6 +897,7 @@ export default function Page() {
       </header>
 
       <div className="content-wrap">
+        <GroupSwitch active={activeTab} onGo={setActiveTab} />
         {activeTab === 'Inicio' && <div className="home">
           {showSetup && (
             <section className="setup-card" aria-label="Primer paso">
@@ -931,36 +923,11 @@ export default function Page() {
             {loaded && <div className="alert-chips">{alertChips}</div>}</section>
 
           {running && <button className="now-strip" onClick={() => setActiveTab('Tareas')} title="Ir al timer"><i className="now-dot" /><span>{draft.name.trim() || (draft.ref ? `Task ${shortRef(draft.ref)}` : 'Tarea en curso')}</span><b>{fmtClock(shown)}</b><small>Ir al timer →</small></button>}
-          {loaded && today && hasBusiness && <section className={`panel constraint-card ${constraint ? `chip-${constraint.signal.level}` : 'chip-ok'}`} aria-label="Dónde poner el foco">
-            <div className="card-label"><span><Crosshair className="inline-icon" /> Dónde poner el foco</span>{constraint && constraint.more > 0 && <button className="text-button" onClick={() => setReviewOpen(true)}>{constraint.more} alerta{constraint.more === 1 ? '' : 's'} más</button>}</div>
-            {constraint ? <>
-              <p className="constraint-stage"><b>{STAGES[constraint.stage].label}</b> · {constraint.signal.title}</p>
-              <p className="constraint-detail">{constraint.signal.detail}</p>
-              <div className="constraint-actions">
-                {constraint.signal.todo && (plan.some((x) => !x.done && x.text === constraint.signal.todo)
-                  ? <span className="muted-line"><Check className="inline-icon" /> Ya está en el backlog</span>
-                  : <button className="ghost-button" onClick={() => { upsertPlan({ id: uid(), date: '', text: constraint.signal.todo!, projectId: null, hours: 0, done: false, priority: 'alta', sprint: currentSprint }); toast('Al sprint', constraint.signal.todo!) }}><Rocket /> {constraint.signal.todo}</button>)}
-                <button className="text-button" onClick={() => goFromReview(constraint.stage === 'cobro' ? 'pagos' : constraint.stage === 'tiempo' ? 'tareas' : 'semaforo')}>Ver →</button>
-              </div>
-            </> : <p className="constraint-detail">Nada frena tus ingresos ahora: tus plataformas tienen trabajo, la tarifa está bien y te pagan. Usá el tiempo en lo que más paga.</p>}
-          </section>}
           {loaded && today && <GameCard today={today} hourRate={effectiveRate(projects, tasks, payments, today, 90)} monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} summary={lootSummary} onDefineGoal={() => setGoalEdit(true)} />}
           {loaded && today && <ProgressPanel progress={progress} today={today} onEditGoal={() => setGoalEdit(true)} />}
           <div className="today-block">
           <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} onOpenBacklog={() => setActiveTab('Tareas')} sprint={sprintNow.open.length + sprintNow.done.length > 0 ? { done: sprintNow.done.length, total: sprintNow.open.length + sprintNow.done.length } : undefined} />
           </div>
-          <section className="workspace-grid single">
-            <article className="panel">
-              <div className="panel-heading"><h3>Esta semana</h3><span className="panel-links"><button className="text-button" onClick={() => setReviewOpen(true)} title={lastReview ? `Última: ${lastReview} · toca los ${REVIEW_DAYS[settings.reviewDay]}` : 'Todavía no hiciste ninguna'}>Revisión del sprint</button></span></div>
-              <div className="mini-chart">
-                {stats.week.map((d) => {
-                  const secs = d.secs + (d.isToday ? elapsed : 0)
-                  return <div key={d.key} className={`mini-col ${d.isToday ? 'is-today' : ''}`} title={fmtHours(secs)}><div className="mini-bar-area"><div className="mini-bar" style={{ height: `${(secs / stats.weekMax) * 100}%` }} /></div><span>{d.letter}</span></div>
-                })}
-              </div>
-              <div className="card-foot"><span>Promedio <b>{fmtHours(weekAvg)}</b> por día trabajado</span><span>{fmtHours(weekWorked)} en total</span></div>
-            </article>
-          </section>
         </div>}
 
         {activeTab === 'Tareas' && <TasksView top={<>
@@ -1033,6 +1000,7 @@ export default function Page() {
         {activeTab === 'Plataformas' && <ClientsView wiki={wiki} onOpenNote={openNote} onNewNote={newNoteFor} health={health} settings={settings} setSettings={setSettings} onAddPlan={upsertPlan} contacts={contacts} signals={signals} setContacts={setContacts} setSignals={setSignals} radarAlerts={radarAlerts} onNewGuide={(tag, title) => { const n = buildNote({ title, tags: [tag] }); setWiki((cur) => [n, ...cur]); openNote(n.id, true) }} layoutRequest={clientsLayout} clients={clients} projects={projects} tasks={tasks} payments={payments} setClients={setClients} setProjects={setProjects} setTasks={setTasks} setPayments={setPaymentsMine} />}
       </div>
       </div>
+      <BottomNav active={activeTab} onGo={(id) => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null); window.scrollTo(0, 0) }} />
 
 
 
@@ -1064,13 +1032,11 @@ export default function Page() {
       {goalEdit && today && <GoalPanel editOnly onClose={() => setGoalEdit(false)} goal={goal} setGoal={setGoal} tasks={tasks} payments={payments} today={today} hourRate={effectiveRate(projects, tasks, payments, today, 90)} />}
       {focusOpen && <FocusModal focus={focus} extVersion={extVersion} blocking={blocking} onSave={(f) => { setFocus(f); setFocusOpen(false) }} onClose={() => setFocusOpen(false)} />}
 
-      {reviewOpen && <ReviewModal steps={reviewSteps} reviewDay={settings.reviewDay} setReviewDay={(d) => setSettings({ ...settings, reviewDay: d })} onTodo={(text) => upsertPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false })} onGo={goFromReview} onClose={() => setReviewOpen(false)} onFinish={({ todos }) => { const gem = !loot.reviews.some((r) => weekStart(r) === weekStart(today)); setLastReview(today); setLoot((cur) => addReview(cur, today)); setReviewOpen(false)
-        // El sprint nuevo se arma solo con lo que vence y lo más prioritario (si ya lo armaste, no se toca).
-        const sid = sprintId(today, settings.reviewDay)
-        const fresh = !plan.some((i) => i.sprint === sid)
-        const picked = fresh ? proposeSprint(plan, sid, today) : []
-        if (picked.length) setPlan((cur) => commitSprint(cur, sid, picked.map((i) => i.id)))
-        toast('Revisión del sprint lista', [todos ? `${todos} tarea${todos === 1 ? '' : 's'} al backlog` : '', picked.length ? `sprint nuevo con ${picked.length}` : 'Hasta la semana que viene', gem ? `+${GEM_RULES.review} gemas` : ''].filter(Boolean).join(' · ')) }} />}
+      {reviewOpen && <ReviewModal sprint={reviewSprint} due={reviewIsDue} next={nextSprint} constraint={constraint} steps={reviewSteps} reviewDay={settings.reviewDay} setReviewDay={(d) => setSettings({ ...settings, reviewDay: d })} onTodo={(text) => upsertPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false, sprint: currentSprint })} onDone={donePlan} onGo={goFromReview} onClose={() => setReviewOpen(false)} onFinish={({ todos }) => { const gem = !loot.reviews.some((r) => weekStart(r) === weekStart(today)); setLastReview(today); setLoot((cur) => addReview(cur, today)); setReviewOpen(false)
+        // Al cerrar el sprint (o si no había uno), el nuevo se arma solo: lo que ya metiste más lo que vence y lo más prioritario.
+        const ids = nextSprint.map((i) => i.id)
+        if (ids.length) setPlan((cur) => commitSprint(cur, currentSprint, ids))
+        toast('Revisión del sprint lista', [todos ? `${todos} tarea${todos === 1 ? '' : 's'} al sprint` : '', ids.length ? `sprint con ${ids.length}` : 'Hasta la semana que viene', gem ? `+${GEM_RULES.review} gemas` : ''].filter(Boolean).join(' · ')) }} />}
       {syncOpen && <SyncModal cfg={sync.cfg} status={sync.status} message={sync.message} lastSync={sync.lastSync} onConnect={sync.connect} onDisconnect={sync.disconnect} onSyncNow={sync.syncNow} onClose={() => setSyncOpen(false)} data={data} lastBackup={lastBackup} onBackup={() => { markBackup(); setLastBackup(Date.now()) }} onRestore={(raw) => { const d = parseBackup(raw); if (typeof d === 'string') return d; applyData(d); markBackup(); setLastBackup(Date.now()); return '' }} />}
 
       <DropFx fx={fx} soundOn={soundOn} onDone={() => setFx(null)} />
