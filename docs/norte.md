@@ -43,7 +43,8 @@ Cada función tiene que ayudar a contestar al menos una:
 ## Cómo usamos la psicología (diseño de comportamiento)
 
 - **Refuerzo honesto:** las monedas son dólares cobrados. Sin azar, sin cofres, sin recompensas infladas.
-- **Constancia sin castigo:** la racha se protege con gemas. No hay vidas ni pérdidas.
+- **Constancia sin castigo:** la racha se protege con protectores que se compran con gemas (10 💎, hasta 2). No hay vidas ni pérdidas.
+- **Gemas = hábitos, monedas = plata:** las gemas premian registrar, cumplir misiones de calidad, cargar pagos, la revisión semanal y los logros; nunca horas de más. Las monedas (dólares cobrados) no se gastan ni se cambian por gemas.
 - **Progreso visible:** una meta, una barra y un ritmo necesario. Un solo aviso a la vez.
 - **Fricción mínima para lo que importa:** arrancar el timer y anotar algo tiene que tomar un toque.
 - **Mirar hacia adelante una vez por semana:** la revisión semanal convierte alertas en tareas concretas.

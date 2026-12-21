@@ -298,6 +298,7 @@ export type Task = {
   note?: string // memo: indicaciones de la tarea, qué se hizo, para acordarse o exportar
   ref?: string // Task ID de la plataforma (ej. el UUID de Outlier)
   routineId?: string // si salió de una rutina, para saber que ya se hizo hoy
+  plan?: boolean // venía del backlog (cuenta para la misión "Terminá una tarea del backlog")
 }
 
 export type Action = { id: string; text: string; done: boolean }

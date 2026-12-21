@@ -1344,11 +1344,9 @@ button.goal-compact:hover { background: var(--soft); }
 .quest-bar { height: 8px; overflow: hidden; border-radius: 4px; background: var(--soft); }
 .quest-bar i { display: block; height: 100%; border-radius: 4px; background: var(--ok); transition: width .4s; }
 .quest-num { color: var(--muted); font-size: calc(13px * var(--fs)); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.quest-claim { border: 0; border-radius: 8px; padding: 5px 11px; background: var(--ok); color: #fff; box-shadow: 0 3px 0 var(--ok-strong); font-size: calc(13px * var(--fs)); font-weight: 800; animation: claim-pulse 1.6s ease-in-out infinite; }
-.quest-claim:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ok-strong); }
-@keyframes claim-pulse { 50% { filter: brightness(1.12); } }
-.quest-reward { display: grid; place-items: center; min-width: 60px; color: var(--ok); }
-.quest-reward svg { width: 16px; height: 16px; }
+.quest-reward { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; min-width: 50px; color: var(--faint); font-size: calc(14px * var(--fs)); font-weight: 800; }
+.quest-reward.got { color: var(--gem); }
+.quest-reward:not(.got) .gi-gem { filter: grayscale(1); opacity: .5; }
 
 .loot-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .no-lives { display: flex; align-items: center; gap: 8px; margin: 0; border-radius: 10px; padding: 8px 10px; background: color-mix(in srgb, var(--heart) 12%, transparent); color: var(--text); font-size: calc(13.5px * var(--fs)); }
@@ -1413,7 +1411,7 @@ button.goal-compact:hover { background: var(--soft); }
 @keyframes reveal-out { to { opacity: 0; transform: translateY(-12px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .gi-spin, .chest-btn, .chest-big, .quest-claim, .drop-coins > span, .track-chest.next { animation: none; }
+  .gi-spin, .chest-btn, .chest-big, .drop-coins > span, .track-chest.next { animation: none; }
   .drop-mystery, .drop-mystery.miss { animation: none; }
 }
 
@@ -1548,8 +1546,13 @@ button.goal-compact:hover { background: var(--soft); }
 .gi { flex: none; display: inline-block; vertical-align: middle; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
 .gi-coin .gi-fill, .gi-bag .gi-fill { fill: var(--gold); stroke: var(--gold-ink); }
 .gi-coin .gi-line, .gi-bag .gi-line { fill: none; stroke: var(--gold-ink); }
-.gi-gem { color: var(--gem); fill: color-mix(in srgb, var(--gem) 30%, var(--surface)); }
-.gi-star { color: var(--gold-ink); fill: var(--gold); }
+.gi-gem .gi-fill { fill: color-mix(in srgb, var(--gem) 32%, var(--surface)); stroke: var(--gem); }
+.gi-gem .gi-line { fill: none; stroke: var(--gem); }
+.gi-gem .gi-glint { fill: #fff; stroke: var(--gem); stroke-width: .8; opacity: 0; }
+.gi-shield .gi-fill { fill: color-mix(in srgb, var(--gem) 32%, var(--surface)); stroke: var(--gem); }
+.gi-shield .gi-line { fill: none; stroke: var(--gem); }
+.gi-shield.off .gi-fill { fill: var(--soft); stroke: var(--line-strong); }
+.gi-shield.off .gi-line { stroke: var(--faint); }
 .gi-spin { animation: coin-flip .9s linear infinite; transform-origin: center; }
 @keyframes coin-flip { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
 .track-chest .gi { filter: none; }
@@ -1619,3 +1622,101 @@ select, input, textarea { max-width: 100%; }
   .health-body .signal > div { flex: 1 1 100%; min-width: 0; }
   .day-head strong { white-space: nowrap; }
 }
+
+/* ---- Íconos con vida: llama que tiembla, moneda que da una vuelta, gema que destella, escudo que respira ---- */
+.gi-flame { transform-origin: 50% 92%; }
+.gi-flame.lit { animation: flame-flicker 1.9s ease-in-out infinite; }
+@keyframes flame-flicker { 0%, 100% { transform: scale(1) rotate(0); } 22% { transform: scale(1.06, 1.12) rotate(-3deg); } 48% { transform: scale(.97, 1.04) rotate(2deg); } 74% { transform: scale(1.04, 1.1) rotate(-1.5deg); } }
+.gi-coin.gi-idle { animation: coin-idle 7s ease-in-out infinite; transform-origin: center; }
+@keyframes coin-idle { 0%, 86%, 100% { transform: rotateY(0); } 94% { transform: rotateY(360deg); } }
+.gi-coin.gi-spin.gi-idle { animation: coin-flip .9s linear infinite; }
+.gi-gem.gi-idle .gi-glint { transform-box: fill-box; transform-origin: center; animation: gem-glint 3.6s ease-in-out infinite; }
+@keyframes gem-glint { 0%, 62%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 74% { opacity: 1; transform: scale(1.15) rotate(30deg); } 88% { opacity: .9; transform: scale(.7) rotate(60deg); } }
+.gi-gem.gi-idle { animation: gem-bob 3.6s ease-in-out infinite; }
+@keyframes gem-bob { 0%, 70%, 100% { transform: translateY(0); } 78% { transform: translateY(-1.5px); } }
+.gi-shield.gi-idle.on, .gi-shield.gi-idle:not(.off) { animation: shield-breathe 3.2s ease-in-out infinite; transform-origin: center; }
+@keyframes shield-breathe { 0%, 100% { transform: scale(1); filter: none; } 50% { transform: scale(1.07); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--gem) 60%, transparent)); } }
+.gi-pop { animation: gi-pop .7s cubic-bezier(.3, 1.7, .5, 1); transform-origin: center; }
+@keyframes gi-pop { 0% { transform: scale(1); } 35% { transform: scale(1.55) rotate(-10deg); } 100% { transform: scale(1) rotate(0); } }
+.hud-pill b.bump { animation: num-bump .6s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes num-bump { 40% { transform: translateY(-3px) scale(1.25); } }
+.hud-pill { position: relative; }
+.hud-plus { position: absolute; left: 50%; top: -4px; pointer-events: none; color: var(--ok-strong); font-size: calc(14px * var(--fs)); font-style: normal; font-weight: 800; text-shadow: 0 1px 0 var(--surface); animation: hud-plus 1.5s ease-out forwards; }
+.hud-plus.gem { color: var(--gem); }
+@keyframes hud-plus { 0% { opacity: 0; transform: translate(-50%, 4px) scale(.6); } 20% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -22px) scale(1); } }
+
+/* Popovers de la barra: monedas y gemas */
+.level-mini { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.pop-link { margin-top: 10px; }
+.pop-shields { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.pop-shields small { color: var(--muted); font-size: calc(13.5px * var(--fs)); line-height: 1.4; }
+.gem-pop { width: 340px; }
+.gem-rules { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
+.gem-rules li { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text); font-size: calc(14px * var(--fs)); }
+.gem-rules b { display: inline-flex; align-items: center; gap: 3px; color: var(--gem); font-weight: 800; white-space: nowrap; }
+
+/* Tienda */
+.shop-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--soft); }
+.shop-ico { display: grid; place-items: center; }
+.shop-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.shop-text b { color: var(--strong); font-size: calc(15px * var(--fs)); }
+.shop-text small { color: var(--muted); font-size: calc(13px * var(--fs)); line-height: 1.4; }
+.shop-slots { display: inline-flex; gap: 4px; }
+.shop-buy { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; border: 0; border-radius: 10px; padding: 7px 14px; background: var(--gem); color: #fff; box-shadow: 0 3px 0 color-mix(in srgb, var(--gem) 62%, #000); font-size: calc(13px * var(--fs)); font-weight: 800; }
+.shop-buy b { display: inline-flex; align-items: center; gap: 3px; font-size: calc(15px * var(--fs)); }
+.shop-buy .gi-gem .gi-fill { fill: #fff; }
+.shop-buy:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--gem) 62%, #000); }
+.shop-buy:disabled { background: var(--soft); color: var(--muted); box-shadow: none; border: 1px solid var(--line-strong); cursor: default; }
+@media (max-width: 560px) { .shop-item { grid-template-columns: auto 1fr; } .shop-buy { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 8px; } }
+.shop-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+@media (max-width: 760px) { .shop-panel { grid-template-columns: 1fr; } }
+.shop { display: flex; flex-direction: column; gap: 10px; min-width: 0; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; background: var(--surface); }
+.quests-note { display: block; color: var(--muted); font-size: calc(13px * var(--fs)); line-height: 1.4; }
+
+/* Misiones: la tilde se dibuja al cumplirse */
+.quests li.done .quest-check svg path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: tick-draw .45s ease-out .1s forwards; }
+.quests li.done .quest-check { animation: gi-pop .6s cubic-bezier(.3, 1.7, .5, 1); }
+@keyframes tick-draw { to { stroke-dashoffset: 0; } }
+
+/* Logros */
+.badges { margin-bottom: 24px; border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; background: var(--surface); }
+.badge-group { margin-top: 14px; }
+.badge-group h4 { margin: 0 0 8px; color: var(--muted); font-size: calc(13px * var(--fs)); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.badge-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+@media (max-width: 640px) { .badge-grid { grid-template-columns: 1fr; } }
+.badge-tile { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--soft); }
+.badge-tile:not(.on) { color: var(--muted); }
+.badge-ico { position: relative; display: grid; place-items: center; overflow: hidden; width: 48px; height: 48px; border-radius: 50%; background: var(--line); color: var(--faint); }
+.badge-ico svg { width: 24px; height: 24px; }
+.badge-tile.on { border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); background: color-mix(in srgb, var(--gold) 12%, var(--surface)); }
+.badge-tile.on .badge-ico { background: var(--gold); color: var(--gold-ink); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--gold-ink) 45%, transparent); }
+.badge-tile.on .badge-ico::after { content: ""; position: absolute; inset: -30% auto -30% -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .7), transparent); transform: skewX(-20deg); animation: badge-shine 5.5s ease-in-out infinite; }
+@keyframes badge-shine { 0%, 70% { left: -60%; } 92%, 100% { left: 130%; } }
+.badge-tile.on:hover .badge-ico svg, .badge-tile.fresh .badge-ico svg { animation: badge-wiggle .7s ease-in-out; }
+@keyframes badge-wiggle { 0%, 100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-14deg) scale(1.2); } 55% { transform: rotate(10deg) scale(1.15); } }
+.badge-tile.fresh { animation: badge-new 1s cubic-bezier(.3, 1.5, .5, 1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 45%, transparent); }
+@keyframes badge-new { from { transform: scale(.9); opacity: .4; } }
+.badge-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.badge-text b { color: var(--strong); font-size: calc(15px * var(--fs)); }
+.badge-tile:not(.on) .badge-text b { color: var(--text); }
+.badge-text small { color: var(--muted); font-size: calc(13px * var(--fs)); line-height: 1.35; }
+.badge-prog { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+.badge-prog .quest-bar { flex: 1; }
+.badge-prog small { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.badge-reward { display: inline-flex; align-items: center; gap: 2px; color: var(--gem); font-size: calc(14px * var(--fs)); font-weight: 800; }
+.badge-tile:not(.on) .badge-reward { opacity: .55; }
+
+/* Festejo de gemas y logros */
+.task-done-badge { position: relative; z-index: 1; display: grid; place-items: center; overflow: hidden; width: 104px; height: 104px; border-radius: 50%; background: var(--gold); color: var(--gold-ink); box-shadow: inset 0 -6px 0 color-mix(in srgb, var(--gold-ink) 40%, transparent), 0 6px 0 rgba(0, 0, 0, .1); animation: coin-drop .7s cubic-bezier(.3, 1.5, .5, 1) both; }
+.task-done-badge::after { content: ""; position: absolute; inset: -30% auto -30% -60%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .8), transparent); transform: skewX(-20deg); animation: badge-shine 1.6s ease-in-out .6s infinite; }
+.task-done-gems { background: var(--gem); color: #fff; }
+.task-done-gems .gi-gem .gi-fill { fill: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gi-flame.lit, .gi-coin.gi-idle, .gi-gem.gi-idle, .gi-gem.gi-idle .gi-glint, .gi-shield.gi-idle, .gi-pop, .hud-pill b.bump, .hud-plus,
+  .badge-tile.on .badge-ico::after, .badge-tile.on:hover .badge-ico svg, .badge-tile.fresh, .badge-tile.fresh .badge-ico svg, .task-done-badge, .task-done-badge::after,
+  .quests li.done .quest-check, .quests li.done .quest-check svg path { animation: none; }
+  .quests li.done .quest-check svg path { stroke-dashoffset: 0; }
+  .gi-gem .gi-glint { opacity: 0; }
+}
+.quest-num { min-width: 78px; text-align: right; }

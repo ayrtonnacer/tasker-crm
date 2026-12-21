@@ -4,7 +4,7 @@
 // cambia nada; para corregir algo, usá la app (o editá el bloque de datos).
 import { migrateNote, importMarkdown, type WikiNote } from './wiki'
 import { PAYMENT_KIND_LABEL, clientStatus, fmtClock, fmtMoney, paymentClientId, paymentKind, type Client, type Contact, type ContentIdea, type Goal, type Payment, type PlanItem, type Project, type Routine, type Settings, type Signal, type Task } from './game'
-import type { LootState } from './loot'
+import { mergeLoot, migrateLoot, type LootState } from './loot'
 
 /**
  * Lo tuyo que no es un registro pero tiene que ser igual en todos los dispositivos: nombre, ajustes, última revisión,
@@ -144,8 +144,6 @@ function profileFile(pr: Profile) {
 }
 
 const maxStr = (a?: string, b?: string) => (!a ? b : !b ? a : a > b ? a : b)
-const minStr = (a?: string, b?: string) => (!a ? b : !b ? a : a < b ? a : b)
-const union = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])].sort()
 
 /** Une dos perfiles. Nombre, ajustes y sitios: gana `over` si tiene algo. Juego y revisión: se suman (nada se pierde). */
 export function mergeProfile(base: Profile = {}, over: Profile = {}): Profile {
@@ -155,13 +153,7 @@ export function mergeProfile(base: Profile = {}, over: Profile = {}): Profile {
     lastReview: maxStr(base.lastReview, over.lastReview),
     focusSites: over.focusSites ?? base.focusSites,
   }
-  if (base.loot || over.loot) {
-    const a = base.loot ?? { claimed: [], shields: [] }
-    const b = over.loot ?? { claimed: [], shields: [] }
-    out.loot = { claimed: union(a.claimed, b.claimed), shields: union(a.shields, b.shields), since: minStr(a.since, b.since), settled: maxStr(a.settled, b.settled) }
-    if (!out.loot.since) delete out.loot.since
-    if (!out.loot.settled) delete out.loot.settled
-  }
+  if (base.loot || over.loot) out.loot = mergeLoot(migrateLoot(base.loot), migrateLoot(over.loot))
   ;(Object.keys(out) as (keyof Profile)[]).forEach((k) => { if (out[k] === undefined) delete out[k] })
   return out
 }

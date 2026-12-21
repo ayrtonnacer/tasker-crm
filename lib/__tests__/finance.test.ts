@@ -80,7 +80,7 @@ describe('sync', () => {
 describe('perfil sincronizado', () => {
   const base = { tasks: [], clients: [], projects: [], payments: [], goal: null, plan: [], routines: [], wiki: [] }
   it('viaja en perfil.md y se lee igual del otro lado (nombre, ajustes, juego)', () => {
-    const profile = { userName: 'Ayrton', settings: { ...DEFAULT_SETTINGS, rateFloor: 20 }, lastReview: '2026-12-13', loot: { claimed: ['2026-12-20:tareas'], shields: [] }, focusSites: ['youtube.com'] }
+    const profile = { userName: 'Ayrton', settings: { ...DEFAULT_SETTINGS, rateFloor: 20 }, lastReview: '2026-12-13', loot: { shields: [], bought: 1, legacy: 0, reviews: ['2026-12-13'] }, focusSites: ['youtube.com'] }
     const files = serialize({ ...base, profile })
     expect(files['perfil.md']).toContain('Ayrton')
     const read = parseFiles(files)
@@ -91,18 +91,18 @@ describe('perfil sincronizado', () => {
     expect(parseFiles(serialize(base)).data.profile).toBeUndefined()
   })
   it('fusiona: el nombre no se pierde si el otro está vacío; el juego y la revisión se suman', () => {
-    const phone = { loot: { claimed: ['a'], shields: ['2026-12-01'], since: '2026-11-01' }, lastReview: '2026-12-06' }
-    const pc = { userName: 'Ayrton', loot: { claimed: ['b'], shields: [], since: '2026-10-01', settled: '2026-12-19' }, lastReview: '2026-12-13' }
+    const phone = { loot: { shields: ['2026-12-01'], bought: 1, legacy: 0, reviews: ['2026-12-06'], since: '2026-11-01' }, lastReview: '2026-12-06' }
+    const pc = { userName: 'Ayrton', loot: { shields: [], bought: 2, legacy: 0, reviews: ['2026-12-13'], since: '2026-10-01', settled: '2026-12-19' }, lastReview: '2026-12-13' }
     const m = mergeProfile(pc, phone)
     expect(m.userName).toBe('Ayrton')
     expect(m.lastReview).toBe('2026-12-13')
-    expect(m.loot).toEqual({ claimed: ['a', 'b'], shields: ['2026-12-01'], since: '2026-10-01', settled: '2026-12-19' })
+    expect(m.loot).toEqual({ shields: ['2026-12-01'], bought: 2, legacy: 0, reviews: ['2026-12-06', '2026-12-13'], since: '2026-10-01', settled: '2026-12-19' })
   })
   it('un conflicto en perfil.md se fusiona', () => {
-    const a = serialize({ ...base, profile: { userName: 'Ayrton', loot: { claimed: ['a'], shields: [] } } })['perfil.md']
-    const b = serialize({ ...base, profile: { loot: { claimed: ['b'], shields: [] } } })['perfil.md']
+    const a = serialize({ ...base, profile: { userName: 'Ayrton', loot: { shields: [], bought: 0, legacy: 0, reviews: ['2026-12-06'] } } })['perfil.md']
+    const b = serialize({ ...base, profile: { loot: { shields: [], bought: 0, legacy: 0, reviews: ['2026-12-13'] } } })['perfil.md']
     const merged = parseFiles({ 'perfil.md': mergeConflict('perfil.md', b, a)! }).data.profile!
     expect(merged.userName).toBe('Ayrton')
-    expect(merged.loot!.claimed).toEqual(['a', 'b'])
+    expect(merged.loot!.reviews).toEqual(['2026-12-06', '2026-12-13'])
   })
 })

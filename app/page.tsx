@@ -66,7 +66,8 @@ import { TasksView, dayLabel } from '@/components/tracker/tasks-view'
 import { STATUS_LABEL, SyncModal } from '@/components/tracker/sync-modal'
 import { useGitSync } from '@/lib/use-sync'
 import { playChime, playChestFound, playCoins, unlockAudio } from '@/lib/sound'
-import { EMPTY_LOOT, migrateLoot, milestoneMarks, settleDays, summarize, type LootState } from '@/lib/loot'
+import { EMPTY_LOOT, GEM_RULES, PROTECTOR_COST, addReview, buyProtector, migrateLoot, milestoneMarks, settleDays, summarize, weekStart, type LootState } from '@/lib/loot'
+import { badgeStatus, unlockBadges, unlockedIds } from '@/lib/badges'
 import { GameCard } from '@/components/tracker/game-card'
 import { effectiveRate } from '@/lib/finance'
 import { GameHud } from '@/components/tracker/game-hud'
@@ -603,10 +604,12 @@ export default function Page() {
     const { name, ref } = splitRef(draft.name, draft.ref)
     // Con el check "Pasar a la wiki", el memo se guarda como nota y en la tarea queda sólo el enlace (un dato, un lugar).
     const note = draft.toWiki && draft.note.trim() && !isMemoLink(draft.note) ? memoToWiki(name || (ref ? `Task ${ref}` : ''), draft.note, draft.projectId) : draft.note
-    record(buildTask({
+    const built = buildTask({
       name, ref, seconds: elapsed, projectId: draft.projectId, billable: draft.billable,
       tags: parseTags(draft.tags), date: startDateOf(active), start: active.startTime, note, routineId: draft.routineId, projects, clients,
-    }))
+    })
+    // Si venía del backlog queda marcada: cuenta para la misión "Terminá una tarea del backlog".
+    record(draft.planId ? { ...built, plan: true } : built)
     // Si venía del backlog, ya está hecha: sale del backlog.
     if (draft.planId) removePlan(draft.planId)
     setActive({ base: 0, startedAt: null })
@@ -752,7 +755,14 @@ export default function Page() {
   const weekAvg = weekWorked / Math.max(1, stats.weekDays + (elapsed > 0 && !stats.week.find((d) => d.isToday)?.secs ? 1 : 0))
   const workedToday = stats.todaySeconds + elapsed > 0
   const streak = stats.streak + (elapsed > 0 && stats.todaySeconds === 0 ? 1 : 0)
-  const lootSummary = useMemo(() => summarize(tasks, payments, loot, today), [tasks, payments, loot, today])
+  // Meta de horas por día = tus horas por semana ÷ 5 (0 = sin meta: no sale esa misión).
+  const dailySeconds = settings.weeklyHours > 0 ? Math.round((settings.weeklyHours * 3600) / 5) : 0
+  const lootSummary = useMemo(() => summarize({ tasks, payments, signals, contacts, plan, dailySeconds }, loot, today), [tasks, payments, signals, contacts, plan, dailySeconds, loot, today])
+  const badges = useMemo(
+    () => (today ? badgeStatus({ tasks, payments, projects, clients, settings, goal, reviews: loot.reviews, bestStreak: Math.max(stats.bestStreak, streak), today }) : []),
+    [tasks, payments, projects, clients, settings, goal, loot.reviews, stats.bestStreak, streak, today],
+  )
+  const unlocked = useMemo(() => unlockedIds(badges, loot), [badges, loot])
 
   // Barra de ganancias del mes: con meta, hasta la meta; sin meta, hasta el próximo número redondo.
   const monthLive = stats.monthEarned + liveGold
@@ -767,10 +777,46 @@ export default function Page() {
     const next = settleDays(tasks, loot, today)
     if (next === loot) return
     const saved = next.shields.filter((d) => !loot.shields.includes(d)).length
-    if (loot.since && saved) toast('Tus gemas protegieron la racha', `${saved} ${saved === 1 ? 'día' : 'días'} sin registrar: ${saved === 1 ? 'se gastó 1 gema' : `se gastaron ${saved} gemas`}`)
+    if (loot.since && saved) toast('Tus protectores cuidaron la racha', `${saved} ${saved === 1 ? 'día' : 'días'} sin registrar: ${saved === 1 ? 'se usó 1 protector' : `se usaron ${saved} protectores`}`)
     setLoot(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, today])
+
+  // Logros: los nuevos se anotan y se festejan una sola vez (la primera vez que se miran, los que ya tenías quedan sin festejo ni gemas).
+  useEffect(() => {
+    if (!loaded || !today || !loot.gemsFrom) return
+    const { state, fresh } = unlockBadges(badges, loot, today)
+    if (state === loot) return
+    setLoot((cur) => unlockBadges(badges, cur, today).state)
+    if (!fresh.length) return
+    const first = fresh[0]
+    if (soundOn) { playChime(); window.setTimeout(() => playCoins(3), 400) }
+    setFx({ key: Date.now(), coins: 0, name: fresh.length > 1 ? `${first.title} y ${fresh.length - 1} más` : first.title, seconds: 0, title: '¡Logro nuevo!', gems: GEM_RULES.badge * fresh.length, badge: first.icon })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, today, badges, loot.gemsFrom])
+
+  // Misiones del día: se cumplen solas y dan una gema. Se avisa cuando se cumple una (no al abrir la app).
+  const questsDone = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (!loaded || !today || !loot.gemsFrom) return
+    const done = new Set(lootSummary.quests.filter((q) => q.done).map((q) => q.key))
+    const before = questsDone.current
+    questsDone.current = done
+    if (!before) return
+    const fresh = lootSummary.quests.filter((q) => q.done && !before.has(q.key))
+    if (!fresh.length) return
+    if (soundOn) playCoins(2)
+    toast(fresh.length > 1 ? `${fresh.length} misiones cumplidas` : 'Misión cumplida', `${fresh.map((q) => q.label).join(' · ')} · +${fresh.length * GEM_RULES.quest} ${fresh.length === 1 ? 'gema' : 'gemas'}`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, today, lootSummary.quests, loot.gemsFrom])
+
+  function buyProtectorNow() {
+    const next = buyProtector(loot, lootSummary.wallet.gems)
+    if (!next) return
+    setLoot(next)
+    if (soundOn) playChime()
+    toast('Protector comprado', `−${PROTECTOR_COST} gemas · si un día no registrás, la racha sigue`)
+  }
 
   // Las monedas llegan al cobrar: cuando VOS marcás o cargás un pago cobrado, se festeja (lo que llega por sync, no).
   const collectedCoins = lootSummary.wallet.coins
@@ -842,7 +888,7 @@ export default function Page() {
             {TABS.map(({ id, icon: Icon }) => <button key={id} role="menuitem" className={activeTab === id ? 'nav-active' : ''} onClick={() => { setActiveTab(id); if (id === 'Wiki') setWikiFocus(null); setNavOpen(false) }}><Icon />{id}</button>)}
           </nav>}
         </div>
-        {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} wallet={lootSummary.wallet} onOpen={() => setActiveTab('Juego')} />}
+        {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} summary={lootSummary} onBuy={buyProtectorNow} onOpen={() => setActiveTab('Juego')} />}
         <div className="header-actions">
           <button className="sync-button" onClick={toggleTheme} title={theme === 'dark' ? 'Pasar al tema claro' : 'Pasar al tema oscuro'} aria-label={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>{theme === 'dark' ? <Sun /> : <Moon />}</button>
           <button className="sync-button" onClick={() => { const next = !soundOn; setSoundOn(next); if (next) { unlockAudio(); playChime() } }} title={soundOn ? 'Sonido al terminar una tarea: activado' : 'Sonido al terminar una tarea: silenciado'} aria-label={soundOn ? 'Silenciar el sonido' : 'Activar el sonido'} aria-pressed={soundOn}>{soundOn ? <Volume2 /> : <VolumeX />}</button>
@@ -957,7 +1003,7 @@ export default function Page() {
         </div>}
 
         {activeTab === 'Tareas' && <TasksView tasks={tasks} backlog={backlog} routines={routines} setRoutines={setRoutines} onStartRoutine={startRoutine} onCreateProject={(p) => setProjects((cur) => [...cur, p])} projects={projects} clients={clients} onStartPlan={startPlanItem} onRemovePlan={removePlan} onUpdatePlan={upsertPlan} onDonePlan={donePlan} onSetPlanToday={setPlanToday} today={today} onDelete={deleteTask} onDeleteMany={deleteMany} onSetBillable={setBillable} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} onAddManual={openManual} />}
-        {activeTab === 'Juego' && loaded && today && <GameView summary={lootSummary} setLoot={setLoot} soundOn={soundOn} />}
+        {activeTab === 'Juego' && loaded && today && <GameView summary={lootSummary} badges={badges} unlocked={unlocked} loot={loot} today={today} onBuy={buyProtectorNow} />}
         {activeTab === 'Noticias' && <NewsPanel page settings={settings} setSettings={setSettings} onSignal={(n) => { setSignals((cur) => [...cur, { id: uid(), date: today, kind: 'otro', title: n.title, url: n.url, note: n.feed }]); toast('Señal anotada en el radar', n.title) }} />}
         {activeTab === 'Estadísticas' && today && <>
           <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />
@@ -998,7 +1044,7 @@ export default function Page() {
 
       {focusOpen && <FocusModal focus={focus} extVersion={extVersion} blocking={blocking} onSave={(f) => { setFocus(f); setFocusOpen(false) }} onClose={() => setFocusOpen(false)} />}
 
-      {reviewOpen && <ReviewModal steps={reviewSteps} reviewDay={settings.reviewDay} setReviewDay={(d) => setSettings({ ...settings, reviewDay: d })} onTodo={(text) => upsertPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false })} onGo={goFromReview} onClose={() => setReviewOpen(false)} onFinish={({ todos }) => { setLastReview(today); setReviewOpen(false); toast('Revisión semanal lista', todos ? `Agregaste ${todos} tarea${todos === 1 ? '' : 's'} al backlog` : 'Hasta la semana que viene') }} />}
+      {reviewOpen && <ReviewModal steps={reviewSteps} reviewDay={settings.reviewDay} setReviewDay={(d) => setSettings({ ...settings, reviewDay: d })} onTodo={(text) => upsertPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false })} onGo={goFromReview} onClose={() => setReviewOpen(false)} onFinish={({ todos }) => { const gem = !loot.reviews.some((r) => weekStart(r) === weekStart(today)); setLastReview(today); setLoot((cur) => addReview(cur, today)); setReviewOpen(false); toast('Revisión semanal lista', `${todos ? `Agregaste ${todos} tarea${todos === 1 ? '' : 's'} al backlog` : 'Hasta la semana que viene'}${gem ? ` · +${GEM_RULES.review} gemas` : ''}`) }} />}
       {syncOpen && <SyncModal cfg={sync.cfg} status={sync.status} message={sync.message} lastSync={sync.lastSync} onConnect={sync.connect} onDisconnect={sync.disconnect} onSyncNow={sync.syncNow} onClose={() => setSyncOpen(false)} data={data} lastBackup={lastBackup} onBackup={() => { markBackup(); setLastBackup(Date.now()) }} onRestore={(raw) => { const d = parseBackup(raw); if (typeof d === 'string') return d; applyData(d); markBackup(); setLastBackup(Date.now()); return '' }} />}
 
       <DropFx fx={fx} soundOn={soundOn} onDone={() => setFx(null)} />
