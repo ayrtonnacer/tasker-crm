@@ -5,7 +5,7 @@ import { Check } from 'lucide-react'
 import { BadgeGlyph, BagIcon, CoinIcon, GemIcon } from '@/components/tracker/game-icons'
 import type { BadgeIcon } from '@/lib/badges'
 import { fmtHours, fmtMoney } from '@/lib/game'
-import { playCoins } from '@/lib/sound'
+import { playCoins, type CoinStyle } from '@/lib/sound'
 
 /** Lo que se festeja. Al terminar una tarea: `coins` = 0 y `pending` = lo estimado (por cobrar). Al cobrar: `coins` = dólares cobrados y `title`. Un logro nuevo: `gems` y `badge` (su ícono). */
 export type Fx = { key: number; coins: number; name: string; seconds: number; pending?: number; title?: string; gems?: number; badge?: BadgeIcon }
@@ -31,11 +31,11 @@ function useCountUp(to: number, active: boolean) {
 }
 
 /** Refuerzo positivo al terminar una tarea: tarjeta al centro con la moneda girando, monedas que saltan y el total que sube. */
-export function DropFx({ fx, soundOn, onDone }: { fx: Fx | null; soundOn: boolean; onDone: () => void }) {
+export function DropFx({ fx, soundOn, coinStyle, onDone }: { fx: Fx | null; soundOn: boolean; coinStyle: CoinStyle; onDone: () => void }) {
   const shown = useCountUp(fx?.coins ?? 0, !!fx)
   useEffect(() => {
     if (!fx) return
-    if (soundOn && fx.coins > 0) window.setTimeout(() => playCoins(Math.min(6, 2 + Math.ceil(fx.coins / 10))), 350)
+    if (soundOn && fx.coins > 0) window.setTimeout(() => playCoins(Math.min(6, 2 + Math.ceil(fx.coins / 10)), 0.13, coinStyle), 350)
     const end = window.setTimeout(onDone, 3000)
     return () => window.clearTimeout(end)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,7 +59,7 @@ export function DropFx({ fx, soundOn, onDone }: { fx: Fx | null; soundOn: boolea
           {Array.from({ length: n }, (_, i) => {
             const a = (Math.PI * 2 * i) / n + (i % 2) * 0.3
             const dist = 80 + (i % 4) * 24
-            return <span key={i} className="task-done-spark" style={{ ['--x' as string]: `${Math.cos(a) * dist}px`, ['--y' as string]: `${Math.sin(a) * dist}px`, animationDelay: `${0.25 + i * 0.035}s` }}>{fx.coins > 0 ? <CoinIcon size={30} spin /> : <GemIcon size={26} />}</span>
+            return <span key={i} className={`task-done-spark ${fx.coins > 0 ? 'convert' : ''}`} style={{ ['--x' as string]: `${Math.cos(a) * dist}px`, ['--y' as string]: `${Math.sin(a) * dist}px`, animationDelay: `${0.25 + i * 0.035}s` }}>{fx.coins > 0 ? <CoinIcon size={30} spin /> : <GemIcon size={26} />}</span>
           })}
         </div>
         <strong>{fx.title ?? '¡Tarea completa!'}</strong>

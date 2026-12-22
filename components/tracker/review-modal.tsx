@@ -8,6 +8,8 @@ import { WEEKDAYS, reportItems } from '@/lib/review'
 import { STAGES, type Constraint } from '@/lib/constraint'
 import { sprintEnd } from '@/lib/sprint'
 import type { Levers } from '@/lib/oficio'
+import { ChestList } from '@/components/tracker/season-cards'
+import type { Chest } from '@/lib/season'
 
 type Props = {
   /** El sprint que se muestra: el que termina (si toca la revisión) o el que está en curso. */
@@ -28,13 +30,15 @@ type Props = {
   onGo: (where: StepAction) => void
   onFinish: (summary: { todos: number }) => void
   onClose: () => void
+  chests: Chest[]
+  onOpenChest: (c: Chest) => void
 }
 
 const short = (day: string) => `${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}`
 const GO_LABEL: Record<StepAction, string> = { semaforo: 'Ver', radar: 'Radar', postulaciones: 'Ver', pagos: 'Pagos', tareas: 'Backlog' }
 
 // Informe del sprint: cómo vas, dónde está el foco, qué pide atención y cómo queda el próximo. Corto, una línea por cosa.
-export function ReviewModal({ sprint, due, next, constraint, steps, levers, reviewDay, setReviewDay, onTodo, onDone, onGo, onFinish, onClose }: Props) {
+export function ReviewModal({ sprint, due, next, constraint, steps, levers, reviewDay, setReviewDay, onTodo, onDone, onGo, onFinish, onClose, chests, onOpenChest }: Props) {
   const [todos, setTodos] = useState(0)
   const [sent, setSent] = useState<Set<string>>(new Set())
   const [extra, setExtra] = useState('')
@@ -65,6 +69,8 @@ export function ReviewModal({ sprint, due, next, constraint, steps, levers, revi
           </> : <p className="report-muted">No hay sprint armado. Al terminar la revisión se arma solo con lo que vence y lo más prioritario.</p>}
           <p className="report-muted" title="Entre paréntesis, los 7 días anteriores">En 7 días: {([['postulaciones', 'applied'], ['exámenes', 'exams'], ['seguimientos', 'follow']] as const).map(([label, k], i) => <span key={k}>{i > 0 && ' · '}{label} <b>{levers.now[k]}</b> (antes {levers.before[k]})</span>)}</p>
         </section>
+
+        <ChestList chests={chests} onOpen={onOpenChest} />
 
         <section className="report-block">
           <div className="report-head"><h3>Dónde poner el foco</h3></div>

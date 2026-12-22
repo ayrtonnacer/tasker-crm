@@ -14,20 +14,10 @@
 import type { Client, Contact, Payment, PlanItem, Project, Signal, Task } from './game'
 import type { Stage } from './constraint'
 import { applicationDates, examDates, isEntryWork } from './pipeline'
+import { addDays, weekStart } from './dates'
+import { PICK_ID, WEEK_DAY_OPTIONS, pendingChests, seasonGems, type Bet, type Bundle, type Chest, type CosmeticKind } from './season'
 
-// ---- fechas ----
-
-export function addDays(date: string, n: number): string {
-  const d = new Date(`${date}T12:00:00`)
-  d.setDate(d.getDate() + n)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-/** Lunes de la semana de `date`: la clave de la semana (una revisión por semana). */
-export function weekStart(date: string): string {
-  const dow = new Date(`${date}T12:00:00`).getDay()
-  return addDays(date, -((dow + 6) % 7))
-}
+export { addDays, weekStart }
 
 // ---- monedas: 1 por dólar ----
 
@@ -210,8 +200,8 @@ export function planQuests(date: string, ctx: PlanCtx): DayPlan {
 
 /** Fija las misiones de hoy la primera vez que se abre la app en el día: aunque la restricción cambie, no se mueven. */
 export function planDay(state: LootState, today: string, ctx: PlanCtx): LootState {
-  if (state.v2From && state.days?.[today]) return state
-  return { ...state, v2From: state.v2From ?? today, days: { ...(state.days ?? {}), [today]: state.days?.[today] ?? planQuests(today, ctx) } }
+  if (state.v2From && state.v3From && state.days?.[today]) return state
+  return { ...state, v2From: state.v2From ?? today, v3From: state.v3From ?? today, days: { ...(state.days ?? {}), [today]: state.days?.[today] ?? planQuests(today, ctx) } }
 }
 
 /** Cambia una misión de hoy por la que sigue en su lista (una vez por día, sin azar). `avoid`: las que ya cumpliste. Null si no se puede. */
@@ -263,6 +253,17 @@ export function metQuests(date: string, data: LootData, state: LootState): Quest
   return [...QUEST_DEFS.keys()].filter((id) => id !== 'meta' && QUEST_DEFS.get(id)!.measure(day) >= (id === 'larga' ? 30 : id === 'examen' ? 25 : 1))
 }
 
+/** Cuántas misiones cumpliste cada día (para el cofre de la semana). */
+function metByDate(data: LootData, state: LootState): (date: string) => number {
+  const days = byDate(data, state)
+  return (date) => {
+    const day = days.get(date)
+    return day && isV2(date, state) ? questsOfDay(date, day, { dailySeconds: data.dailySeconds }, state).filter((q) => q.done).length : 0
+  }
+}
+
+export const chestsToOpen = (data: LootData, state: LootState, today: string): Chest[] => pendingChests(byDate(data, state), state, today, metByDate(data, state))
+
 // ---- nivel ----
 
 export const LEVEL_TITLES: { from: number; title: string }[] = [
@@ -294,6 +295,11 @@ export function levelFor(xp: number): Level {
  *   Sin valor = todavía no se miraron.
  * - `v2From`: desde qué día rigen las misiones por restricción (los días anteriores se siguen pagando con las reglas viejas).
  * - `days`: las misiones que tocaron cada día. `starts`: días en que arrancaste algo del backlog.
+ * - `v3From`: desde qué día rigen los premios de semana y de mes (cofre, vuelta, apuesta, pase).
+ * - `weekDays`: días activos que hacen una semana (`weekDaysAt`: cuándo lo cambiaste). `freeWeeks`: semanas libres.
+ *   `repairs`: semanas reparadas con gemas. `chests`: cofres abiertos → gemas que trajeron. `bets`: apuestas.
+ * - `owned`/`equipped`: cosméticos. `bundle`: tu tentación para buscar trabajo. `profileChecks`: revisiones de perfil.
+ * - `badgeSet`: qué lista de logros ya se miró (para no pagar por viejo lo que se agregó después).
  * - `treats`: tus antojos (los borrados quedan con `gone`, para que no vuelvan desde otro dispositivo). `redeemed`: los
  *   que canjeaste, con el precio de ese momento.
  */
@@ -312,6 +318,19 @@ export type LootState = {
   starts?: Record<string, StartKind>
   treats?: Treat[]
   redeemed?: Redeemed[]
+  v3From?: string
+  weekDays?: number
+  weekDaysAt?: string
+  freeWeeks?: string[]
+  repairs?: string[]
+  chests?: Record<string, number>
+  bets?: Bet[]
+  owned?: string[]
+  equipped?: Partial<Record<CosmeticKind, string>>
+  equippedAt?: string
+  bundle?: Bundle
+  profileChecks?: string[]
+  badgeSet?: number
 }
 /** Un premio de verdad que te das vos, con su precio en gemas. */
 export type Treat = { id: string; name: string; cost: number; gone?: boolean }
@@ -351,9 +370,27 @@ export function migrateLoot(raw: unknown): LootState {
     out.starts = {}
     for (const [d, v] of obj(r.starts)) if (v === 'backlog' || v === 'dificil') out.starts[d] = v
   }
-  const items = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && typeof x.id === 'string' && typeof x.name === 'string' && (num(x.cost) ?? 0) > 0)
+  // Un canje en 0 sólo vale si es el premio de un nodo del camino o de un rango del pase.
+  const items = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && typeof x.id === 'string' && typeof x.name === 'string' && ((num(x.cost) ?? 0) > 0 || (x.cost === 0 && PICK_ID.test(x.id))))
   if (r.treats) out.treats = items(r.treats).map((x) => ({ id: x.id as string, name: x.name as string, cost: num(x.cost)!, ...(x.gone === true ? { gone: true } : {}) }))
   if (r.redeemed) out.redeemed = items(r.redeemed).filter((x) => typeof x.date === 'string').map((x) => ({ id: x.id as string, name: x.name as string, cost: num(x.cost)!, date: x.date as string }))
+  if (typeof r.v3From === 'string') out.v3From = r.v3From
+  if (WEEK_DAY_OPTIONS.includes(r.weekDays as number)) out.weekDays = r.weekDays as number
+  if (typeof r.weekDaysAt === 'string') out.weekDaysAt = r.weekDaysAt
+  if (r.freeWeeks) out.freeWeeks = list(r.freeWeeks)
+  if (r.repairs) out.repairs = list(r.repairs)
+  if (r.chests) {
+    out.chests = {}
+    for (const [w, v] of obj(r.chests)) if (num(v) !== undefined) out.chests[w] = num(v)!
+  }
+  if (Array.isArray(r.bets)) out.bets = r.bets.filter((b): b is Bet => !!b && typeof b.week === 'string' && (b.kind === 'activa' || b.kind === 'postulaciones') && (num(b.target) ?? 0) > 0).map((b) => ({ week: b.week, kind: b.kind, target: b.target }))
+  if (r.owned) out.owned = list(r.owned)
+  if (r.equipped) out.equipped = Object.fromEntries(obj(r.equipped).filter(([k, v]) => ['sound', 'title', 'accent'].includes(k) && typeof v === 'string'))
+  if (typeof r.equippedAt === 'string') out.equippedAt = r.equippedAt
+  const bundle = r.bundle as Record<string, unknown> | undefined
+  if (bundle && typeof bundle.name === 'string' && typeof bundle.at === 'string') out.bundle = { name: bundle.name, at: bundle.at, ...(typeof bundle.url === 'string' ? { url: bundle.url } : {}) }
+  if (r.profileChecks) out.profileChecks = list(r.profileChecks)
+  if (num(r.badgeSet) !== undefined) out.badgeSet = num(r.badgeSet)
   return out
 }
 
@@ -398,6 +435,23 @@ export function mergeLoot(a: LootState, b: LootState): LootState {
     out.treats = [...m.values()]
   }
   if (a.redeemed || b.redeemed) out.redeemed = [...new Map([...(a.redeemed ?? []), ...(b.redeemed ?? [])].map((x) => [x.id, x])).values()].sort((x, y) => x.date.localeCompare(y.date) || x.id.localeCompare(y.id))
+  const v3From = minStr(a.v3From, b.v3From)
+  if (v3From) out.v3From = v3From
+  // Lo que se elige: vale lo último que se cambió.
+  const later = (x?: string, y?: string) => ((x ?? '') >= (y ?? '') ? a : b)
+  const goal = later(a.weekDaysAt, b.weekDaysAt)
+  if (goal.weekDays) { out.weekDays = goal.weekDays; out.weekDaysAt = goal.weekDaysAt }
+  const look = later(a.equippedAt, b.equippedAt)
+  if (look.equipped) { out.equipped = look.equipped; out.equippedAt = look.equippedAt }
+  const bundle = later(a.bundle?.at, b.bundle?.at).bundle ?? a.bundle ?? b.bundle
+  if (bundle) out.bundle = bundle
+  for (const k of ['freeWeeks', 'repairs', 'owned', 'profileChecks'] as const) if (a[k] || b[k]) out[k] = union(a[k], b[k])
+  if (a.chests || b.chests) {
+    out.chests = { ...(a.chests ?? {}) }
+    for (const [w, n] of Object.entries(b.chests ?? {})) out.chests[w] = Math.max(out.chests[w] ?? 0, n)
+  }
+  if (a.bets || b.bets) out.bets = [...new Map([...(b.bets ?? []), ...(a.bets ?? [])].map((x) => [x.week, x])).values()].sort((x, y) => x.week.localeCompare(y.week))
+  if (a.badgeSet !== undefined || b.badgeSet !== undefined) out.badgeSet = Math.max(a.badgeSet ?? 0, b.badgeSet ?? 0)
   return out
 }
 
@@ -409,7 +463,11 @@ export const GEM_RULES = {
   allQuests: 2, // de regalo si cumplís las 3
   review: 3, // la revisión semanal (una por semana)
   badge: 5, // cada logro nuevo
+  majorBadge: 10, // los grandes
 } as const
+
+/** Los logros grandes: cuestan meses y pagan el doble. */
+export const MAJOR_BADGES = new Set(['cobrado-10000', 'cobrado-25000', 'cobrado-50000', 'cobrado-100000', 'postulaciones-250', 'examenes-10', 'tarifa-50'])
 
 /** Lo que pagaban antes de `v2From` las cosas que ya no pagan: premiaban volumen y no lo que mueve la plata. */
 const OLD_RULES = { day: 1, payment: 1, paymentsPerDay: 2 } as const
@@ -419,7 +477,7 @@ export const PROTECTOR_COST = 10
 /** Protectores que se pueden guardar a la vez. */
 export const MAX_PROTECTORS = 2
 
-export type GemBreakdown = { base: number; days: number; quests: number; bonus: number; payments: number; reviews: number; badges: number; earned: number; spent: number; balance: number }
+export type GemBreakdown = { base: number; days: number; quests: number; bonus: number; payments: number; reviews: number; badges: number; returns: number; chests: number; bets: number; earned: number; spent: number; balance: number }
 
 /** Las gemas, por origen. Cuenta desde `gemsFrom`: antes de eso no se paga nada (así importar datos viejos no regala gemas). */
 export function gemBreakdown(data: LootData, state: LootState, today: string): GemBreakdown {
@@ -445,11 +503,12 @@ export function gemBreakdown(data: LootData, state: LootState, today: string): G
     }
   }
   const reviews = new Set(state.reviews.map(weekStart)).size * GEM_RULES.review
-  const badges = Object.values(state.badges ?? {}).filter((v) => v !== 'ya').length * GEM_RULES.badge
+  const badges = Object.entries(state.badges ?? {}).filter(([, v]) => v !== 'ya').reduce((s, [id]) => s + (MAJOR_BADGES.has(id) ? GEM_RULES.majorBadge : GEM_RULES.badge), 0)
   const base = state.base ?? 0
-  const earned = base + days + quests + bonus + payments + reviews + badges
-  const spent = state.bought * PROTECTOR_COST + (state.redeemed ?? []).reduce((s, x) => s + x.cost, 0)
-  return { base, days, quests, bonus, payments, reviews, badges, earned, spent, balance: Math.max(0, earned - spent) }
+  const season = seasonGems(byDate(data, state), state, today)
+  const earned = base + days + quests + bonus + payments + reviews + badges + season.returns + season.chests + season.bets
+  const spent = state.bought * PROTECTOR_COST + (state.redeemed ?? []).reduce((s, x) => s + x.cost, 0) + season.spent
+  return { base, days, quests, bonus, payments, reviews, badges, returns: season.returns, chests: season.chests, bets: season.bets, earned, spent, balance: Math.max(0, earned - spent) }
 }
 
 // ---- protectores ----

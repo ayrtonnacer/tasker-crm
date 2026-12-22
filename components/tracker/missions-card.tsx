@@ -4,7 +4,9 @@ import { ArrowLeftRight, Check, Moon } from 'lucide-react'
 import { GemIcon } from '@/components/tracker/game-icons'
 import { useGain } from '@/components/tracker/game-hud'
 import { STAGES } from '@/lib/constraint'
-import { GEM_RULES, type Quest } from '@/lib/loot'
+import { GEM_RULES, type LootState, type Quest } from '@/lib/loot'
+import { BundleBox } from '@/components/tracker/season-cards'
+import { PITY_DAYS, PITY_XP } from '@/lib/season'
 import { RANKS, RANK_XP, XP_RULES, type Oficio } from '@/lib/oficio'
 
 type Props = {
@@ -15,10 +17,16 @@ type Props = {
   onSwap: (slot: number) => void
   /** Ya te pasaste de tus horas de hoy: trabajar más no suma. */
   overtime: boolean
+  loot: LootState
+  today: string
+  /** Postulaciones sin respuesta que piden revisar el perfil (0 = nada). */
+  stalled: number
+  onProfileChecked: () => void
+  onBundle: (name: string, url: string) => void
 }
 
 /** Las 3 misiones del día y el rango del mes. Vive en Tareas, donde trabajás: el premio llega al hacer, no semanas después al cobrar. */
-export function MissionsCard({ quests, oficio, swapped, onSwap, overtime }: Props) {
+export function MissionsCard({ quests, oficio, swapped, onSwap, overtime, loot, today: date, stalled, onProfileChecked, onBundle }: Props) {
   const { rank, stage, today, todayXp } = oficio
   const gain = useGain(rank.xp, 400)
   const done = quests.filter((q) => q.done).length
@@ -51,6 +59,12 @@ export function MissionsCard({ quests, oficio, swapped, onSwap, overtime }: Prop
       </ul>
       {all && <p className="missions-foot">¡Las 3! +{GEM_RULES.allQuests} gemas de regalo.</p>}
       {overtime && <p className="missions-foot missions-over"><Moon className="inline-icon" /> Ya cumpliste tus horas de hoy. De acá en más, trabajar no suma XP: descansar también cuenta.</p>}
+      {stalled > 0 && <div className="repair">
+        <b>{stalled} postulaciones sin respuesta en {PITY_DAYS} días</b>
+        <small>Antes de mandar más, revisá tu perfil o tu propuesta: probá con otra plantilla.</small>
+        <button className="ghost-button" onClick={onProfileChecked}>Ya lo revisé · +{PITY_XP} XP</button>
+      </div>}
+      <BundleBox loot={loot} today={date} onSave={onBundle} />
       <details className="missions-how">
         <summary>{todayXp > 0 ? `Hoy sumaste ${todayXp} XP` : 'Cómo se suma XP'}</summary>
         {today.length > 0 && <ul className="xp-lines">{today.map((l) => <li key={l.id}><span>{l.label}{l.id !== 'cobrado' && l.n > 1 ? ` ×${l.n}` : ''}{l.double && <b className="xp-double">×2</b>}</span><b>+{l.xp}</b></li>)}</ul>}

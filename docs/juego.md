@@ -13,20 +13,37 @@ Sale del informe "Tasker CRM como juego". La idea: premiar al instante las accio
 | Frenos | Sin XP de foco ni de tareas al pasar tu meta diaria + 2 h, el techo semanal, o entre las 0 y las 6. Aviso a los 90 min. |
 | Medición | El informe del sprint compara postulaciones, exámenes y seguimientos de 7 días contra los 7 anteriores. |
 
+## Fase 2: hecha
+
+| Qué | Cómo quedó |
+|---|---|
+| Racha semanal | Semana activa = 4 días (3 a 5) con una acción de palanca o 25 min de foco. Es el número de la llama; la racha diaria queda abajo. |
+| Reparación | De lunes a miércoles: una postulación o seguimiento más 25 min, o 15 gemas. |
+| Semanas libres | Se marcan antes (ésta hasta el miércoles, o la que viene): no suman ni cortan. |
+| Camino del mes | 10, 25, 50, 75, 100 y 120 % de la meta, bajo la barra. El primero (“Plan”) llega cumplido. Cada nodo hasta la meta deja elegir un antojo sin gastar gemas. |
+| Volver | Con más de 3 días quieto, “Volviste” con la tarea que te cuesta y la acción de la restricción. +3 gemas y +10 XP. |
+| Cofre de la semana | +5 si fue activa, +1 cada 5 misiones. Se sabe lo que trae, se abre desde el domingo y no vence. |
+| Logros | US$ 10.000 a 100.000, mes récord, excedente, cliente directo, nadie sobre el 60 %, recurrentes, postulaciones, exámenes, seguimientos, arranques, tarifa +25 y +50 %, semanas bajo el techo. Los grandes pagan 10 gemas. |
+| Sin respuesta | Con 10 postulaciones sin respuesta en 14 días pide revisar el perfil (+30 XP). |
+
+## Fase 3: hecha
+
+| Qué | Cómo quedó |
+|---|---|
+| Pase del mes | Rangos 5, 10, 15 y 20 dejan elegir un antojo. Lo no elegido no vence. |
+| Apuesta de la semana | 10 gemas, lunes o martes; si cumplís vuelven 20. Es la única pérdida posible y es voluntaria. |
+| Modo podcast | Tu tentación aparece en el timer sólo si la tarea es de buscar trabajo. |
+| Cosméticos | 3 colores, 2 sonidos de cobro y 3 títulos. |
+
+La pestaña Juego (logros, apuesta, cosméticos) no está en el menú: se abre desde la gema de arriba.
+
 ## Diferencias con el informe
 
 - **Las gemas no se pagan por registrar ni por cargar pagos** desde el día del cambio. Lo ganado antes no se toca.
 - **La restricción se fija por día**, no por semana: sale sola del semáforo.
-- **"Primer timer antes de tu hora"** y el **medidor de energía** no entraron: piden cargar un dato más por día.
-- **"En riesgo" a los 60 días** se avisa en el resumen de monedas; los reclamos ya los pide el semáforo antes (14 y 21 días).
-
-## Fase 2: después de unas semanas de uso
-
-Racha semanal con reparación, pantalla de regreso, cofre semanal con contenido conocido, logros nuevos (US$ 10.000 o más, postulaciones, tarifa) y aviso tras 10 postulaciones sin respuesta.
-
-## Fase 3
-
-Pase del mes con elección, apuesta de gemas (opcional), modo podcast y cosméticos.
+- **Los premios de semana y de mes cuentan desde el día en que se actualizó** (`v3From`): no se pagan cofres ni premios por historia vieja. La racha semanal sí mira la historia.
+- **“Primer timer antes de tu hora”** y el **medidor de energía** no entraron (no estaban en ninguna fase y piden cargar un dato por día); tampoco el logro de “4 revisiones con energía”.
+- **“En riesgo” a los 60 días** se avisa en el resumen de monedas; los reclamos ya los pide el semáforo antes (14 y 21 días).
 
 ## Cómo saber si sirve
 

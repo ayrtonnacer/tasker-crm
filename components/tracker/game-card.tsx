@@ -6,6 +6,7 @@ import { fmtMoney, fmtShort } from '@/lib/game'
 import type { LootSummary, Milestone } from '@/lib/loot'
 import { monthPace } from '@/lib/pace'
 import type { OnTheWay } from '@/lib/stack'
+import type { PathNode } from '@/lib/season'
 
 type Props = {
   today: string
@@ -23,6 +24,10 @@ type Props = {
   way: OnTheWay
   summary: LootSummary
   onDefineGoal: () => void
+  /** Camino del mes (vacío sin meta) y premios sin elegir. */
+  path: PathNode[]
+  picks: number
+  onPicks: () => void
   /** Abre la pestaña Juego. Sin ella (Juego fuera del menú), la línea de nivel y misiones no se muestra. */
   onOpenGame?: () => void
 }
@@ -51,6 +56,13 @@ export function GameCard(p: Props) {
               return <span key={m.value} className={`track-chest ${done ? 'done' : ''}`} style={{ left: `${Math.min(100, (m.value / p.barTarget) * 100)}%` }}><BagIcon size={20} /><em className="step-tip">{name}: US$ {fmtShort(m.value)}{done ? ' · cumplido' : ''}</em></span>
             })}
           </div>
+          {p.path.length > 0 && (() => {
+            const next = p.path.find((n) => !n.done)
+            return <div className="month-path" aria-label="Camino del mes">
+              <ol>{p.path.map((n) => <li key={n.pct} className={n.done ? 'done' : ''} title={`${n.label}${n.pct ? ` · US$ ${fmtShort(n.value)}` : ''}${n.done ? ' · cumplido' : ''}`}><i />{n.pct === 0 ? 'Plan' : n.pct === 100 ? 'Meta' : `${n.pct}%`}</li>)}</ol>
+              <small><span>{next ? <>Próximo: <b>US$ {fmtShort(Math.ceil(next.value))}</b>{next.cap ? ' y elegís un premio' : ' · lo que pase la meta, al colchón'}</> : '¡Camino completo!'}</span>{p.picks > 0 && <button className="text-button" onClick={p.onPicks}>Elegir premio ({p.picks})</button>}</small>
+            </div>
+          })()}
           <div className="card-foot">
             <span title="Horas × tarifa más cobros y bonus: lo que ya trabajaste, cobrado o no.">Estimado <b>US$ {fmtMoney(p.monthEarned)}</b></span>
             <span className="way-foot" title="Lo que ya trabajaste y todavía no cobraste, de cualquier mes. Es un pronóstico: no cumple hitos hasta que lo cobres.">{p.way.total > 0 ? <><CoinIcon size={18} className="gi-ghost" /> En camino <b>US$ {fmtShort(Math.round(p.way.total))}</b></> : p.monthEarned > 0 ? 'Al día' : ''}</span>

@@ -1960,3 +1960,57 @@ body:has(.modal-backdrop) .bottom-nav { display: none; }
 .treat-sizes label input { width: 72px; padding: 5px 8px; }
 .treat-actions { display: flex; justify-content: flex-end; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .missions-plus { animation: none; } .carrot-ghost { transition: none; } }
+
+/* ---- semana y mes: racha semanal, cofres, premios, apuesta, cosméticos y camino ---- */
+.hud-unit { margin-left: 1px; color: var(--muted); font-size: calc(13px * var(--fs)); font-weight: 500; }
+.hud-gem { position: relative; }
+.hud-dot { position: absolute; top: 2px; right: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }
+.streak-pop { max-height: min(76vh, 640px); overflow-y: auto; }
+.daily-line { margin: 10px 0 0; color: var(--muted); font-size: calc(14px * var(--fs)); }
+.week-settings { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; color: var(--muted); font-size: calc(14px * var(--fs)); }
+.week-settings label, .free-weeks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.week-settings select { border: 1px solid var(--line-strong); border-radius: 8px; padding: 3px 6px; background: var(--surface); color: var(--text); font-size: calc(14px * var(--fs)); }
+.free-weeks button { border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px 10px; background: none; color: var(--text); font-size: calc(13px * var(--fs)); }
+.free-weeks button.preset-on { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.repair { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 10px; border: 1px solid var(--line-strong); border-radius: 12px; padding: 10px 12px; color: var(--strong); font-size: calc(15px * var(--fs)); }
+.repair small { color: var(--muted); font-size: calc(13px * var(--fs)); }
+.repair .ghost-button, .pick-options .ghost-button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; white-space: normal; text-align: left; }
+.chests { display: flex; flex-direction: column; gap: 8px; width: 100%; margin: 10px 0; padding: 0; list-style: none; }
+.chests li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line-strong); border-radius: 12px; padding: 10px 12px; }
+.chests li > span { display: flex; flex-direction: column; color: var(--strong); font-size: calc(15px * var(--fs)); }
+.chests small { color: var(--muted); font-size: calc(13px * var(--fs)); }
+.chests button { display: inline-flex; align-items: center; gap: 4px; }
+.picks { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; border: 2px solid var(--accent); border-radius: 12px; padding: 10px 12px; color: var(--strong); font-size: calc(15px * var(--fs)); }
+.picks small { color: var(--muted); font-size: calc(13px * var(--fs)); }
+.pick-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick-options .ghost-button.on { border-color: var(--accent-strong); }
+.pick-options svg { width: 14px; height: 14px; }
+.bet { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bet-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: calc(15px * var(--fs)); }
+.bet-list li { display: flex; justify-content: space-between; gap: 10px; }
+.cosmetics { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cosmetics h4 { margin: 0 0 6px; color: var(--muted); font-size: calc(13px * var(--fs)); }
+.month-path { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.month-path ol { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.month-path li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--muted); font-size: calc(13px * var(--fs)); white-space: nowrap; }
+.month-path li i { position: relative; z-index: 1; width: 12px; height: 12px; border: 2px solid var(--line-strong); border-radius: 50%; background: var(--surface); }
+.month-path li + li::before { content: ''; position: absolute; top: 5px; right: 50%; width: 100%; height: 2px; background: var(--line); }
+.month-path li.done { color: var(--strong); }
+.month-path li.done i { border-color: var(--accent-strong); background: var(--accent); }
+.month-path li.done::before { background: var(--accent-strong); }
+.month-path small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--muted); font-size: calc(13px * var(--fs)); }
+.return-card { margin-bottom: 14px; }
+.return-card h3 { margin: 0; }
+.return-card p { margin: 4px 0 10px; color: var(--muted); }
+.return-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.return-options button { max-width: 100%; white-space: normal; text-align: left; }
+.bundle-note a { text-decoration: underline; }
+/* Al cobrar, las monedas fantasma se vuelven sólidas. */
+.task-done-spark.convert svg { animation: coin-solid 1.1s ease .25s both; }
+@keyframes coin-solid { from { filter: grayscale(1); opacity: .35; } 55% { filter: grayscale(1); opacity: .45; } to { filter: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .task-done-spark.convert svg { animation: none; } }
+
+/* Colores comprados con gemas. */
+:root[data-accent="celeste"] { --accent: #8fd3ff; --accent-strong: #2b8fd0; --bolt: #8fd3ff; }
+:root[data-accent="violeta"] { --accent: #cdb4ff; --accent-strong: #8a4dff; --bolt: #cdb4ff; }
+:root[data-accent="coral"] { --accent: #ffab9d; --accent-strong: #e5604a; --bolt: #ffab9d; }

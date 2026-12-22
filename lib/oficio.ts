@@ -5,8 +5,9 @@
 import type { Stage } from './constraint'
 import type { Settings } from './game'
 import { byDate, weekStart, addDays, type Day, type LootData, type LootState } from './loot'
+import { PITY_XP, RETURN_XP, returnDays } from './season'
 
-export type XpId = 'postulacion' | 'examen' | 'aprobado' | 'seguimiento' | 'arranque' | 'foco' | 'tarea' | 'pago' | 'cobrado' | 'revision' | 'nueva' | 'tarifa'
+export type XpId = 'postulacion' | 'examen' | 'aprobado' | 'seguimiento' | 'arranque' | 'foco' | 'tarea' | 'pago' | 'cobrado' | 'revision' | 'nueva' | 'tarifa' | 'regreso' | 'perfil'
 
 /** Cuánto da cada cosa, qué eslabón de la cadena ataca (vale doble si es el que hoy frena) y su tope. Es la tabla que se muestra. */
 export const XP_RULES: { id: XpId; label: string; xp: number; stage?: Stage; note?: string }[] = [
@@ -22,6 +23,8 @@ export const XP_RULES: { id: XpId; label: string; xp: number; stage?: Stage; not
   { id: 'foco', label: 'Tarea de 25 min o más sin cortar', xp: 5, stage: 'tiempo', note: 'hasta 4 por día' },
   { id: 'tarea', label: 'Tarea terminada', xp: 3, note: 'desde la 6.ª, 1; desde la 11.ª, 0' },
   { id: 'cobrado', label: 'Cada US$ 10 cobrados', xp: 1 },
+  { id: 'perfil', label: 'Revisar el perfil tras 10 postulaciones sin respuesta', xp: PITY_XP, stage: 'trabajo' },
+  { id: 'regreso', label: 'Volver después de unos días', xp: RETURN_XP },
 ]
 const RULE = new Map(XP_RULES.map((r) => [r.id, r]))
 
@@ -38,7 +41,7 @@ export const dayLimit = (dailySeconds: number): number => (dailySeconds > 0 ? da
 
 export type XpLine = { id: XpId; label: string; n: number; xp: number; double: boolean }
 
-type Extra = { rises: number; fresh: number; review: boolean; weekBefore: number }
+type Extra = { rises: number; fresh: number; review: boolean; weekBefore: number; back: boolean; profile: boolean }
 
 function linesOf(day: Day, extra: Extra, stage: Stage | undefined, limit: number, weekLimit: number): XpLine[] {
   const out: XpLine[] = []
@@ -77,6 +80,8 @@ function linesOf(day: Day, extra: Extra, stage: Stage | undefined, limit: number
   add('tarea', Math.min(10, done), doneXp)
   const paid = Math.floor(day.payments.filter((p) => p.paid).reduce((s, p) => s + p.amount, 0) / 10)
   flat('cobrado', paid)
+  flat('perfil', extra.profile ? 1 : 0)
+  flat('regreso', extra.back ? 1 : 0)
   return out
 }
 
@@ -119,12 +124,14 @@ export function xpByDay(data: LootData, state: LootState, settings: Pick<Setting
   const out = new Map<string, XpLine[]>()
   const limit = dayLimit(data.dailySeconds ?? 0)
   const weekLimit = (settings.maxWeeklyHours ?? 0) * 3600
+  const back = new Set(returnDays(days, state.v3From, to))
+  const profile = new Set(state.profileChecks ?? [])
   const secondsOf = (d: string) => (days.get(d)?.tasks ?? []).reduce((s, t) => s + t.seconds, 0)
   for (let d = from; d <= to; d = addDays(d, 1)) {
     let weekBefore = 0
     if (weekLimit > 0) for (let w = weekStart(d); w < d; w = addDays(w, 1)) weekBefore += secondsOf(w)
     const day = days.get(d) ?? { tasks: [], payments: [], signals: [], contacts: [], plan: [], applied: 0, exams: 0, passed: 0, examSeconds: 0 }
-    const lines = linesOf(day, { rises: rises.get(d) ?? 0, fresh: fresh.get(d) ?? 0, review: reviews.get(weekStart(d)) === d, weekBefore }, state.days?.[d]?.stage, limit, weekLimit)
+    const lines = linesOf(day, { rises: rises.get(d) ?? 0, fresh: fresh.get(d) ?? 0, review: reviews.get(weekStart(d)) === d, weekBefore, back: back.has(d), profile: profile.has(d) }, state.days?.[d]?.stage, limit, weekLimit)
     if (lines.length) out.set(d, lines)
   }
   return out
@@ -150,6 +157,13 @@ export function oficio(data: LootData, state: LootState, settings: Pick<Settings
   const map = xpByDay(data, state, settings, `${today.slice(0, 7)}-01`, today)
   const lines = map.get(today) ?? []
   return { today: lines, todayXp: sum(lines), rank: rankFor([...map.values()].reduce((s, l) => s + sum(l), 0)), stage: state.days?.[today]?.stage }
+}
+
+/** XP total de cada mes (AAAA-MM), desde `from`: para el pase del mes. */
+export function xpByMonth(data: LootData, state: LootState, settings: Pick<Settings, 'maxWeeklyHours'>, from: string, today: string): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const [d, lines] of xpByDay(data, state, settings, `${from.slice(0, 7)}-01`, today)) out.set(d.slice(0, 7), (out.get(d.slice(0, 7)) ?? 0) + sum(lines))
+  return out
 }
 
 export type Levers = { applied: number; exams: number; follow: number }

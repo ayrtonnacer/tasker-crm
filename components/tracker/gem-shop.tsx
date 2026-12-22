@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { GemIcon, ShieldIcon } from '@/components/tracker/game-icons'
 import { GEM_RULES, IDLE_GEMS, MAX_PROTECTORS, MAX_TREAT_COST, PROTECTOR_COST, TREAT_SIZES, activeTreats, type LootState, type Treat } from '@/lib/loot'
+import { ACTIVE_WEEK_GEMS, QUESTS_PER_CHEST_GEM, RETURN_GEMS } from '@/lib/season'
 
 /** Cómo se ganan las gemas: la misma tabla en el popover de la gema y en la pestaña Juego. */
 export function GemRules() {
@@ -11,7 +12,10 @@ export function GemRules() {
     ['Cada misión del día cumplida', `+${GEM_RULES.quest}`],
     ['Las 3 misiones del día', `+${GEM_RULES.allQuests}`],
     ['La revisión del sprint', `+${GEM_RULES.review}`],
-    ['Cada logro nuevo', `+${GEM_RULES.badge}`],
+    ['Cada logro nuevo (los grandes, el doble)', `+${GEM_RULES.badge}`],
+    ['Cofre de una semana activa', `+${ACTIVE_WEEK_GEMS}`],
+    [`Cada ${QUESTS_PER_CHEST_GEM} misiones de la semana (en el cofre)`, '+1'],
+    ['Volver después de unos días', `+${RETURN_GEMS}`],
   ]
   return (
     <ul className="gem-rules">

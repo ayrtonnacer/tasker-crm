@@ -67,11 +67,12 @@ export type Client = {
  * Rol de la plataforma en tu stack: Ancla = volumen estable aunque pague menos; Earner = tu motor, buena tarifa y volumen
  * variable; Unicornio = proyectos expertos y esporádicos, suben el promedio pero no se presupuestan.
  */
-export type PlatformRole = 'earner' | 'ancla' | 'unicornio'
+export type PlatformRole = 'earner' | 'ancla' | 'unicornio' | 'directo'
 export const PLATFORM_ROLES: { id: PlatformRole; label: string; help: string }[] = [
   { id: 'earner', label: 'Earner', help: 'Tu motor principal: buena tarifa, volumen variable' },
   { id: 'ancla', label: 'Ancla', help: 'Volumen estable para cuando lo demás se seca; paga menos' },
   { id: 'unicornio', label: 'Unicornio', help: 'Proyectos expertos y esporádicos: suben el promedio, no se presupuestan' },
+  { id: 'directo', label: 'Directo', help: 'Un cliente tuyo, sin plataforma en el medio' },
 ]
 
 export type AiPolicy = 'no' | 'gramatica' | 'si'

@@ -3,7 +3,7 @@
 import { Lock } from 'lucide-react'
 import { BadgeGlyph, GemIcon } from '@/components/tracker/game-icons'
 import { BADGE_GROUPS, type Badge } from '@/lib/badges'
-import { GEM_RULES, addDays } from '@/lib/loot'
+import { GEM_RULES, MAJOR_BADGES, addDays } from '@/lib/loot'
 
 type Props = {
   badges: Badge[]
@@ -41,7 +41,7 @@ export function BadgesGrid({ badges, unlocked, dates, today }: Props) {
                       <small>{b.desc}</small>
                       {!on && b.goal > 1 && <span className="badge-prog"><span className="quest-bar"><i style={{ width: `${pct}%` }} /></span><small>{num(b.now)}/{num(b.goal)}</small></span>}
                     </span>
-                    <span className="badge-reward" title={`${GEM_RULES.badge} gemas al ganarlo`}><GemIcon size={16} />+{GEM_RULES.badge}</span>
+                    <span className="badge-reward" title={`${MAJOR_BADGES.has(b.id) ? GEM_RULES.majorBadge : GEM_RULES.badge} gemas al ganarlo`}><GemIcon size={16} />+{MAJOR_BADGES.has(b.id) ? GEM_RULES.majorBadge : GEM_RULES.badge}</span>
                   </li>
                 )
               })}

@@ -50,9 +50,9 @@ Cada función tiene que ayudar a contestar al menos una:
 
 ## Cómo usamos la psicología (diseño de comportamiento)
 
-- **Refuerzo honesto:** las monedas son dólares cobrados. Sin azar, sin cofres, sin recompensas infladas.
-- **Constancia sin castigo:** la racha se protege con protectores que se compran con gemas (10 💎, hasta 2). No hay vidas ni pérdidas.
-- **Gemas = hábitos, monedas = plata:** las gemas premian las misiones del día, la revisión semanal y los logros; nunca horas de más. Se gastan en antojos (premios de verdad que definís vos) y protectores. Las monedas (dólares cobrados) no se gastan ni se cambian por gemas.
+- **Refuerzo honesto:** las monedas son dólares cobrados. Sin azar ni recompensas infladas; el cofre de la semana trae algo que se sabe de antemano y no vence.
+- **Constancia sin castigo:** la racha principal es semanal (con semanas libres y reparación); la diaria se protege con protectores que se compran con gemas (10 💎, hasta 2). No hay vidas ni pérdidas.
+- **Gemas = hábitos, monedas = plata:** las gemas premian las misiones del día, la revisión semanal y los logros; nunca horas de más. Se gastan en antojos (premios de verdad que definís vos), protectores, reparar la racha, cosméticos y una apuesta voluntaria (la única forma de perder gemas). Las monedas (dólares cobrados) no se gastan ni se cambian por gemas.
 - **Premio inmediato a lo que trae plata:** la XP de oficio premia postularte, rendir exámenes, seguir contactos, arrancar y subir la tarifa, y vale doble en la restricción del día. Se juzga por esas acciones, no por los puntos (ver `juego.md`).
 - **Freno de fábrica:** pasarte de tus horas o trabajar de madrugada no suma.
 - **Progreso visible:** una meta, una barra y un ritmo necesario. Un solo aviso a la vez.

@@ -24,7 +24,7 @@ export function bestProject(c: Client, projects: Project[]): Project | null {
     .reduce<Project | null>((m, p) => (!m || p.rate > m.rate ? p : m), null)
 }
 
-const ROLE_ORDER: Record<PlatformRole, number> = { earner: 0, unicornio: 1, ancla: 2 }
+const ROLE_ORDER: Record<PlatformRole, number> = { earner: 0, directo: 0, unicornio: 1, ancla: 2 }
 
 export type TodayRow = { client: Client; projectId: string | null; rate: number; empty: boolean; workedToday: boolean }
 
