@@ -21,7 +21,7 @@ const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
 // Una tarea del backlog y una rutina se cargan con el mismo formulario: la rutina es una tarea que se repite.
 // `fromPlan` / `fromRoutine`: la tarea era de la otra clase y al guardar se pasa (se borra la de antes).
 type RoutineDraft = { id?: string; text: string; projectId: string | null; days: number[]; tags: string; fromPlan?: string }
-type PlanDraft = { item: PlanItem; text: string; projectId: string | null; note: string; due: string; forToday: boolean; minutes: string; priority?: Priority; fromRoutine?: string }
+type PlanDraft = { item: PlanItem; text: string; projectId: string | null; note: string; due: string; forToday: boolean; minutes: string; priority?: Priority; hard?: boolean; fromRoutine?: string }
 
 const PRIORITIES: { id: Priority | 'normal'; label: string }[] = [{ id: 'alta', label: 'Alta' }, { id: 'normal', label: 'Normal' }, { id: 'baja', label: 'Baja' }]
 const withPriority = (i: PlanItem, priority?: Priority | 'normal'): PlanItem => { const { priority: _old, ...rest } = i; return priority && priority !== 'normal' ? { ...rest, priority } : rest }
@@ -188,11 +188,11 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
     const text = planDraft.text.trim()
     if (!text) { setPlanError('Ponele un nombre a la tarea.'); return null }
     const note = planDraft.note.trim()
-    const { note: _old, due: _oldDue, ...rest } = planDraft.item
+    const { note: _old, due: _oldDue, hard: _oldHard, ...rest } = planDraft.item
     const minutes = Math.max(0, Math.min(960, Math.round(Number(planDraft.minutes) || 0)))
     // "Para hoy" marca el día; sin marcar se conserva un día futuro ya elegido y, si no, vuelve al backlog.
     const date = planDraft.forToday ? today : rest.date > today ? rest.date : ''
-    const item = withPriority({ ...rest, text, projectId: planDraft.projectId, date, hours: minutes / 60, ...(note ? { note } : {}), ...(planDraft.due ? { due: planDraft.due } : {}) }, planDraft.priority)
+    const item = withPriority({ ...rest, text, projectId: planDraft.projectId, date, hours: minutes / 60, ...(note ? { note } : {}), ...(planDraft.due ? { due: planDraft.due } : {}), ...(planDraft.hard ? { hard: true } : {}) }, planDraft.priority)
     onUpdatePlan(item)
     if (planDraft.fromRoutine) setRoutines((cur) => cur.filter((y) => y.id !== planDraft.fromRoutine))
     setPlanDraft(null)
@@ -200,7 +200,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
   }
 
   function openPlan(i: PlanItem) {
-    setPlanDraft({ item: i, text: i.text, projectId: i.projectId, note: i.note ?? '', due: i.due ?? '', forToday: !!i.date && i.date <= today, minutes: i.hours > 0 ? String(Math.round(i.hours * 60)) : '', priority: i.priority })
+    setPlanDraft({ item: i, text: i.text, projectId: i.projectId, note: i.note ?? '', due: i.due ?? '', forToday: !!i.date && i.date <= today, minutes: i.hours > 0 ? String(Math.round(i.hours * 60)) : '', priority: i.priority, hard: i.hard })
     setPlanError('')
   }
 
@@ -279,7 +279,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
                 <button className="icon-button row-check" onClick={() => onDonePlan(i)} aria-label={`Marcar “${i.text}” como hecha`} title="Hecha, sin cronometrar"><Check /></button>
                 <button className="task-info" onClick={() => openPlan(i)} title="Editar">
                   <strong>{i.text}</strong>
-                  <span><i className="dot" style={{ background: p?.color ?? 'var(--faint)' }} /> {p?.name ?? 'Elegí un proyecto'}{forToday && <b> · Hoy</b>}{i.hours > 0 && <span className="plan-hours"> · {fmtMinutes(Math.round(i.hours * 60))}</span>}{i.due && <b className={`due-tag ${i.due < today ? 'due-late' : i.due === today ? 'due-today' : ''}`}> · {dueLabel(i.due, today)}</b>}</span>
+                  <span><i className="dot" style={{ background: p?.color ?? 'var(--faint)' }} /> {p?.name ?? 'Elegí un proyecto'}{forToday && <b> · Hoy</b>}{i.hard && <b className="hard-tag" title="Te cuesta arrancarla: empezarla suma 15 XP, aunque sean 2 minutos"> · Me cuesta</b>}{i.hours > 0 && <span className="plan-hours"> · {fmtMinutes(Math.round(i.hours * 60))}</span>}{i.due && <b className={`due-tag ${i.due < today ? 'due-late' : i.due === today ? 'due-today' : ''}`}> · {dueLabel(i.due, today)}</b>}</span>
                   {i.note && <em className="task-note" title={i.note}><StickyNote /> {i.note}</em>}
                 </button>
                 <div className="row-actions">
@@ -371,6 +371,7 @@ export function TasksView({ tasks, backlog, routines, setRoutines, onStartRoutin
               <label className="check-line"><input type="checkbox" checked={false} onChange={() => toRoutine(planDraft)} /> Se repite</label>
               <label>Fecha límite<span className="due-field"><input type="date" value={planDraft.due} onChange={(e) => setPlanDraft({ ...planDraft, due: e.target.value })} />{planDraft.due && <button type="button" className="text-button" onClick={() => setPlanDraft({ ...planDraft, due: '' })}>Quitar</button>}</span></label>
               <label>Estimación (min)<input type="number" min={0} max={960} step={5} value={planDraft.minutes} onChange={(e) => setPlanDraft({ ...planDraft, minutes: e.target.value })} placeholder="Opcional" /></label>
+              <label className="check-line" title="Empezarla suma 15 XP, aunque sean 2 minutos"><input type="checkbox" checked={!!planDraft.hard} onChange={(e) => setPlanDraft({ ...planDraft, hard: e.target.checked || undefined })} /> Me cuesta arrancarla</label>
               <label className="check-line"><input type="checkbox" checked={planDraft.forToday} onChange={(e) => setPlanDraft({ ...planDraft, forToday: e.target.checked })} /> Hacerla hoy</label>
               <label>Nota<textarea rows={3} value={planDraft.note} onChange={(e) => setPlanDraft({ ...planDraft, note: e.target.value })} maxLength={20000} placeholder="Qué hay que hacer, links, detalles…" /></label>
             </div>

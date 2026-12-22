@@ -1900,3 +1900,63 @@ select, input, textarea { max-width: 100%; }
   .backlog-group .task-row:not(.routine-row) .row-actions { flex: 1 1 100%; justify-content: flex-end; gap: 4px; }
 }
 body:has(.modal-backdrop) .bottom-nav { display: none; }
+
+/* ---- misiones, XP de oficio, antojos y plata en camino ---- */
+.gi-ghost { opacity: .45; }
+.gi-ghost .gi-fill { fill: none; stroke-dasharray: 3 2.4; }
+.carrot-track .carrot-fill { position: relative; }
+.carrot-ghost { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: repeating-linear-gradient(115deg, color-mix(in srgb, var(--accent) 45%, transparent) 0 5px, transparent 5px 10px); transition: width .6s; }
+.way-foot { display: inline-flex; align-items: center; gap: 4px; }
+.way-line { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; border: 1px dashed var(--line-strong); border-radius: 12px; padding: 10px 12px; }
+.way-line span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.way-line b { color: var(--strong); font-size: calc(15px * var(--fs)); }
+.way-line small { color: var(--muted); font-size: calc(13px * var(--fs)); line-height: 1.4; }
+.missions-card { margin: 0 0 16px; }
+.missions-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 8px; }
+.missions-head h3 { margin: 0; }
+.missions-head h3 small { color: var(--muted); font-size: calc(14px * var(--fs)); font-weight: 400; }
+.missions-rank { position: relative; display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: calc(14px * var(--fs)); white-space: nowrap; }
+.missions-rank b { color: var(--strong); }
+.missions-rank .xp-track { width: 90px; }
+.missions-rank small { font-size: calc(13px * var(--fs)); font-variant-numeric: tabular-nums; }
+.missions-plus { position: absolute; right: 0; bottom: 100%; color: var(--ok); font-style: normal; font-weight: 800; animation: xp-rise 1.6s ease-out forwards; pointer-events: none; }
+@keyframes xp-rise { from { opacity: 0; transform: translateY(8px); } 20% { opacity: 1; } to { opacity: 0; transform: translateY(-10px); } }
+.missions-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.missions-list li { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.missions-list li.done .quest-check { border-color: var(--ok); background: var(--ok); }
+.missions-list li.done .missions-text { color: var(--muted); }
+.missions-text { display: flex; flex: 1; flex-direction: column; min-width: 0; color: var(--text); font-size: calc(15px * var(--fs)); line-height: 1.3; }
+.missions-text small { color: var(--muted); font-size: calc(13px * var(--fs)); }
+.missions-list .quest-reward { min-width: 42px; }
+.missions-foot { margin: 6px 0 0; color: var(--muted); font-size: calc(14px * var(--fs)); }
+.missions-over, .break-note { color: var(--warn-text); }
+.missions-how { margin-top: 8px; color: var(--muted); font-size: calc(14px * var(--fs)); }
+.missions-how summary { cursor: pointer; }
+.missions-how .gem-rules { margin: 10px 0 0; }
+.xp-note { margin: 10px 0 0; line-height: 1.4; }
+.xp-lines { display: flex; flex-direction: column; gap: 5px; margin: 8px 0 0; padding: 0; list-style: none; }
+.xp-lines li { display: flex; justify-content: space-between; gap: 12px; color: var(--text); }
+.xp-lines small { color: var(--muted); font-size: calc(13px * var(--fs)); }
+.xp-table { border-top: 1px solid var(--line); padding-top: 8px; }
+.xp-double { margin-left: 6px; border-radius: 6px; padding: 0 5px; background: var(--accent); color: var(--on-accent); font-size: calc(13px * var(--fs)); }
+.hard-tag { color: var(--warn-text); }
+.gem-pop { max-height: min(76vh, 640px); overflow-y: auto; }
+.gem-pop > .shop-item { grid-template-columns: auto 1fr; margin-top: 14px; }
+.gem-pop > .shop-item .shop-buy { grid-column: 1 / -1; flex-direction: row; justify-content: center; gap: 8px; }
+@media (max-width: 760px) { .topbar .streak-pop { position: fixed; top: 60px; right: 12px; left: 12px; width: auto; max-width: none; } }
+.treats { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.treats-head { display: flex; align-items: center; justify-content: space-between; color: var(--strong); font-size: calc(15px * var(--fs)); }
+.treat-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.treat-list li { display: flex; align-items: center; gap: 8px; }
+.treat-text { display: flex; flex: 1; flex-direction: column; min-width: 0; color: var(--text); font-size: calc(15px * var(--fs)); overflow-wrap: anywhere; }
+.treat-text small { color: var(--muted); font-size: calc(13px * var(--fs)); }
+.shop-buy.treat-buy { flex: none; padding: 5px 12px; }
+.treat-form { display: flex; flex-direction: column; gap: 8px; }
+.treat-form input { width: 100%; min-width: 0; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; background: var(--surface); color: var(--text); font-size: calc(15px * var(--fs)); }
+.treat-sizes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.treat-sizes button { border: 1px solid var(--line-strong); border-radius: 999px; padding: 4px 10px; background: none; color: var(--text); font-size: calc(13px * var(--fs)); }
+.treat-sizes button.preset-on { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.treat-sizes label { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.treat-sizes label input { width: 72px; padding: 5px 8px; }
+.treat-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .missions-plus { animation: none; } .carrot-ghost { transition: none; } }

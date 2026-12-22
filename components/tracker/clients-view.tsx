@@ -53,6 +53,7 @@ import {
   isPipeline,
   projectStatus as stageOf,
   withRate,
+  withClientStatus,
   withStatus,
 } from '@/lib/game'
 import type { Health, Signal } from '@/lib/health'
@@ -209,13 +210,13 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
       trial: clientDraft.trialUntil && parseAmount(clientDraft.trialHours) > 0 ? { until: clientDraft.trialUntil, minHours: parseAmount(clientDraft.trialHours) } : undefined }
     if (clientDraft.id) {
       const old = clients.find((c) => c.id === clientDraft.id)
-      setClients((cur) => cur.map((c) => (c.id === clientDraft.id ? { ...c, ...data } : c)))
+      setClients((cur) => cur.map((c) => (c.id === clientDraft.id ? withClientStatus({ ...c, ...data, status: c.status }, data.status, dateKey()) : c)))
       // Las tareas guardan el nombre: se actualiza para que historial y gráficos coincidan.
       if (old && old.name !== name) {
         const ids = new Set(projects.filter((p) => p.clientId === old.id).map((p) => p.id))
         setTasks((cur) => cur.map((t) => (t.projectId && ids.has(t.projectId) ? { ...t, client: name } : t)))
       }
-    } else setClients((cur) => [...cur, { id: uid(), ...data }])
+    } else setClients((cur) => [...cur, { id: uid(), ...data, history: [{ status: clientStatus(data), date: dateKey() }] }])
     setClientDraft(null)
     setError('')
   }
@@ -293,7 +294,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
 
   /** Aplica el cambio de etapa que sugiere una alerta de la salud de ingresos. */
   function applyFix(fix: NonNullable<Signal['fix']>) {
-    setClients((cur) => cur.map((c) => (c.id === fix.clientId ? { ...c, status: fix.type === 'pause' ? 'pausado' : 'activo' } : c)))
+    setClients((cur) => cur.map((c) => (c.id === fix.clientId ? withClientStatus(c, fix.type === 'pause' ? 'pausado' : 'activo', dateKey()) : c)))
   }
 
   function deleteProject(p: Project) {

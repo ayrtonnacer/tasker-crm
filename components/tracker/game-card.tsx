@@ -1,10 +1,11 @@
 'use client'
 
 import { ChevronRight } from 'lucide-react'
-import { BagIcon } from '@/components/tracker/game-icons'
+import { BagIcon, CoinIcon } from '@/components/tracker/game-icons'
 import { fmtMoney, fmtShort } from '@/lib/game'
 import type { LootSummary, Milestone } from '@/lib/loot'
 import { monthPace } from '@/lib/pace'
+import type { OnTheWay } from '@/lib/stack'
 
 type Props = {
   today: string
@@ -18,6 +19,8 @@ type Props = {
   todayGold: number
   collected: number | null
   monthEarned: number
+  /** Trabajado y sin cobrar, de cualquier mes. */
+  way: OnTheWay
   summary: LootSummary
   onDefineGoal: () => void
   /** Abre la pestaña Juego. Sin ella (Juego fuera del menú), la línea de nivel y misiones no se muestra. */
@@ -30,7 +33,7 @@ export function GameCard(p: Props) {
   const doneCount = p.summary.quests.filter((q) => q.done).length
   const cobrado = p.collected ?? 0
   const pace = p.monthTarget > 0 ? monthPace(p.monthTarget, cobrado, p.today, p.hourRate) : null
-  const porCobrar = Math.max(0, p.monthEarned - cobrado)
+  const pctOf = (n: number) => Math.min(100, (n / p.barTarget) * 100)
   const hours = pace && pace.hoursPerDay > 0 ? ` (≈ ${(Math.round(pace.hoursPerDay * 10) / 10).toString().replace('.', ',')} h)` : ''
   return (
     <section className="card game-card" aria-label="Tu mes y tu juego">
@@ -39,7 +42,9 @@ export function GameCard(p: Props) {
           <div className="card-label"><span>Cobrado en {p.monthName}</span>{p.monthTarget ? <span>Meta US$ {fmtShort(p.monthTarget)}</span> : <button className="text-button" onClick={p.onDefineGoal}>Definir meta</button>}</div>
           <div className="hero-number">US$ {fmtMoney(cobrado)}</div>
           <div className="carrot-track">
-            <div className="carrot-fill" style={{ width: `${Math.min(100, (cobrado / p.barTarget) * 100)}%` }} />
+            {/* En camino: fantasma, atrás de lo cobrado. Sólo lo cobrado cumple un hito. */}
+            {p.way.total > 0 && <div className="carrot-ghost" style={{ width: `${pctOf(cobrado + p.way.total)}%` }} />}
+            <div className="carrot-fill" style={{ width: `${pctOf(cobrado)}%` }} />
             {p.marks.map((m, i) => {
               const done = cobrado >= m.value
               const name = m.goal ? 'Meta del mes' : `Micro objetivo ${i + 1}`
@@ -48,7 +53,7 @@ export function GameCard(p: Props) {
           </div>
           <div className="card-foot">
             <span title="Horas × tarifa más cobros y bonus: lo que ya trabajaste, cobrado o no.">Estimado <b>US$ {fmtMoney(p.monthEarned)}</b></span>
-            <span>{porCobrar > 0 ? <>Por cobrar <b>US$ {fmtShort(Math.round(porCobrar))}</b></> : p.monthEarned > 0 ? 'Al día' : ''}</span>
+            <span className="way-foot" title="Lo que ya trabajaste y todavía no cobraste, de cualquier mes. Es un pronóstico: no cumple hitos hasta que lo cobres.">{p.way.total > 0 ? <><CoinIcon size={18} className="gi-ghost" /> En camino <b>US$ {fmtShort(Math.round(p.way.total))}</b></> : p.monthEarned > 0 ? 'Al día' : ''}</span>
           </div>
           {pace && <div className="card-foot pace-line">{pace.done ? <span><b>¡Meta del mes cumplida!</b></span> : <><span>Para la meta: <b>US$ {fmtShort(Math.ceil(pace.perDay))}/día</b>{hours}</span><span>quedan {pace.daysLeft} día{pace.daysLeft === 1 ? '' : 's'}</span></>}</div>}
         </div>

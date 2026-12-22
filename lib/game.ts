@@ -59,6 +59,8 @@ export type Client = {
   trial?: { until: string; minHours: number }
   /** Días (AAAA-MM-DD) en que entraste y no había tareas: mide qué tan confiable es el volumen. */
   emptyDays?: string[]
+  /** Cada cambio de etapa, con su fecha (las plataformas viejas no lo tienen). */
+  history?: { status: Stage; date: string }[]
 }
 
 /**
@@ -174,16 +176,23 @@ export const HIDDEN_FROM_TIMER: ProjectStatus[] = ['terminado', 'rechazado']
 export const projectStatus = (p: { status?: ProjectStatus } | null | undefined): ProjectStatus => p?.status ?? 'activo'
 export const isPipeline = (p: { status?: ProjectStatus } | null | undefined): boolean => PIPELINE.includes(projectStatus(p))
 
-/** Cambia la etapa y deja la fecha del cambio en el historial. Sin cambio de etapa devuelve el mismo proyecto. */
 /** Registra un cambio de tarifa por hora (no hace nada si no cambió). */
 export function withRate(p: Project, rate: number, today: string): Project {
   if (rate === p.rate) return p
   return { ...p, rate, rateChanges: [...(p.rateChanges ?? []), { from: p.rate, to: rate, date: today }] }
 }
 
+/** Cambia la etapa y deja la fecha del cambio en el historial. Sin cambio de etapa devuelve el mismo proyecto. */
 export function withStatus(p: Project, status: ProjectStatus, today: string): Project {
   if (projectStatus(p) === status) return p
   return { ...p, status, history: [...(p.history ?? []), { status, date: today }] }
+}
+
+/** Lo mismo para una plataforma: así una postulación a una plataforma también queda con fecha. */
+export function withClientStatus(c: Client, status: ClientStatus, today: string): Client {
+  const next = clientStatus({ status })
+  if (clientStatus(c) === next) return { ...c, status }
+  return { ...c, status, history: [...(c.history ?? []), { status: next, date: today }] }
 }
 
 /** Ajustes propios del usuario para decidir cuándo buscar otra plataforma (se guardan sólo en este navegador). */
@@ -200,6 +209,7 @@ export type Contact = {
   platform?: string // dónde trabaja ahora
   note?: string
   checkedAt?: string // AAAA-MM-DD: última vez que revisaste su perfil
+  checks?: string[] // todos los días en que lo revisaste (checkedAt es el último)
   history?: { platform: string; date: string }[]
 }
 /**
@@ -315,7 +325,7 @@ export type Goal = { baseline: number; pct: number; months: number; start: strin
  */
 /** Prioridad de un pendiente. Sin valor = normal (los datos viejos no la tienen). */
 export type Priority = 'alta' | 'baja'
-export type PlanItem = { id: string; date: string; text: string; projectId: string | null; hours: number; done: boolean; note?: string; due?: string /* AAAA-MM-DD: fecha límite */; doneAt?: string; priority?: Priority; sprint?: string /* AAAA-MM-DD: sprint al que se comprometió (ver lib/sprint.ts) */ }
+export type PlanItem = { id: string; date: string; text: string; projectId: string | null; hours: number; done: boolean; note?: string; due?: string /* AAAA-MM-DD: fecha límite */; doneAt?: string; priority?: Priority; hard?: boolean /* te cuesta arrancarla: empezarla vale más que terminarla */; sprint?: string /* AAAA-MM-DD: sprint al que se comprometió (ver lib/sprint.ts) */ }
 
 /** Tarea que se repite ciertos días de la semana (0 = domingo … 6 = sábado). */
 export type Routine = { id: string; text: string; projectId: string | null; days: number[]; tags: string[] }

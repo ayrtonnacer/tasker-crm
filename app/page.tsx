@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ChevronDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, Cloud, CloudOff, Check, Copy, DollarSign, Flame, Gamepad2, History, Home, Landmark, Newspaper, ListChecks, Megaphone, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
+import { ArrowDown, ChevronDown, ArrowUp, NotebookText, Volume2, VolumeX, Sprout, TreeDeciduous, Trees, BarChart3, BookOpen, Cloud, CloudOff, Check, Copy, DollarSign, Flame, Gamepad2, History, Home, Landmark, Newspaper, Pause, ListChecks, Megaphone, Moon, Sun, ListPlus, ListTodo, Pickaxe, Play, Plus, Radar, Repeat, Square, StickyNote, Tag, Users, X } from 'lucide-react'
 import {
   buildTask,
   canBill,
@@ -72,8 +72,11 @@ import { ProgressPanel } from '@/components/tracker/progress-panel'
 import { SprintPanel } from '@/components/tracker/sprint-panel'
 import { commitSprint, fillSprint, prevSprintId, proposeSprint, sprintId, sprintItems, toggleSprint } from '@/lib/sprint'
 import { useGitSync } from '@/lib/use-sync'
-import { playChime, playChestFound, playCoins, unlockAudio } from '@/lib/sound'
-import { EMPTY_LOOT, GEM_RULES, PROTECTOR_COST, addReview, buyProtector, migrateLoot, milestoneMarks, settleDays, summarize, weekStart, type LootState } from '@/lib/loot'
+import { playChime, playCoins, playStart, unlockAudio } from '@/lib/sound'
+import { EMPTY_LOOT, GEM_RULES, PROTECTOR_COST, addDays, addReview, addStart, addTreat, buyProtector, metQuests, migrateLoot, milestoneMarks, planDay, redeemTreat, removeTreat, settleDays, summarize, swapQuest, weekStart, type LootState, type PlanCtx } from '@/lib/loot'
+import { BREAK_SECONDS, dayLimit, leversOf, oficio } from '@/lib/oficio'
+import { onTheWay } from '@/lib/stack'
+import { MissionsCard } from '@/components/tracker/missions-card'
 import { badgeStatus, unlockBadges, unlockedIds } from '@/lib/badges'
 import { GameCard } from '@/components/tracker/game-card'
 import { effectiveRate } from '@/lib/finance'
@@ -504,12 +507,12 @@ export default function Page() {
   }
 
   /** Registra la tarea y festeja. */
-  function record(task: Task) {
+  function record(task: Task, keep = false) {
     setTasks((cur) => [task, ...cur])
     celebrate()
     if (soundOn) playChime()
     // Festejo al terminar: sin monedas (llegan al cobrar), con lo estimado por cobrar (ver lib/loot.ts).
-    setFx({ key: Date.now(), coins: 0, pending: task.amount > 0 ? task.amount : undefined, name: task.name, seconds: task.seconds })
+    setFx({ key: Date.now(), coins: 0, pending: task.amount > 0 ? task.amount : undefined, name: task.name, seconds: task.seconds, ...(keep ? { title: '¡Avanzaste!' } : {}) })
     toast(`Tarea terminada · ${fmtHours(task.seconds)}`, `${task.amount > 0 ? `+US$ ${fmtMoney(task.amount)} · ` : ''}${task.project}`)
   }
 
@@ -524,8 +527,16 @@ export default function Page() {
     setDraft((d) => ({ ...d, tags: [...parseTags(d.tags), tag].join(', ') }))
   }
 
+  /** Empezar también tiene su refuerzo: suena, y si venía del backlog cuenta para la misión de arrancar. */
+  function noteStart(planId?: string) {
+    if (soundOn) playStart()
+    const item = planId ? plan.find((x) => x.id === planId) : undefined
+    if (item) setLoot((cur) => addStart(cur, dateKey(), !!item.hard))
+  }
+
   function startTask() {
     const t = Date.now()
+    noteStart(draft.planId)
     setNow(t)
     setActive((a) => ({ ...a, startedAt: t, startTime: a.startTime ?? timeKey(), startDate: a.startDate ?? (a.startTime ? startDateOf(a) : dateKey()), target: a.target ?? (mode.down ? Math.max(1, mode.minutes) * 60 : undefined) }))
   }
@@ -615,7 +626,8 @@ export default function Page() {
     setNoteOpen(false)
   }
 
-  function stopTask() {
+  /** Termina y registra. `keep`: el pendiente queda en el backlog para seguirlo después (cortar a la mitad ayuda a retomar). */
+  function stopTask(keep = false) {
     if (elapsed < 1) return discardTask()
     const { name, ref } = splitRef(draft.name, draft.ref)
     // Con el check "Pasar a la wiki", el memo se guarda como nota y en la tarea queda sólo el enlace (un dato, un lugar).
@@ -625,9 +637,10 @@ export default function Page() {
       tags: parseTags(draft.tags), date: startDateOf(active), start: active.startTime, note, routineId: draft.routineId, projects, clients,
     })
     // Si venía del backlog queda marcada: cuenta para la misión "Terminá una tarea del backlog".
-    record(draft.planId ? { ...built, plan: true } : built)
+    record(draft.planId && !keep ? { ...built, plan: true } : built, keep)
     // Si venía del backlog, ya está hecha: sale del backlog. Si era del sprint queda como hecha, para que cuente en su avance.
-    if (draft.planId) {
+    if (draft.planId && keep) toast('Queda en el backlog', 'La próxima vez arrancás con algo ya empezado')
+    else if (draft.planId) {
       const id = draft.planId
       if (plan.some((x) => x.id === id && x.sprint)) setPlan((cur) => cur.map((x) => (x.id === id ? markDone(x, today) : x)))
       else removePlan(id)
@@ -652,6 +665,7 @@ export default function Page() {
     setNoteOpen(!!next.note)
     setActiveTab('Tareas')
     window.scrollTo({ top: 0, behavior: 'smooth' })
+    noteStart(next.planId)
     const t = Date.now()
     setNow(t)
     setActive({ base: 0, startedAt: t, startTime: timeKey(), startDate: dateKey(), target: mode.down ? Math.max(1, mode.minutes) * 60 : undefined })
@@ -775,7 +789,15 @@ export default function Page() {
   const streak = stats.streak + (elapsed > 0 && stats.todaySeconds === 0 ? 1 : 0)
   // Meta de horas por día = tus horas por semana ÷ 5 (0 = sin meta: no sale esa misión).
   const dailySeconds = settings.weeklyHours > 0 ? Math.round((settings.weeklyHours * 3600) / 5) : 0
-  const lootSummary = useMemo(() => summarize({ tasks, payments, signals, contacts, plan, dailySeconds }, loot, today), [tasks, payments, signals, contacts, plan, dailySeconds, loot, today])
+  const lootData = useMemo(() => ({ tasks, payments, signals, contacts, plan, projects, clients, dailySeconds }), [tasks, payments, signals, contacts, plan, projects, clients, dailySeconds])
+  const lootSummary = useMemo(() => summarize(lootData, loot, today), [lootData, loot, today])
+  const oficioNow = useMemo(() => oficio(lootData, loot, settings, today || dateKey()), [lootData, loot, settings, today])
+  const levers = useMemo(() => { const day = today || dateKey(); return { now: leversOf(lootData, day), before: leversOf(lootData, addDays(day, -7)) } }, [lootData, today])
+  // Plata en camino: trabajada y sin cobrar. Se muestra siempre aparte de lo cobrado.
+  const way = useMemo(() => onTheWay(clients, projects, tasks, payments, today || dateKey()), [clients, projects, tasks, payments, today])
+  const limitToday = dayLimit(dailySeconds)
+  const overtime = limitToday > 0 && stats.todaySeconds + elapsed >= limitToday
+  const planCtx: PlanCtx = { stage: constraint?.stage, hasExam: projects.some((p) => p.status === 'examen'), dailySeconds }
   const badges = useMemo(
     () => (today ? badgeStatus({ tasks, payments, projects, clients, settings, goal, reviews: loot.reviews, bestStreak: Math.max(stats.bestStreak, streak), today }) : []),
     [tasks, payments, projects, clients, settings, goal, loot.reviews, stats.bestStreak, streak, today],
@@ -800,6 +822,14 @@ export default function Page() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, today])
 
+  // Las misiones de hoy se fijan al abrir la app: la primera ataca la restricción de este momento.
+  const plannedToday = !!loot.days?.[today]
+  useEffect(() => {
+    if (!loaded || !today || plannedToday) return
+    setLoot((cur) => planDay(cur, today, planCtx))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, today, plannedToday])
+
   // Logros: los nuevos se anotan y se festejan una sola vez (la primera vez que se miran, los que ya tenías quedan sin festejo ni gemas).
   useEffect(() => {
     if (!loaded || !today || !loot.gemsFrom) return
@@ -816,7 +846,7 @@ export default function Page() {
   // Misiones del día: se cumplen solas y dan una gema. Se avisa cuando se cumple una (no al abrir la app).
   const questsDone = useRef<Set<string> | null>(null)
   useEffect(() => {
-    if (!loaded || !today || !loot.gemsFrom) return
+    if (!loaded || !today || !loot.gemsFrom || !plannedToday) return
     const done = new Set(lootSummary.quests.filter((q) => q.done).map((q) => q.key))
     const before = questsDone.current
     questsDone.current = done
@@ -824,9 +854,11 @@ export default function Page() {
     const fresh = lootSummary.quests.filter((q) => q.done && !before.has(q.key))
     if (!fresh.length) return
     if (soundOn) playCoins(2)
-    toast(fresh.length > 1 ? `${fresh.length} misiones cumplidas` : 'Misión cumplida', `${fresh.map((q) => q.label).join(' · ')} · +${fresh.length * GEM_RULES.quest} ${fresh.length === 1 ? 'gema' : 'gemas'}`)
+    const all = done.size === lootSummary.quests.length
+    const gems = fresh.length * GEM_RULES.quest + (all ? GEM_RULES.allQuests : 0)
+    toast(fresh.length > 1 ? `${fresh.length} misiones cumplidas` : 'Misión cumplida', `${fresh.map((q) => q.label).join(' · ')} · +${gems} ${gems === 1 ? 'gema' : 'gemas'}${all ? ' (las 3 de hoy)' : ''}`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, today, lootSummary.quests, loot.gemsFrom])
+  }, [loaded, today, lootSummary.quests, loot.gemsFrom, plannedToday])
 
   function buyProtectorNow() {
     const next = buyProtector(loot, lootSummary.wallet.gems)
@@ -834,6 +866,25 @@ export default function Page() {
     setLoot(next)
     if (soundOn) playChime()
     toast('Protector comprado', `−${PROTECTOR_COST} gemas · si un día no registrás, la racha sigue`)
+  }
+
+  function swapMission(slot: number) {
+    const next = swapQuest(loot, today, slot, planCtx, metQuests(today, lootData, loot))
+    if (next) setLoot(next)
+    else toast('No hay otra para cambiar', 'Las demás de hoy ya las cumpliste')
+  }
+
+  const treatActions = {
+    onAdd: (name: string, cost: number) => setLoot((cur) => addTreat(cur, name, cost, uid())),
+    onRemove: (t: { id: string }) => setLoot((cur) => removeTreat(cur, t.id)),
+    onRedeem: (t: { id: string; name: string; cost: number }) => {
+      if (!window.confirm(`¿Canjear “${t.name}” por ${t.cost} gemas?`)) return
+      const next = redeemTreat(loot, t.id, lootSummary.wallet.gems, today, uid())
+      if (!next) return
+      setLoot(next)
+      if (soundOn) playChime()
+      toast('Te lo ganaste', `${t.name} · −${t.cost} gemas`)
+    },
   }
 
   // Las monedas llegan al cobrar: cuando VOS marcás o cargás un pago cobrado, se festeja (lo que llega por sync, no).
@@ -886,7 +937,7 @@ export default function Page() {
       <div className="main-col">
       <header className="topbar">
         <div className="brand topbar-brand"><div className="brand-mark"><Pickaxe /></div><strong>Tasker CRM</strong></div>
-        {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} summary={lootSummary} onBuy={buyProtectorNow} />}
+        {loaded && today && <GameHud streak={streak} lit={workedToday} best={Math.max(stats.bestStreak, streak)} week={stats.weekStrip.map((d) => (d.isToday && workedToday ? { ...d, active: true } : d))} summary={lootSummary} loot={loot} way={way} treats={treatActions} onBuy={buyProtectorNow} />}
         <div className="header-actions">
           <button className="sync-button" onClick={toggleTheme} title={theme === 'dark' ? 'Pasar al tema claro' : 'Pasar al tema oscuro'} aria-label={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>{theme === 'dark' ? <Sun /> : <Moon />}</button>
           <button className="sync-button" onClick={() => { const next = !soundOn; setSoundOn(next); if (next) { unlockAudio(); playChime() } }} title={soundOn ? 'Sonido al terminar una tarea: activado' : 'Sonido al terminar una tarea: silenciado'} aria-label={soundOn ? 'Silenciar el sonido' : 'Activar el sonido'} aria-pressed={soundOn}>{soundOn ? <Volume2 /> : <VolumeX />}</button>
@@ -923,7 +974,7 @@ export default function Page() {
             {loaded && <div className="alert-chips">{alertChips}</div>}</section>
 
           {running && <button className="now-strip" onClick={() => setActiveTab('Tareas')} title="Ir al timer"><i className="now-dot" /><span>{draft.name.trim() || (draft.ref ? `Task ${shortRef(draft.ref)}` : 'Tarea en curso')}</span><b>{fmtClock(shown)}</b><small>Ir al timer →</small></button>}
-          {loaded && today && <GameCard today={today} hourRate={effectiveRate(projects, tasks, payments, today, 90)} monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} summary={lootSummary} onDefineGoal={() => setGoalEdit(true)} />}
+          {loaded && today && <GameCard today={today} hourRate={effectiveRate(projects, tasks, payments, today, 90)} monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} way={way} summary={lootSummary} onDefineGoal={() => setGoalEdit(true)} />}
           {loaded && today && <ProgressPanel progress={progress} today={today} onEditGoal={() => setGoalEdit(true)} />}
           <div className="today-block">
           <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} onOpenBacklog={() => setActiveTab('Tareas')} sprint={sprintNow.open.length + sprintNow.done.length > 0 ? { done: sprintNow.done.length, total: sprintNow.open.length + sprintNow.done.length } : undefined} />
@@ -961,7 +1012,8 @@ export default function Page() {
               <button className={`billable-toggle ${mode.down ? 'billable-on' : ''}`} onClick={() => setMode((m) => ({ ...m, down: !m.down }))} disabled={running} aria-pressed={mode.down} title={mode.down ? 'Cuenta regresiva: tocá para contar hacia arriba' : 'Contando hacia arriba: tocá para usar cuenta regresiva'} aria-label="Modo del timer">{mode.down ? <ArrowDown /> : <ArrowUp />}</button>
               <span className="clock-wrap"><span className="timer-clock" aria-live="off">{fmtClock(shown)}</span></span>
               {!running && draft.name.trim() && !draft.planId && <button className="icon-button" onClick={saveForLater} aria-label="Guardar en el backlog" title="Guardar en el backlog para hacerla después"><ListPlus /></button>}
-              <button className={`play-button ${running ? 'stop' : ''}`} onClick={running ? stopTask : startTask} aria-label={running ? 'Terminar y registrar' : 'Empezar'} title={running ? 'Terminar y registrar' : 'Empezar'}>{running ? <Square /> : <Play />}</button>
+              <button className={`play-button ${running ? 'stop' : ''}`} onClick={() => (running ? stopTask() : startTask())} aria-label={running ? 'Terminar y registrar' : 'Empezar'} title={running ? 'Terminar y registrar' : 'Empezar'}>{running ? <Square /> : <Play />}</button>
+              {running && draft.planId && <button className="icon-button" onClick={() => stopTask(true)} aria-label="Cortar acá y seguir después" title="Cortar acá y seguir después: registra el tiempo y la tarea queda en el backlog"><Pause /></button>}
               {elapsed > 0 && <button className="icon-button" onClick={discardTask} aria-label="Descartar" title="Descartar sin registrar"><X /></button>}
             </div>
           </section>
@@ -978,6 +1030,7 @@ export default function Page() {
             {(focus.sites.length > 0 || !running) && <button className={`focus-chip ${blocking ? 'focus-on' : ''}`} onClick={() => setFocusOpen(true)} title={focus.sites.length ? `Modo foco: ${focus.sites.join(', ')}${extVersion ? '' : ' · extensión no detectada: no se bloquea nada'}` : 'Bloqueá sitios que te distraen mientras corre el timer'}>
               {blocking ? (() => { const Tree = [Sprout, TreeDeciduous, Trees][treeStage(elapsed)]; return <><Tree /> Foco · {focus.sites.length} sitio{focus.sites.length === 1 ? '' : 's'} {extVersion ? `bloqueado${focus.sites.length === 1 ? '' : 's'}` : 'sin bloquear: falta la extensión'}</> })() : <><Sprout /> {focus.on && focus.sites.length ? `Modo foco: ${focus.sites.length} sitio${focus.sites.length === 1 ? '' : 's'}` : 'Modo foco'}{focus.sites.length > 0 && !extVersion && <b className="focus-warn" title="No detecto la extensión: no se bloquea nada">!</b>}</>}
             </button>}
+            {running && !active.target && elapsed >= BREAK_SECONDS && <span className="break-note">Llevás {fmtHours(elapsed)} seguidas: cortá 5 minutos, tomá agua y volvé.</span>}
             {running && active.target && <span>Cuenta regresiva de {fmtHours(active.target)}: al llegar a cero se registra sola</span>}
             {running && liveGold > 0 && <span>+US$ {fmtMoney(liveGold)} · {info.rate} USD/h</span>}
             {running && info.billing !== 'hora' && <span>{info.billing === 'interno' ? 'Personal: suma tiempo, no plata' : 'Se cobra por pagos: el tiempo te muestra cuánto rinde la hora'}</span>}
@@ -986,9 +1039,10 @@ export default function Page() {
             {!running && suggestedTags.length > 0 && <span className="tag-suggestions">{suggestedTags.map((t) => <button key={t} onClick={() => addTag(t)}>+ {t}</button>)}</span>}
           </div>
 
+          {loaded && today && plannedToday && <MissionsCard quests={lootSummary.quests} oficio={oficioNow} swapped={!!loot.days?.[today]?.swapped} onSwap={swapMission} overtime={overtime} />}
           {today && <SprintPanel id={currentSprint} today={today} open={sprintNow.open} done={sprintNow.done} proposal={sprintProposal} projects={projects} running={running} onCommit={(ids) => { setPlan((cur) => commitSprint(cur, currentSprint, ids)); toast('Sprint armado', `${ids.length} tarea${ids.length === 1 ? '' : 's'} hasta la próxima revisión`) }} onRemove={(i) => upsertPlan(toggleSprint(i, currentSprint))} onStart={startPlanItem} onDone={donePlan} onReview={() => setReviewOpen(true)} />}
         </>} sprint={currentSprint} onToggleSprint={(i) => upsertPlan(toggleSprint(i, currentSprint))} tasks={tasks} backlog={backlog} routines={routines} setRoutines={setRoutines} onStartRoutine={startRoutine} onCreateProject={(p) => setProjects((cur) => [...cur, p])} projects={projects} clients={clients} onStartPlan={startPlanItem} onRemovePlan={removePlan} onUpdatePlan={upsertPlan} onDonePlan={donePlan} onSetPlanToday={setPlanToday} today={today} onDelete={deleteTask} onDeleteMany={deleteMany} onSetBillable={setBillable} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} onAddManual={openManual} />}
-        {activeTab === 'Juego' && loaded && today && <GameView summary={lootSummary} badges={badges} unlocked={unlocked} loot={loot} today={today} onBuy={buyProtectorNow} />}
+        {activeTab === 'Juego' && loaded && today && <GameView summary={lootSummary} badges={badges} unlocked={unlocked} loot={loot} today={today} onBuy={buyProtectorNow} treats={treatActions} />}
         {activeTab === 'Noticias' && <NewsPanel page settings={settings} setSettings={setSettings} onSignal={(n) => { setSignals((cur) => [...cur, { id: uid(), date: today, kind: 'otro', title: n.title, url: n.url, note: n.feed }]); toast('Señal anotada en el radar', n.title) }} />}
         {activeTab === 'Estadísticas' && today && <>
           <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />
@@ -1032,7 +1086,7 @@ export default function Page() {
       {goalEdit && today && <GoalPanel editOnly onClose={() => setGoalEdit(false)} goal={goal} setGoal={setGoal} tasks={tasks} payments={payments} today={today} hourRate={effectiveRate(projects, tasks, payments, today, 90)} />}
       {focusOpen && <FocusModal focus={focus} extVersion={extVersion} blocking={blocking} onSave={(f) => { setFocus(f); setFocusOpen(false) }} onClose={() => setFocusOpen(false)} />}
 
-      {reviewOpen && <ReviewModal sprint={reviewSprint} due={reviewIsDue} next={nextSprint} constraint={constraint} steps={reviewSteps} reviewDay={settings.reviewDay} setReviewDay={(d) => setSettings({ ...settings, reviewDay: d })} onTodo={(text) => upsertPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false, sprint: currentSprint })} onDone={donePlan} onGo={goFromReview} onClose={() => setReviewOpen(false)} onFinish={({ todos }) => { const gem = !loot.reviews.some((r) => weekStart(r) === weekStart(today)); setLastReview(today); setLoot((cur) => addReview(cur, today)); setReviewOpen(false)
+      {reviewOpen && <ReviewModal sprint={reviewSprint} due={reviewIsDue} next={nextSprint} constraint={constraint} steps={reviewSteps} levers={levers} reviewDay={settings.reviewDay} setReviewDay={(d) => setSettings({ ...settings, reviewDay: d })} onTodo={(text) => upsertPlan({ id: uid(), date: '', text, projectId: null, hours: 0, done: false, sprint: currentSprint })} onDone={donePlan} onGo={goFromReview} onClose={() => setReviewOpen(false)} onFinish={({ todos }) => { const gem = !loot.reviews.some((r) => weekStart(r) === weekStart(today)); setLastReview(today); setLoot((cur) => addReview(cur, today)); setReviewOpen(false)
         // Al cerrar el sprint (o si no había uno), el nuevo se arma solo: lo que ya metiste más lo que vence y lo más prioritario.
         const ids = nextSprint.map((i) => i.id)
         if (ids.length) setPlan((cur) => commitSprint(cur, currentSprint, ids))

@@ -52,7 +52,9 @@ Cada función tiene que ayudar a contestar al menos una:
 
 - **Refuerzo honesto:** las monedas son dólares cobrados. Sin azar, sin cofres, sin recompensas infladas.
 - **Constancia sin castigo:** la racha se protege con protectores que se compran con gemas (10 💎, hasta 2). No hay vidas ni pérdidas.
-- **Gemas = hábitos, monedas = plata:** las gemas premian registrar, cumplir misiones de calidad, cargar pagos, la revisión semanal y los logros; nunca horas de más. Las monedas (dólares cobrados) no se gastan ni se cambian por gemas.
+- **Gemas = hábitos, monedas = plata:** las gemas premian las misiones del día, la revisión semanal y los logros; nunca horas de más. Se gastan en antojos (premios de verdad que definís vos) y protectores. Las monedas (dólares cobrados) no se gastan ni se cambian por gemas.
+- **Premio inmediato a lo que trae plata:** la XP de oficio premia postularte, rendir exámenes, seguir contactos, arrancar y subir la tarifa, y vale doble en la restricción del día. Se juzga por esas acciones, no por los puntos (ver `juego.md`).
+- **Freno de fábrica:** pasarte de tus horas o trabajar de madrugada no suma.
 - **Progreso visible:** una meta, una barra y un ritmo necesario. Un solo aviso a la vez.
 - **Fricción mínima para lo que importa:** arrancar el timer y anotar algo tiene que tomar un toque.
 - **Mirar hacia adelante una vez por semana:** la revisión semanal convierte alertas en tareas concretas.

@@ -12,14 +12,19 @@ export const platformKey = (name: string | undefined | null) => (name ?? '').tri
 
 export const signalTone = (kind: SignalKind) => SIGNAL_KINDS.find((k) => k.id === kind)?.tone ?? 0
 
+/** Lo revisaste hoy. Los días anteriores se conservan: revisarlo de nuevo no borra el seguimiento viejo. */
+export function checkContact(c: Contact, today: string): Contact {
+  return { ...c, checkedAt: today, checks: [...new Set([...(c.checks ?? []), ...(c.checkedAt ? [c.checkedAt] : []), today])].sort() }
+}
+
 /**
  * El contacto se pasó a otra plataforma: se actualiza, queda en el historial y se devuelve la señal.
  * Si ya estaba ahí, sólo se marca como revisado y no hay señal.
  */
 export function moveContact(c: Contact, platform: string, today: string, signalId: string): { contact: Contact; signal: Signal | null } {
   const name = platform.trim()
-  if (!name || platformKey(name) === platformKey(c.platform)) return { contact: { ...c, checkedAt: today }, signal: null }
-  const contact: Contact = { ...c, platform: name, checkedAt: today, history: [...(c.history ?? []), { platform: name, date: today }] }
+  if (!name || platformKey(name) === platformKey(c.platform)) return { contact: checkContact(c, today), signal: null }
+  const contact: Contact = { ...checkContact(c, today), platform: name, history: [...(c.history ?? []), { platform: name, date: today }] }
   const signal: Signal = { id: signalId, date: today, kind: 'gente', platform: name, title: `${c.name} ${c.platform ? `pasó de ${c.platform.trim()} a` : 'está en'} ${name}`, url: c.url, contactId: c.id }
   return { contact, signal }
 }

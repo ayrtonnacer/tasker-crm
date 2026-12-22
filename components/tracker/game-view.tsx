@@ -1,15 +1,15 @@
 'use client'
 
 import { BadgesGrid } from '@/components/tracker/badges-grid'
-import { GemRules, ProtectorShop } from '@/components/tracker/gem-shop'
+import { GemRules, ProtectorShop, TreatShop, type TreatActions } from '@/components/tracker/gem-shop'
 import { LevelBadge, LootPanel } from '@/components/tracker/loot-panel'
 import type { Badge } from '@/lib/badges'
 import type { LootState, LootSummary } from '@/lib/loot'
 
-type Props = { summary: LootSummary; badges: Badge[]; unlocked: Set<string>; loot: LootState; today: string; onBuy: () => void }
+type Props = { summary: LootSummary; badges: Badge[]; unlocked: Set<string>; loot: LootState; today: string; onBuy: () => void; treats: TreatActions }
 
-/** Pestaña Juego: nivel, misiones del día, billetera, tienda de protectores, cómo se ganan las gemas y los logros. En Inicio sólo queda un resumen de una línea. */
-export function GameView({ summary, badges, unlocked, loot, today, onBuy }: Props) {
+/** Pestaña Juego: nivel, misiones del día, billetera, tienda (antojos y protectores), cómo se ganan las gemas y los logros. En Inicio sólo queda un resumen de una línea. */
+export function GameView({ summary, badges, unlocked, loot, today, onBuy, treats }: Props) {
   const { wallet, gemsBy } = summary
   return (
     <section className="game-view">
@@ -18,6 +18,7 @@ export function GameView({ summary, badges, unlocked, loot, today, onBuy }: Prop
       <div className="shop-panel">
         <div className="shop">
           <div className="quests-head"><h3>Tienda</h3><small>{wallet.gems} gemas</small></div>
+          <TreatShop gems={wallet.gems} loot={loot} {...treats} />
           <ProtectorShop gems={wallet.gems} owned={wallet.protectors} onBuy={onBuy} />
           <small className="quests-note">Las monedas no se cambian por gemas ni se gastan: son tus dólares cobrados.</small>
         </div>

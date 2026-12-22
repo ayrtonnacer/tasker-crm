@@ -154,6 +154,32 @@ export function unpaidWork(c: Client, projects: Project[], tasks: Task[], paymen
   return { amount: r2(ts.reduce((s, t) => s + t.amount, 0)), since, days: daysBetween(since, today) }
 }
 
+/** Días sin cobrar a partir de los que lo que está en camino pasa a "en riesgo". También es hasta dónde se mira si nunca cargaste un pago. */
+export const AT_RISK_DAYS = 60
+
+export type OnTheWay = { total: number; atRisk: number }
+
+/**
+ * Plata en camino: lo que ya trabajaste y todavía no cobraste, de cualquier mes. Es un pronóstico: nunca suma a lo
+ * cobrado, ni al nivel, ni a los logros. Suma los pagos cargados sin cobrar y las horas posteriores al último pago por
+ * horas de cada plataforma (cobrado o pendiente, para no contar dos veces lo mismo). Si de una plataforma nunca cargaste
+ * un pago no se sabe qué está cobrado: cuentan sólo los últimos AT_RISK_DAYS días.
+ */
+export function onTheWay(clients: Client[], projects: Project[], tasks: Task[], payments: Payment[], today: string): OnTheWay {
+  let total = 0
+  let atRisk = 0
+  const riskFrom = addDays(today, -AT_RISK_DAYS)
+  const add = (amount: number, date: string) => { total += amount; if (date && date < riskFrom) atRisk += amount }
+  for (const p of payments) if (!p.paid && p.amount > 0) add(p.amount, p.date)
+  for (const c of clients) {
+    const payouts = payments.filter((p) => paymentKind(p) === 'payout' && paymentClientId(p, projects) === c.id)
+    const lastTo = payouts.reduce((m, p) => ((p.to || p.date) > m ? p.to || p.date : m), '')
+    const after = lastTo || addDays(riskFrom, -1)
+    for (const t of clientTasks(c, projects, tasks)) if (t.amount > 0 && t.date > after && t.date <= today) add(t.amount, t.date)
+  }
+  return { total: r2(total), atRisk: r2(atRisk) }
+}
+
 /**
  * Lo facturado en los últimos 12 meses, para compararlo con el tope de tu categoría impositiva.
  * Si registrás pagos, cuenta lo cobrado; si no, lo estimado por horas.

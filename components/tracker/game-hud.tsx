@@ -2,15 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { CoinIcon, FlameIcon, GemIcon, ShieldIcon } from '@/components/tracker/game-icons'
-import { GemRules, ProtectorShop } from '@/components/tracker/gem-shop'
-import { MAX_PROTECTORS, type LootSummary } from '@/lib/loot'
+import { GemRules, ProtectorShop, TreatShop, type TreatActions } from '@/components/tracker/gem-shop'
+import { fmtShort } from '@/lib/game'
+import { MAX_PROTECTORS, type LootState, type LootSummary } from '@/lib/loot'
+import type { OnTheWay } from '@/lib/stack'
 import type { WeekDay } from '@/lib/streakweek'
 
-type Props = { streak: number; lit: boolean; best: number; week: WeekDay[]; summary: LootSummary; onBuy: () => void; onOpen?: () => void }
+type Props = { streak: number; lit: boolean; best: number; week: WeekDay[]; summary: LootSummary; loot: LootState; way: OnTheWay; treats: TreatActions; onBuy: () => void; onOpen?: () => void }
 type Pop = 'racha' | 'monedas' | 'gemas' | null
 
 /** Cuando un número sube: devuelve cuánto subió durante ~1,5 s (para el "+N" flotante y el saltito del ícono). `max` evita festejar saltos que no hizo el usuario (ej. una sincronización). */
-function useGain(value: number, max = Infinity) {
+export function useGain(value: number, max = Infinity) {
   const last = useRef(value)
   const [gain, setGain] = useState<{ n: number; key: number } | null>(null)
   useEffect(() => {
@@ -25,7 +27,7 @@ function useGain(value: number, max = Infinity) {
 }
 
 /** Barra de arriba, simple como Duolingo: 🔥 racha, 🪙 monedas (dólares cobrados) y 💎 gemas (hábitos). Cada una abre su resumen. */
-export function GameHud({ streak, lit, best, week, summary, onBuy, onOpen }: Props) {
+export function GameHud({ streak, lit, best, week, summary, loot, way, treats, onBuy, onOpen }: Props) {
   const [open, setOpen] = useState<Pop>(null)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -73,6 +75,10 @@ export function GameHud({ streak, lit, best, week, summary, onBuy, onOpen }: Pro
       {open === 'monedas' && (
         <div className="streak-pop" role="dialog" aria-label="Tus monedas">
           <div className="streak-pop-head"><span className="streak-big"><CoinIcon size={28} spin idle /> <b>{coins.toLocaleString('es-AR')}</b></span><small>1 moneda = 1 dólar cobrado. Llegan cuando marcás un pago como cobrado; no se gastan.</small></div>
+          {way.total > 0 && <div className="way-line" title="Lo que ya trabajaste y todavía no cobraste, de cualquier mes. Se vuelve moneda cuando marcás el pago como cobrado.">
+            <CoinIcon size={26} className="gi-ghost" />
+            <span><b>US$ {fmtShort(Math.round(way.total))} en camino</b><small>{way.atRisk > 0 ? `US$ ${fmtShort(Math.round(way.atRisk))} esperan hace más de 60 días: reclamalos.` : 'Trabajado, sin cobrar todavía.'}</small></span>
+          </div>}
           <div className="level-mini" title={`US$ ${lvl.xp.toLocaleString('es-AR')} cobrados`}>
             <span className="level-badge">{lvl.n}</span>
             <span className="level-text"><b>{lvl.title}</b><span className="xp-track"><i style={{ width: `${lvl.pct}%` }} /></span><small>US$ {(lvl.to - lvl.xp).toLocaleString('es-AR')} para el nivel {lvl.n + 1}</small></span>
@@ -82,9 +88,10 @@ export function GameHud({ streak, lit, best, week, summary, onBuy, onOpen }: Pro
       )}
       {open === 'gemas' && (
         <div className="streak-pop gem-pop" role="dialog" aria-label="Tus gemas">
-          <div className="streak-pop-head"><span className="streak-big"><GemIcon size={28} idle /> <b>{gems}</b></span><small>Las gemas premian tus hábitos. Las usás para comprar protectores de racha.</small></div>
-          <GemRules />
+          <div className="streak-pop-head"><span className="streak-big"><GemIcon size={28} idle /> <b>{gems}</b></span><small>Se ganan con las misiones del día (en Tareas) y se gastan en tus antojos o en protectores.</small></div>
+          <TreatShop gems={gems} loot={loot} {...treats} />
           <ProtectorShop gems={gems} owned={protectors} onBuy={onBuy} />
+          <details className="missions-how"><summary>Cómo se ganan</summary><GemRules /></details>
           {onOpen && <button className="text-button pop-link" onClick={() => { setOpen(null); onOpen() }}>Misiones y logros →</button>}
         </div>
       )}

@@ -99,7 +99,7 @@ describe('gemas', () => {
   })
   it('un día con tareas da 1 gema, por más tareas que tenga', () => {
     const tasks = [task(1), task(2), task(3), task(4)]
-    expect(gemBreakdown({ tasks }, started(), '2026-03-02')).toMatchObject({ days: GEM_RULES.day })
+    expect(gemBreakdown({ tasks }, started(), '2026-03-02')).toMatchObject({ days: 1 })
   })
   it('los días anteriores a gemsFrom no pagan', () => {
     const b = gemBreakdown({ tasks: days(5, '2026-02-20') }, started(), '2026-03-10')

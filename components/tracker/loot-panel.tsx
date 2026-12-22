@@ -53,7 +53,7 @@ export function LootPanel({ summary }: { summary: LootSummary }) {
       <div className="loot-side">
         <ul className="wallet-list">
           <li><BagIcon size={26} /><span><b>{wallet.coins.toLocaleString('es-AR')}</b> monedas</span><small>1 moneda = 1 dólar cobrado. Llegan cuando marcás un pago como cobrado y no se gastan nunca.</small></li>
-          <li><GemIcon size={26} idle /><span><b>{wallet.gems}</b> {wallet.gems === 1 ? 'gema' : 'gemas'}</span><small>Se ganan con tus hábitos (tabla de abajo) y se gastan en protectores.</small></li>
+          <li><GemIcon size={26} idle /><span><b>{wallet.gems}</b> {wallet.gems === 1 ? 'gema' : 'gemas'}</span><small>Se ganan con tus hábitos (tabla de abajo) y se gastan en tus antojos y en protectores.</small></li>
           <li><ShieldIcon size={26} idle={wallet.protectors > 0} /><span><b>{wallet.protectors}</b> {wallet.protectors === 1 ? 'protector' : 'protectores'}</span><small>Si un día no registrás, se usa uno solo y la racha sigue.</small></li>
         </ul>
       </div>

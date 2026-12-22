@@ -68,7 +68,7 @@ export function DropFx({ fx, soundOn, onDone }: { fx: Fx | null; soundOn: boolea
           ? <span className="task-done-coins"><BagIcon size={22} /> +{shown} {shown === 1 ? 'moneda' : 'monedas'}</span>
           : gems > 0
             ? <span className="task-done-coins task-done-gems"><GemIcon size={22} /> +{gems} {gems === 1 ? 'gema' : 'gemas'}</span>
-            : <span className="task-done-coins task-done-plain">{fx.pending ? `US$ ${fmtMoney(fx.pending)} por cobrar · ` : ''}Sumaste a tu racha de hoy</span>}
+            : <span className="task-done-coins task-done-plain">{fx.pending ? <><CoinIcon size={20} className="gi-ghost" /> US$ {fmtMoney(fx.pending)} en camino</> : 'Sumaste a tu racha de hoy'}</span>}
       </div>
     </div>
   )

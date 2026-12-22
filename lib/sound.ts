@@ -75,6 +75,16 @@ export function playTease(volume = 0.07) {
   ;[0, 0.14, 0.28, 0.42].forEach((at, i) => tone(c, t + at, 440 * 2 ** (i / 6), 0.07, volume, 'triangle'))
 }
 
+/** Arrancaste el timer: dos notas cortas que suben. Empezar es lo más difícil, así que también suena. */
+export function playStart(volume = 0.1) {
+  const c = audio()
+  if (!c) return
+  if (c.state === 'suspended') void c.resume()
+  const t = c.currentTime + 0.01
+  tone(c, t, 523.25, 0.1, volume, 'triangle')
+  tone(c, t + 0.09, 783.99, 0.2, volume, 'triangle')
+}
+
 /** Monedas que caen: un "ka-ching" repetido, más largo cuanto mejor el premio. `count` es la cantidad de ping. */
 export function playCoins(count: number, volume = 0.13) {
   const c = audio()

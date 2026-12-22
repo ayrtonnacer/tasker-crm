@@ -5,7 +5,7 @@ import { BookOpen, Check, ExternalLink, ListPlus, Megaphone, Pencil, Plus, Radar
 import { CLIENT_STATUSES, SIGNAL_KINDS, uid, type Client, type Contact, type ContactKind, type PlanItem, type Signal, type SignalKind } from '@/lib/game'
 import { GUIDES, findGuide } from '@/lib/guides'
 import { noteTitle, type WikiNote } from '@/lib/wiki'
-import { daysSinceCheck, moveContact, platformKey, radarRanking, recentSignals, signalTodo, signalTone, staleContacts, CONTACT_STALE_DAYS, SIGNAL_WINDOW_DAYS } from '@/lib/radar'
+import { checkContact, daysSinceCheck, moveContact, platformKey, radarRanking, recentSignals, signalTodo, signalTone, staleContacts, CONTACT_STALE_DAYS, SIGNAL_WINDOW_DAYS } from '@/lib/radar'
 
 type Props = {
   clients: Client[]
@@ -150,7 +150,7 @@ export function RadarView({ clients, contacts, signals, setContacts, setSignals,
                       </small>
                     </div>
                     <div className="pipeline-actions">
-                      <button className="ghost-button ok" onClick={() => setContacts((cur) => cur.map((x) => (x.id === c.id ? { ...x, checkedAt: today } : x)))} title="Miraste su perfil y sigue en el mismo lugar"><Check /> Revisé</button>
+                      <button className="ghost-button ok" onClick={() => setContacts((cur) => cur.map((x) => (x.id === c.id ? checkContact(x, today) : x)))} title="Miraste su perfil y sigue en el mismo lugar"><Check /> Revisé</button>
                       <button className="ghost-button" onClick={() => { setError(''); setMoving({ contact: c, platform: '' }) }} title="Se pasó a otra plataforma: queda como señal"><Repeat /> Se mudó</button>
                       <button className="icon-button" onClick={() => { setError(''); setContactDraft({ id: c.id, name: c.name, url: c.url ?? '', kind: c.kind ?? 'excompa', platform: c.platform ?? '', note: c.note ?? '' }) }} aria-label={`Editar ${c.name}`} title="Editar"><Pencil /></button>
                     </div>

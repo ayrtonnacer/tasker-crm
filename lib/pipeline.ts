@@ -54,6 +54,53 @@ export function funnel(projects: Project[]): Funnel {
   return { applied: mine.length, waiting, accepted, rejected, avgDays: waits.length ? Math.round(waits.reduce((s, n) => s + n, 0) / waits.length) : null }
 }
 
+/** El día en que entraste a trabajar en el proyecto ('' si todavía no). */
+const enteredDate = (p: Project): string => (p.history ?? []).find((h) => ENTERED.includes(h.status))?.date ?? ''
+
+/**
+ * Tus postulaciones con fecha: una por proyecto (la primera vez que entró al embudo) y una por plataforma a la que
+ * aplicaste, salvo que ese mismo día ya cuente un proyecto suyo (es la misma postulación).
+ */
+export function applicationDates(projects: Project[], clients: Client[]): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const p of projects) {
+    const date = (p.history ?? []).find((h) => PIPELINE.includes(h.status))?.date
+    if (!date) continue
+    out.push(date)
+    if (p.clientId) seen.add(`${p.clientId}:${date}`)
+  }
+  for (const c of clients) {
+    const date = (c.history ?? []).find((h) => h.status === 'aplicado')?.date
+    if (date && !seen.has(`${c.id}:${date}`)) out.push(date)
+  }
+  return out.sort()
+}
+
+/** Exámenes con fecha: `done` = lo rendiste (pasó a esperando resultado, o directo a un resultado); `passed` = te aceptaron. */
+export function examDates(projects: Project[]): { done: string[]; passed: string[] } {
+  const done: string[] = []
+  const passed: string[] = []
+  for (const p of projects) {
+    const h = p.history ?? []
+    const exam = h.findIndex((x) => x.status === 'examen')
+    const wait = h.findIndex((x) => x.status === 'espera')
+    if (exam < 0 && wait < 0) continue
+    const sent = wait >= 0 ? h[wait] : h.slice(exam + 1).find((x) => ENTERED.includes(x.status) || x.status === 'rechazado')
+    if (sent?.date) done.push(sent.date)
+    const start = exam >= 0 && wait >= 0 ? Math.min(exam, wait) : Math.max(exam, wait)
+    const ok = h.slice(start + 1).find((x) => ENTERED.includes(x.status))
+    if (ok?.date) passed.push(ok.date)
+  }
+  return { done, passed }
+}
+
+/** ¿Lo registrado ese día en el proyecto fue para entrar (examen, onboarding) y no trabajo pago? */
+export function isEntryWork(p: Project, date: string): boolean {
+  const entered = enteredDate(p)
+  return wentThroughPipeline(p) && (!entered || date < entered)
+}
+
 /**
  * Segundos que te costó entrar a un proyecto: lo registrado antes de que pasara a activo (exámenes, onboarding).
  * Un proyecto que arrancó directo en activo no tiene costo de entrada.
