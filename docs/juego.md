@@ -37,6 +37,18 @@ Sale del informe "Tasker CRM como juego". La idea: premiar al instante las accio
 
 La pestaña Juego (logros, apuesta, cosméticos) no está en el menú: se abre desde la gema de arriba.
 
+## Comparación con Clash Royale y Duolingo: hecha
+
+| Qué hacen ellos | Cómo quedó acá |
+|---|---|
+| Clash: un solo botón enorme (“Batalla”) con el premio al lado | Inicio abre con “Empezar” y la próxima tarea; debajo, las misiones y el cofre, que se abre ahí mismo. |
+| Duolingo: resumen al terminar la lección | “¡Tarea completa!” muestra la XP que sumó, las misiones y los días activos. Los festejos hacen cola. |
+| Duolingo: logros con niveles (“4 de 10”), forma y número | 39 logros en 16 medallas que suben de nivel. Se ve primero lo ganado y cuál tenés más cerca. |
+| Duolingo: récords personales | Mejor mes, día con más XP, semanas seguidas, días completos y postulaciones en una semana. |
+| Duolingo: medalla mensual | Bronce, plata y oro con 15, 30 y 45 misiones. Oro no pide todos los días. |
+
+**Lo que no se copió, a propósito:** ofertas y disfraces con cuenta regresiva, misiones tapadas (“se revelará en 1 día”), premios al azar, globos rojos en todas las pestañas, y ligas o rachas con amigos. Enganchan con la app y no con el trabajo. Tampoco hay récord de horas.
+
 ## Diferencias con el informe
 
 - **Las gemas no se pagan por registrar ni por cargar pagos** desde el día del cambio. Lo ganado antes no se toca.

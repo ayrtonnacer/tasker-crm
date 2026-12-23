@@ -60,7 +60,7 @@ import { ProjectPicker } from '@/components/tracker/project-picker'
 import { ContentView } from '@/components/tracker/content-view'
 import { WikiView } from '@/components/tracker/wiki-view'
 import { QUICK_ADD_ID, RemindersPanel } from '@/components/tracker/reminders-panel'
-import { WIP_TODAY, markDone, parsePriority, prioritized, todayList } from '@/lib/plan'
+import { WIP_TODAY, dueLabel, fmtMinutes, markDone, nextTask, parsePriority, prioritized, todayList } from '@/lib/plan'
 import { NewsPanel } from '@/components/tracker/news-panel'
 import { buildNote, fixOrphans, memoToNote, migrateNote, noteTitle, notesForProject, type WikiNote } from '@/lib/wiki'
 import { StatsView } from '@/components/tracker/stats-view'
@@ -82,6 +82,7 @@ import { MissionsCard } from '@/components/tracker/missions-card'
 import { badgeStatus, unlockBadges, unlockedIds } from '@/lib/badges'
 import { GameCard } from '@/components/tracker/game-card'
 import { effectiveRate } from '@/lib/finance'
+import { PlayCard } from '@/components/tracker/play-card'
 import { GameHud } from '@/components/tracker/game-hud'
 import { GameView } from '@/components/tracker/game-view'
 import { longestStreak, weekStrip } from '@/lib/streakweek'
@@ -177,7 +178,10 @@ export default function Page() {
   const [manualError, setManualError] = useState('')
   const [pieces, setPieces] = useState<Piece[]>([])
   const [loot, setLoot] = useState<LootState>(EMPTY_LOOT)
-  const [fx, setFx] = useState<Fx | null>(null)
+  // Los festejos hacen cola: un logro que llega junto con una tarea o un cobro no pisa al anterior.
+  const [fxQueue, setFxQueue] = useState<Fx[]>([])
+  const fxKey = useRef(0)
+  const pushFx = (f: Omit<Fx, 'key'>) => { const key = ++fxKey.current; setFxQueue((q) => [...q, { ...f, key }]) }
   const payEdit = useRef(false) // el próximo cambio de pagos lo hiciste vos: si suma cobrado, se festeja
   const lastCollected = useRef(-1)
   const [theme, setTheme] = useState<'dark' | 'light'>('light')
@@ -514,7 +518,7 @@ export default function Page() {
     celebrate()
     if (soundOn) playChime()
     // Festejo al terminar: sin monedas (llegan al cobrar), con lo estimado por cobrar (ver lib/loot.ts).
-    setFx({ key: Date.now(), coins: 0, pending: task.amount > 0 ? task.amount : undefined, name: task.name, seconds: task.seconds, ...(keep ? { title: '¡Avanzaste!' } : {}) })
+    pushFx({ coins: 0, pending: task.amount > 0 ? task.amount : undefined, name: task.name, seconds: task.seconds, xpBefore: oficioNow.todayXp, ...(keep ? { title: '¡Avanzaste!' } : {}) })
     toast(`Tarea terminada · ${fmtHours(task.seconds)}`, `${task.amount > 0 ? `+US$ ${fmtMoney(task.amount)} · ` : ''}${task.project}`)
   }
 
@@ -855,7 +859,7 @@ export default function Page() {
     if (!fresh.length) return
     const first = fresh[0]
     if (soundOn) { playChime(); window.setTimeout(() => playCoins(3), 400) }
-    setFx({ key: Date.now(), coins: 0, name: fresh.length > 1 ? `${first.title} y ${fresh.length - 1} más` : first.title, seconds: 0, title: '¡Logro nuevo!', gems: fresh.reduce((s, b) => s + (MAJOR_BADGES.has(b.id) ? GEM_RULES.majorBadge : GEM_RULES.badge), 0), badge: first.icon })
+    pushFx({ coins: 0, name: fresh.length > 1 ? `${first.title} y ${fresh.length - 1} más` : first.title, seconds: 0, title: '¡Logro nuevo!', gems: fresh.reduce((s, b) => s + (MAJOR_BADGES.has(b.id) ? GEM_RULES.majorBadge : GEM_RULES.badge), 0), badge: first.icon })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, today, badges, loot.gemsFrom])
 
@@ -907,7 +911,7 @@ export default function Page() {
     onRepair: () => { const next = repairStreak(loot, weekly, lootSummary.wallet.gems); if (next) { setLoot(next); toast('Racha recuperada', 'Seguís donde estabas') } },
     onFreeWeek: (week) => setLoot((cur) => toggleFreeWeek(cur, week, day)),
     onWeekGoal: (n) => setLoot((cur) => setWeekGoal(cur, n, new Date().toISOString())),
-    onOpenChest: (c) => { setLoot((cur) => openChest(cur, c)); if (soundOn) playCoins(4, 0.13, coinStyle); toast('Cofre abierto', `+${c.gems} ${c.gems === 1 ? 'gema' : 'gemas'}`) },
+    onOpenChest: (c) => { setLoot((cur) => openChest(cur, c)); if (soundOn) playCoins(4, 0.13, coinStyle); pushFx({ coins: 0, chest: true, gems: c.gems, title: '¡Cofre abierto!', name: 'Tu semana', seconds: 0 }) },
     onClaim: (pick, t) => { if (!window.confirm(`¿Elegir “${t.name}” como premio por ${pick.label.toLowerCase()}?`)) return; const next = claimPick(loot, pick, t, day); if (next) { setLoot(next); if (soundOn) playChime(); toast('Te lo ganaste', t.name) } },
     onBet: (kind, target) => { const next = placeBet(loot, days, kind, target, day, lootSummary.wallet.gems); if (next) { setLoot(next); toast('Apuesta hecha', 'Suerte no: a hacerlo') } else toast('No se puede apostar eso', 'Ya está cumplido o no te alcanza') },
     onBuyCosmetic: (id) => { const next = buyCosmetic(loot, id, lootSummary.wallet.gems, new Date().toISOString()); if (next) { setLoot(next); if (soundOn) playChime() } },
@@ -943,7 +947,7 @@ export default function Page() {
     const mine = payEdit.current
     payEdit.current = false
     if (prev < 0 || !mine || collectedCoins <= prev) return
-    setFx({ key: Date.now(), coins: collectedCoins - prev, name: 'Pago registrado', seconds: 0, title: '¡Cobraste!' })
+    pushFx({ coins: collectedCoins - prev, name: 'Pago registrado', seconds: 0, title: '¡Cobraste!' })
   }, [collectedCoins, payments])
   const setPaymentsMine: typeof setPayments = (v) => { payEdit.current = true; setPayments(v) }
 
@@ -989,6 +993,8 @@ export default function Page() {
     }}
     repair={weekly.repair} gems={lootSummary.wallet.gems} onRepair={season.onRepair} />
 
+  // Lo que ofrece el botón grande de Inicio.
+  const upNext = today ? nextTask(plan, today) : undefined
   const isEmpty = tasks.length + payments.length + clients.length + plan.length + wiki.length === 0
   const showSetup = loaded && sync.status === 'off' && isEmpty && !setupSkipped
   const backupNag = !showSetup && loaded && sync.status === 'off' && (tasks.length > 0 || payments.length > 0) && backupAgeDays(lastBackup) >= BACKUP_REMINDER_DAYS
@@ -1037,10 +1043,16 @@ export default function Page() {
 
           {running && <button className="now-strip" onClick={() => setActiveTab('Tareas')} title="Ir al timer"><i className="now-dot" /><span>{draft.name.trim() || (draft.ref ? `Task ${shortRef(draft.ref)}` : 'Tarea en curso')}</span><b>{fmtClock(shown)}</b><small>Ir al timer →</small></button>}
           {back && returnCard}
+          {loaded && today && !showSetup && <PlayCard
+            task={running || back ? null : upNext && { text: upNext.text, meta: [projects.find((p) => p.id === upNext.projectId)?.name, upNext.due && dueLabel(upNext.due, today), upNext.hours > 0 && fmtMinutes(Math.round(upNext.hours * 60))].filter(Boolean).join(' · ') }}
+            onStart={() => { if (upNext) startPlanItem(upNext); setActiveTab('Tareas'); window.scrollTo(0, 0) }}
+            onDone={() => { if (upNext) donePlan(upNext) }}
+            quests={plannedToday ? lootSummary.quests : []} onMissions={() => { setActiveTab('Tareas'); window.scrollTo(0, 0) }}
+            chests={chests} onOpenChest={season.onOpenChest} />}
           {loaded && today && <GameCard today={today} hourRate={effectiveRate(projects, tasks, payments, today, 90)} monthName={monthName} monthLive={monthLive} monthTarget={stats.monthTarget} barTarget={barTarget} marks={marks} steps={steps} todayGold={stats.todayGold + liveGold} collected={payments.some((p) => p.paid) ? stats.monthCollected : null} monthEarned={stats.monthEarned} way={way} summary={shownSummary} path={monthPath(stats.monthTarget, stats.monthCollected)} picks={picks.length} onPicks={() => { setActiveTab('Juego'); window.scrollTo(0, 0) }} onDefineGoal={() => setGoalEdit(true)} />}
           {loaded && today && <ProgressPanel progress={progress} today={today} onEditGoal={() => setGoalEdit(true)} />}
           <div className="today-block">
-          <RemindersPanel plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} onOpenBacklog={() => setActiveTab('Tareas')} sprint={sprintNow.open.length + sprintNow.done.length > 0 ? { done: sprintNow.done.length, total: sprintNow.open.length + sprintNow.done.length } : undefined} />
+          <RemindersPanel hideNext={!running && !back} plan={plan} projects={projects} today={today} running={running} onStart={startPlanItem} onDone={donePlan} onSetToday={setPlanToday} onAdd={addPlan} onOpenBacklog={() => setActiveTab('Tareas')} sprint={sprintNow.open.length + sprintNow.done.length > 0 ? { done: sprintNow.done.length, total: sprintNow.open.length + sprintNow.done.length } : undefined} />
           </div>
         </div>}
 
@@ -1107,7 +1119,7 @@ export default function Page() {
           {loaded && today && plannedToday && <MissionsCard quests={lootSummary.quests} oficio={oficioNow} swapped={!!loot.days?.[today]?.swapped} onSwap={swapMission} overtime={overtime} loot={loot} today={today} stalled={stalled} onProfileChecked={season.onProfileChecked} onBundle={season.onBundle} />}
           {today && <SprintPanel id={currentSprint} today={today} open={sprintNow.open} done={sprintNow.done} proposal={sprintProposal} projects={projects} running={running} onCommit={(ids) => { setPlan((cur) => commitSprint(cur, currentSprint, ids)); toast('Sprint armado', `${ids.length} tarea${ids.length === 1 ? '' : 's'} hasta la próxima revisión`) }} onRemove={(i) => upsertPlan(toggleSprint(i, currentSprint))} onStart={startPlanItem} onDone={donePlan} onReview={() => setReviewOpen(true)} />}
         </>} sprint={currentSprint} onToggleSprint={(i) => upsertPlan(toggleSprint(i, currentSprint))} tasks={tasks} backlog={backlog} routines={routines} setRoutines={setRoutines} onStartRoutine={startRoutine} onCreateProject={(p) => setProjects((cur) => [...cur, p])} projects={projects} clients={clients} onStartPlan={startPlanItem} onRemovePlan={removePlan} onUpdatePlan={upsertPlan} onDonePlan={donePlan} onSetPlanToday={setPlanToday} today={today} onDelete={deleteTask} onDeleteMany={deleteMany} onSetBillable={setBillable} onRepeat={repeatTask} onEdit={editTask} onToggleBillable={toggleBillable} onAddManual={openManual} />}
-        {activeTab === 'Juego' && loaded && today && <GameView season={season} chests={chests} picks={picks} days={days} weekGoal={weekly.goal} summary={shownSummary} badges={badges} unlocked={unlocked} loot={loot} today={today} onBuy={buyProtectorNow} treats={treatActions} />}
+        {activeTab === 'Juego' && loaded && today && <GameView season={season} chests={chests} picks={picks} days={days} weekly={weekly} rank={oficioNow.rank} data={lootData} settings={settings} summary={shownSummary} badges={badges} unlocked={unlocked} loot={loot} today={today} onBuy={buyProtectorNow} treats={treatActions} />}
         {activeTab === 'Noticias' && <NewsPanel page settings={settings} setSettings={setSettings} onSignal={(n) => { setSignals((cur) => [...cur, { id: uid(), date: today, kind: 'otro', title: n.title, url: n.url, note: n.feed }]); toast('Señal anotada en el radar', n.title) }} />}
         {activeTab === 'Estadísticas' && today && <>
           <StatsView distractions={distractions} extVersion={extVersion} tasks={tasks} payments={payments} projects={projects} clients={clients} goal={goal} setGoal={setGoal} today={today} />
@@ -1158,7 +1170,7 @@ export default function Page() {
         toast('Revisión del sprint lista', [todos ? `${todos} tarea${todos === 1 ? '' : 's'} al sprint` : '', ids.length ? `sprint con ${ids.length}` : 'Hasta la semana que viene', gem ? `+${GEM_RULES.review} gemas` : ''].filter(Boolean).join(' · ')) }} />}
       {syncOpen && <SyncModal cfg={sync.cfg} status={sync.status} message={sync.message} lastSync={sync.lastSync} onConnect={sync.connect} onDisconnect={sync.disconnect} onSyncNow={sync.syncNow} onClose={() => setSyncOpen(false)} data={data} lastBackup={lastBackup} onBackup={() => { markBackup(); setLastBackup(Date.now()) }} onRestore={(raw) => { const d = parseBackup(raw); if (typeof d === 'string') return d; applyData(d); markBackup(); setLastBackup(Date.now()); return '' }} />}
 
-      <DropFx fx={fx} soundOn={soundOn} coinStyle={coinStyle} onDone={() => setFx(null)} />
+      <DropFx fx={fxQueue[0] ?? null} day={{ xp: oficioNow.todayXp, quests: lootSummary.quests.filter((q) => q.done).length, questsTotal: lootSummary.quests.length, weekDays: weekly.thisWeek, weekGoal: weekly.goal }} soundOn={soundOn} coinStyle={coinStyle} onDone={() => setFxQueue((q) => q.slice(1))} />
       <div className="confetti" aria-hidden="true">{pieces.map((p) => <span key={p.id} className={p.round ? 'round' : ''} style={{ width: p.s, height: p.round ? p.s : p.s * 0.45, animationDelay: `${p.d}s`, ['--x' as string]: `${p.x}px`, ['--y' as string]: `${p.y}px`, ['--r' as string]: `${p.r}deg` }} />)}</div>
       <div className="toast-stack" role="status" aria-live="polite">{toasts.map((t) => <div className="toast" key={t.id}><strong>{t.title}</strong><span>{t.text}</span></div>)}</div>
     </main>

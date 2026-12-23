@@ -253,8 +253,8 @@ export function metQuests(date: string, data: LootData, state: LootState): Quest
   return [...QUEST_DEFS.keys()].filter((id) => id !== 'meta' && QUEST_DEFS.get(id)!.measure(day) >= (id === 'larga' ? 30 : id === 'examen' ? 25 : 1))
 }
 
-/** Cuántas misiones cumpliste cada día (para el cofre de la semana). */
-function metByDate(data: LootData, state: LootState): (date: string) => number {
+/** Cuántas misiones cumpliste cada día (para el cofre de la semana, los récords y la medalla del mes). */
+export function metByDate(data: LootData, state: LootState): (date: string) => number {
   const days = byDate(data, state)
   return (date) => {
     const day = days.get(date)

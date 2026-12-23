@@ -1,5 +1,5 @@
 import { Banknote, CalendarCheck, Flame, GraduationCap, HeartPulse, Layers, Send, Target, TrendingUp, Trophy, Wallet, type LucideIcon } from 'lucide-react'
-import type { BadgeIcon } from '@/lib/badges'
+import type { BadgeGroup, BadgeIcon } from '@/lib/badges'
 
 // Íconos del juego en el mismo estilo que la llama de la racha: trazo redondeado de 2 px y relleno de color
 // (nada de pixel art). Los colores salen de las variables del tema (ver .gi-* en globals.css).
@@ -66,4 +66,42 @@ const BADGE_ICONS: Record<BadgeIcon, LucideIcon> = {
 export function BadgeGlyph({ icon, size = 26 }: { icon: BadgeIcon; size?: number }) {
   const Icon = BADGE_ICONS[icon] ?? Trophy
   return <Icon width={size} height={size} strokeWidth={2.2} aria-hidden="true" />
+}
+
+/** Cofre de la semana: cerrado, con la gema en el cierre. */
+export function ChestIcon({ size = 24, ...p }: Props) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={cls('chest', p)} aria-hidden="true">
+      <path d="M3 11V9a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v2z" className="gi-fill gi-lid" />
+      <path d="M3 11h18v8a1.6 1.6 0 0 1-1.6 1.6H4.6A1.6 1.6 0 0 1 3 19z" className="gi-fill" />
+      <path d="M7 4.2v16.2M17 4.2v16.2" className="gi-line" />
+      <path d="M12 8.6l2.8 3-2.8 3.6-2.8-3.6z" className="gi-lock" />
+    </svg>
+  )
+}
+
+// Una forma por grupo, para reconocer de qué es la medalla sin leer.
+const SHAPES: Record<BadgeGroup, string> = {
+  plata: 'M50 6c24 0 44 20 44 44S74 94 50 94 6 74 6 50 26 6 50 6z',
+  plataformas: 'M50 5l36 20c3 2 4 4 4 7v36c0 3-1 5-4 7L50 95 14 75c-3-2-4-4-4-7V32c0-3 1-5 4-7z',
+  proceso: 'M50 5c4 0 7 2 9 5l32 32c5 5 5 11 0 16L58 91c-5 5-11 5-16 0L9 58c-5-5-5-11 0-16l32-32c2-3 5-5 9-5z',
+  constancia: 'M50 4c5 9 14 12 24 12h10c5 0 8 3 8 8v22c0 24-16 41-42 50C24 87 8 70 8 46V24c0-5 3-8 8-8h10c10 0 19-3 24-12z',
+  cuidarte: 'M50 93C24 76 6 58 6 36 6 19 18 8 31 8c8 0 15 4 19 10 4-6 11-10 19-10 13 0 25 11 25 28 0 22-18 40-44 57z',
+  crecer: 'M43 10c3-6 11-6 14 0l37 68c3 7-1 14-8 14H14c-7 0-11-7-8-14z',
+}
+
+/** Medalla de un logro: forma y color por grupo, el dibujo adentro y el número del nivel abajo. Apagada si todavía no la ganaste. */
+export function MedalIcon({ group, icon, mark, on, size = 88 }: { group: BadgeGroup; icon: BadgeIcon; mark?: string; on: boolean; size?: number }) {
+  const Icon = BADGE_ICONS[icon] ?? Trophy
+  return (
+    <span className={`medal medal-${group} ${on ? 'on' : ''}`} style={{ width: size }} aria-hidden="true">
+      <svg viewBox="-3 -3 106 110" width={size}>
+        <path d={SHAPES[group]} className="medal-edge" transform="translate(0 6)" />
+        <path d={SHAPES[group]} className="medal-face" />
+        <path d={SHAPES[group]} className="medal-inner" transform="translate(11 11) scale(.78)" />
+        <Icon x={31} y={group === 'crecer' ? 40 : 25} width={38} height={38} strokeWidth={2.3} className="medal-glyph" />
+        {mark && <text x="50" y="92" textAnchor="middle" className="medal-mark" style={{ fontSize: mark.length > 4 ? 23 : 30 }}>{mark}</text>}
+      </svg>
+    </span>
+  )
 }

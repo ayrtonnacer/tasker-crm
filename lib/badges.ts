@@ -239,3 +239,44 @@ export function unlockBadges(list: Badge[], state: LootState, today: string): { 
   for (const x of fresh) badges[x.id] = first || late(x.id) ? 'ya' : today
   return { state: { ...state, badges, badgeSet: BADGE_SET }, fresh: first ? [] : fresh.filter((x) => !late(x.id)) }
 }
+
+// ---- medallas por niveles ----
+
+/** Los logros de una misma cosa se ven como una sola medalla que sube de nivel ("3 de 8"), no como una lista de candados. `mark` = lo que va escrito en la medalla. */
+const FAMILIES: { id: string; title: string; tiers: [id: string, mark: string][] }[] = [
+  { id: 'cobrado', title: 'Plata cobrada', tiers: [['primer-cobro', '1.º'], ['cobrado-100', '100'], ['cobrado-1000', '1000'], ['cobrado-5000', '5000'], ['cobrado-10000', '10 mil'], ['cobrado-25000', '25 mil'], ['cobrado-50000', '50 mil'], ['cobrado-100000', '100 mil']] },
+  { id: 'meta', title: 'Meta del mes', tiers: [['meta-mes', '1'], ['metas-3', '3']] },
+  { id: 'plataformas', title: 'Varias plataformas', tiers: [['plataformas-2', '2'], ['plataformas-3', '3']] },
+  { id: 'postulaciones', title: 'Postulaciones', tiers: [['postulacion', '1'], ['postulaciones-10', '10'], ['postulaciones-50', '50'], ['postulaciones-100', '100'], ['postulaciones-250', '250']] },
+  { id: 'examenes', title: 'Exámenes', tiers: [['examen', '1.º'], ['examenes-1', '1'], ['examenes-5', '5'], ['examenes-10', '10']] },
+  { id: 'seguimientos', title: 'Seguimientos', tiers: [['seguimientos-25', '25'], ['seguimientos-100', '100']] },
+  { id: 'arranques', title: 'Arranques difíciles', tiers: [['arranques-10', '10'], ['arranques-50', '50']] },
+  { id: 'racha', title: 'Racha de días', tiers: [['racha-7', '7'], ['racha-30', '30'], ['racha-100', '100']] },
+  { id: 'sana', title: 'Horas sanas', tiers: [['semana-sana', '1'], ['bajo-techo-4', '4']] },
+  { id: 'tarifa', title: 'Tarifa', tiers: [['tarifa-sube', ''], ['tarifa-25', '+25 %'], ['tarifa-50', '+50 %']] },
+]
+const SINGLE_MARKS: Record<string, string> = { 'revisiones-4': '4', 'recurrentes-3': '3', 'sin-dependencia': '60 %', excedente: '120 %' }
+
+export type Medal = { id: string; title: string; group: BadgeGroup; icon: BadgeIcon; tiers: Badge[]; /** Niveles ganados. */ level: number; mark: string; /** El primer nivel que falta. */ next: Badge | null }
+
+/** Agrupa los logros en medallas. Un logro que no está en ninguna familia es una medalla de un solo nivel. */
+export function medals(list: Badge[], unlocked: Set<string>): Medal[] {
+  const byId = new Map(list.map((b) => [b.id, b]))
+  const inFamily = new Set(FAMILIES.flatMap((f) => f.tiers.map(([id]) => id)))
+  const make = (id: string, title: string, tiers: [Badge, string][]): Medal => {
+    const won = tiers.filter(([b]) => unlocked.has(b.id))
+    const next = tiers.find(([b]) => !unlocked.has(b.id)) ?? null
+    const shown = won.at(-1) ?? tiers[0]
+    return { id, title, group: tiers[0][0].group, icon: shown[0].icon, tiers: tiers.map(([b]) => b), level: won.length, mark: shown[1], next: next?.[0] ?? null }
+  }
+  const out = FAMILIES.map((f) => make(f.id, f.title, f.tiers.flatMap(([id, mark]) => (byId.has(id) ? [[byId.get(id)!, mark] as [Badge, string]] : []))))
+  for (const b of list) if (!inFamily.has(b.id)) out.push(make(b.id, b.title, [[b, SINGLE_MARKS[b.id] ?? '']]))
+  const order = BADGE_GROUPS.map((g) => g.id)
+  return out.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group))
+}
+
+/** La medalla más cerca de subir de nivel (con algo de avance): el próximo empujón. */
+export function closestMedal(list: Medal[]): Medal | null {
+  const pct = (m: Medal) => (m.next && m.next.goal > 1 ? m.next.now / m.next.goal : 0)
+  return list.filter((m) => pct(m) > 0 && pct(m) < 1).sort((a, b) => pct(b) - pct(a))[0] ?? null
+}

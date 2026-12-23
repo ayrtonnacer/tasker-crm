@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Check, Headphones, Lock } from 'lucide-react'
-import { FlameIcon, GemIcon } from '@/components/tracker/game-icons'
+import { ChestIcon, FlameIcon, GemIcon } from '@/components/tracker/game-icons'
 import { activeTreats, type LootState, type Treat } from '@/lib/loot'
 import { BET_PRIZE, BET_STAKE, COSMETICS, REPAIR_COST, WEEK_DAY_OPTIONS, betLabel, betProgress, betState, freeWeekOptions, type Bet, type BetKind, type Chest, type CosmeticKind, type Pick, type WeeklyStreak } from '@/lib/season'
 import { weekStart } from '@/lib/dates'
@@ -68,6 +68,7 @@ export function ChestList({ chests, onOpen }: { chests: Chest[]; onOpen: (c: Che
   return (
     <ul className="chests">
       <li>
+        <ChestIcon size={40} idle />
         <span><b>Cofre de la semana del {short(c.week)}</b><small>{[c.active ? `semana activa (${c.activeDays} días)` : '', c.quests ? `${c.quests} misiones` : '', chests.length > 1 ? `y ${chests.length - 1} más esperando` : ''].filter(Boolean).join(' · ')}</small></span>
         <button className="primary-button" onClick={() => onOpen(c)}>Abrir <GemIcon size={16} />{c.gems}</button>
       </li>
