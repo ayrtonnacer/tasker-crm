@@ -1,5 +1,5 @@
 // Lo que pasa a escala de semana y de mes: la racha semanal (con reparación y semanas libres), la vuelta después de unos
-// días, el cofre de la semana, el camino a la meta, el pase del mes, la apuesta, los cosméticos, el modo podcast y el
+// días, el cofre de la semana, el camino a la meta, la apuesta, los cosméticos, el modo podcast y el
 // aviso de postulaciones sin respuesta. Sin azar, sin vencimientos y sin castigos: lo único que se puede perder es una
 // apuesta que hiciste vos. Casi todo se deriva de tus datos; lo que hay que recordar vive en `LootState` (lib/loot.ts).
 import { addDays, daysBetween, weekStart } from './dates'
@@ -155,7 +155,7 @@ export function pendingChests(days: Days, state: LootState, today: string, met: 
 export const openChest = (state: LootState, chest: Chest): LootState =>
   state.chests?.[chest.week] !== undefined ? state : { ...state, chests: { ...(state.chests ?? {}), [chest.week]: chest.gems } }
 
-// ---- camino a la meta y pase del mes: premios a elección ----
+// ---- camino a la meta: premios a elección ----
 
 /** Nodos del camino del mes, en % de la meta. El primero llega cumplido: ya tenés la meta armada. */
 export const PATH_NODES: { pct: number; label: string; cap?: number }[] = [
@@ -167,8 +167,6 @@ export const PATH_NODES: { pct: number; label: string; cap?: number }[] = [
   { pct: 100, label: 'Meta', cap: 120 },
   { pct: 120, label: 'Excedente' }, // al ahorro o al colchón
 ]
-export const PASS_RANKS: { rank: number; cap: number }[] = [{ rank: 5, cap: 15 }, { rank: 10, cap: 15 }, { rank: 15, cap: 40 }, { rank: 20, cap: 120 }]
-const RANK_SIZE = 50
 
 export type PathNode = { pct: number; label: string; value: number; done: boolean; cap?: number }
 
@@ -182,9 +180,10 @@ export function monthPath(target: number, collected: number): PathNode[] {
 
 /** Un premio ganado sin elegir: canjeás cualquier antojo de hasta `cap` gemas sin pagarlas. */
 export type Pick = { id: string; month: string; cap: number; label: string }
+/** `pase:` quedó de cuando había pase del mes: lo ya elegido se sigue leyendo. */
 export const PICK_ID = /^(camino|pase):/
 
-export function pendingPicks(state: LootState, goal: Goal | null, payments: Payment[], monthXp: Map<string, number>, today: string): Pick[] {
+export function pendingPicks(state: LootState, goal: Goal | null, payments: Payment[], today: string): Pick[] {
   if (!state.v3From) return []
   const used = new Set((state.redeemed ?? []).map((r) => r.id))
   const out: Pick[] = []
@@ -192,8 +191,6 @@ export function pendingPicks(state: LootState, goal: Goal | null, payments: Paym
     const target = goal && month >= goal.start ? goalTarget(goal, month) : 0
     const collected = monthCollected(month, payments)
     for (const n of monthPath(target, collected)) if (n.cap && n.done) out.push({ id: `camino:${month}:${n.pct}`, month, cap: n.cap, label: n.pct === 100 ? 'Meta del mes' : `${n.pct} % de la meta` })
-    const xp = monthXp.get(month) ?? 0
-    for (const r of PASS_RANKS) if (xp >= r.rank * RANK_SIZE) out.push({ id: `pase:${month}:${r.rank}`, month, cap: r.cap, label: `Rango ${r.rank}` })
   }
   return out.filter((p) => !used.has(p.id))
 }

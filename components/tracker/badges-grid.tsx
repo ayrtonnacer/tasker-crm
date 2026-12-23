@@ -2,15 +2,16 @@
 
 import { useState } from 'react'
 import { Check, Lock, X } from 'lucide-react'
-import { GemIcon, MedalIcon } from '@/components/tracker/game-icons'
-import { closestMedal, medals, type Badge, type Medal } from '@/lib/badges'
+import { BadgeArt } from '@/components/tracker/badge-art'
+import { GemIcon } from '@/components/tracker/game-icons'
+import { medals, type Badge, type Medal } from '@/lib/badges'
 import { GEM_RULES, MAJOR_BADGES, addDays } from '@/lib/loot'
 
 type Props = {
   badges: Badge[]
-  /** Los que se ven en color (cumplidos ahora o ya festejados). */
+  /** Las que se ven en color (cumplidas ahora o ya festejadas). */
   unlocked: Set<string>
-  /** Logros festejados → fecha ('ya' = ya los tenías al empezar). */
+  /** Festejadas → fecha ('ya' = ya las tenías al empezar). */
   dates: Record<string, string>
   today: string
 }
@@ -20,32 +21,24 @@ const gemsOf = (id: string) => (MAJOR_BADGES.has(id) ? GEM_RULES.majorBadge : GE
 const pctOf = (b: Badge) => (b.goal > 0 ? Math.min(100, Math.round((b.now / b.goal) * 100)) : 0)
 const dayOf = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}/${d.slice(2, 4)}`
 
-/** Logros como medallas que suben de nivel: las ganadas primero. Al tocar una se ven sus niveles. */
+/** Las insignias, ilustradas y por niveles: primero las ganadas. Al tocar una se ven sus niveles y cuánto falta. */
 export function BadgesGrid({ badges, unlocked, dates, today }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const recent = addDays(today, -3)
   const isFresh = (id: string) => unlocked.has(id) && !!dates[id] && dates[id] !== 'ya' && dates[id] >= recent
   const all = medals(badges, unlocked)
   const list = [...all.filter((m) => m.level > 0), ...all.filter((m) => m.level === 0)]
-  const near = closestMedal(all)
   const shown = all.find((m) => m.id === open)
   return (
-    <section className="badges" aria-label="Logros">
-      <div className="quests-head"><h3>Logros</h3><small>{badges.filter((b) => unlocked.has(b.id)).length} de {badges.length}</small></div>
-      {near?.next && (
-        <button className="medal-near" onClick={() => setOpen(near.id)}>
-          <MedalIcon group={near.group} icon={near.next.icon} on size={52} />
-          <span><small>El que tenés más cerca</small><b>{near.next.title}</b><span className="quest-bar"><i style={{ width: `${pctOf(near.next)}%` }} /></span></span>
-          <small>{num(near.next.now)}/{num(near.next.goal)}</small>
-        </button>
-      )}
+    <section className="badges" aria-label="Insignias">
+      <div className="quests-head"><h3>Insignias</h3><small>{all.filter((m) => m.level > 0).length} de {all.length}</small></div>
       <ul className="medal-grid">
         {list.map((m) => (
           <li key={m.id}>
             <button className={`medal-tile ${m.tiers.some((t) => isFresh(t.id)) ? 'fresh' : ''}`} onClick={() => setOpen(m.id)}>
-              <MedalIcon group={m.group} icon={m.icon} mark={m.mark} on={m.level > 0} />
+              <BadgeArt id={m.id} group={m.group} mark={m.mark} on={m.level > 0} size={96} />
               <b>{m.title}</b>
-              <small>{m.tiers.length > 1 ? `${m.level} de ${m.tiers.length}` : m.level ? 'Ganado' : 'Por ganar'}</small>
+              <small>{m.tiers.length > 1 ? `${m.level} de ${m.tiers.length}` : m.level ? 'Ganada' : 'Por ganar'}</small>
             </button>
           </li>
         ))}
@@ -60,7 +53,7 @@ function MedalDetail({ medal, unlocked, dates, onClose }: { medal: Medal; unlock
     <div className="modal-backdrop" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
       <div className="modal-card medal-detail" role="dialog" aria-modal="true" aria-label={medal.title} onClick={(e) => e.stopPropagation()}>
         <button className="modal-close" autoFocus onClick={onClose} aria-label="Cerrar"><X /></button>
-        <MedalIcon group={medal.group} icon={medal.icon} mark={medal.mark} on={medal.level > 0} size={132} />
+        <BadgeArt id={medal.id} group={medal.group} mark={medal.mark} on={medal.level > 0} size={168} />
         <h2>{medal.title}</h2>
         <ul>
           {medal.tiers.map((b) => {
@@ -74,7 +67,7 @@ function MedalDetail({ medal, unlocked, dates, onClose }: { medal: Medal; unlock
                   <small>{b.desc}</small>
                   {!on && b.goal > 1 && <span className="badge-prog"><span className="quest-bar"><i style={{ width: `${pctOf(b)}%` }} /></span><small>{num(b.now)}/{num(b.goal)}</small></span>}
                 </span>
-                {on ? <small>{date && date !== 'ya' ? dayOf(date) : ''}</small> : <span className="badge-reward" title={`${gemsOf(b.id)} gemas al ganarlo`}><GemIcon size={16} />+{gemsOf(b.id)}</span>}
+                {on ? <small>{date && date !== 'ya' ? dayOf(date) : ''}</small> : <span className="badge-reward" title={`${gemsOf(b.id)} gemas al ganarla`}><GemIcon size={16} />+{gemsOf(b.id)}</span>}
               </li>
             )
           })}

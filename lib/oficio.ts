@@ -1,10 +1,10 @@
 // XP de oficio: el premio inmediato por las acciones que terminan en plata (postularte, rendir exámenes, seguir
 // contactos, arrancar, cobrar, subir la tarifa), aunque el cobro llegue semanas después. Las tareas sueltas pesan poco y
-// cada vez menos, y pasarte de tus horas no suma nada. No se guarda: se deriva de tus datos, y el rango vuelve a empezar
-// cada mes. No es plata: las monedas siguen siendo sólo dólares cobrados (lib/loot.ts).
+// cada vez menos, y pasarte de tus horas no suma nada. No se guarda: se deriva de tus datos. Suma tu nivel
+// (levelFor), que nunca baja de mes a mes. No es plata: las monedas siguen siendo sólo dólares cobrados (lib/loot.ts).
 import type { Stage } from './constraint'
 import type { Settings } from './game'
-import { byDate, weekStart, addDays, type Day, type LootData, type LootState } from './loot'
+import { byDate, levelFor, weekStart, addDays, type Day, type Level, type LootData, type LootState } from './loot'
 import { PITY_XP, RETURN_XP, returnDays } from './season'
 
 export type XpId = 'postulacion' | 'examen' | 'aprobado' | 'seguimiento' | 'arranque' | 'foco' | 'tarea' | 'pago' | 'cobrado' | 'revision' | 'nueva' | 'tarifa' | 'regreso' | 'perfil'
@@ -137,33 +137,18 @@ export function xpByDay(data: LootData, state: LootState, settings: Pick<Setting
   return out
 }
 
-export const RANKS = 20
-export const RANK_XP = 50
-export type Rank = { n: number; xp: number; into: number; pct: number; full: boolean }
-
-/** Rango del mes: 20 rangos de 50 XP. Vuelve a empezar cada mes, sin perder nada: es una temporada. */
-export function rankFor(xp: number): Rank {
-  const full = xp >= RANKS * RANK_XP
-  const n = Math.min(RANKS, Math.floor(xp / RANK_XP) + 1)
-  const into = full ? RANK_XP : xp % RANK_XP
-  return { n, xp, into, pct: Math.round((into / RANK_XP) * 100), full }
-}
-
-export type Oficio = { today: XpLine[]; todayXp: number; rank: Rank; /** La restricción que hoy vale doble. */ stage?: Stage }
+export type Oficio = { today: XpLine[]; todayXp: number; /** XP de siempre: es la que hace el nivel. */ xp: number; level: Level; /** La restricción que hoy vale doble. */ stage?: Stage }
 
 const sum = (lines: XpLine[]) => lines.reduce((s, l) => s + l.xp, 0)
 
 export function oficio(data: LootData, state: LootState, settings: Pick<Settings, 'maxWeeklyHours'>, today: string): Oficio {
-  const map = xpByDay(data, state, settings, `${today.slice(0, 7)}-01`, today)
+  const first = [...byDate(data, state).keys(), ...state.reviews].filter((d) => /^\d{4}-\d\d-\d\d$/.test(d) && d <= today).sort()[0] ?? today
+  // Tope de 10 años: una fecha mal cargada no puede trabar la app.
+  const floor = addDays(today, -3650)
+  const map = xpByDay(data, state, settings, first < floor ? floor : first, today)
   const lines = map.get(today) ?? []
-  return { today: lines, todayXp: sum(lines), rank: rankFor([...map.values()].reduce((s, l) => s + sum(l), 0)), stage: state.days?.[today]?.stage }
-}
-
-/** XP total de cada mes (AAAA-MM), desde `from`: para el pase del mes. */
-export function xpByMonth(data: LootData, state: LootState, settings: Pick<Settings, 'maxWeeklyHours'>, from: string, today: string): Map<string, number> {
-  const out = new Map<string, number>()
-  for (const [d, lines] of xpByDay(data, state, settings, `${from.slice(0, 7)}-01`, today)) out.set(d.slice(0, 7), (out.get(d.slice(0, 7)) ?? 0) + sum(lines))
-  return out
+  const xp = [...map.values()].reduce((s, l) => s + sum(l), 0)
+  return { today: lines, todayXp: sum(lines), xp, level: levelFor(xp), stage: state.days?.[today]?.stage }
 }
 
 export type Levers = { applied: number; exams: number; follow: number }

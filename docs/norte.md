@@ -50,10 +50,10 @@ Cada función tiene que ayudar a contestar al menos una:
 
 ## Cómo usamos la psicología (diseño de comportamiento)
 
-- **Refuerzo honesto:** las monedas son dólares cobrados. Sin azar ni recompensas infladas; el cofre de la semana trae algo que se sabe de antemano y no vence.
+- **Refuerzo honesto:** las monedas son dólares cobrados. Nunca al azar ni infladas. Lo único al azar es el premio del día, que da gemas y muestra sus chances; el cofre de la semana trae algo que se sabe de antemano y no vence.
 - **Constancia sin castigo:** la racha principal es semanal (con semanas libres y reparación); la diaria se protege con protectores que se compran con gemas (10 💎, hasta 2). No hay vidas ni pérdidas.
-- **Gemas = hábitos, monedas = plata:** las gemas premian las misiones del día, la revisión semanal y los logros; nunca horas de más. Se gastan en antojos (premios de verdad que definís vos), protectores, reparar la racha, cosméticos y una apuesta voluntaria (la única forma de perder gemas). Las monedas (dólares cobrados) no se gastan ni se cambian por gemas.
-- **Premio inmediato a lo que trae plata:** la XP de oficio premia postularte, rendir exámenes, seguir contactos, arrancar y subir la tarifa, y vale doble en la restricción del día. Se juzga por esas acciones, no por los puntos (ver `juego.md`).
+- **Gemas = hábitos, monedas = plata:** las gemas premian entrar (el premio del día), las misiones, la revisión semanal, los niveles y las insignias; nunca horas de más. Se gastan en antojos (premios de verdad que definís vos), protectores, reparar la racha, cosméticos y una apuesta voluntaria (la única forma de perder gemas). Las monedas (dólares cobrados) no se gastan ni se cambian por gemas.
+- **Premio inmediato a lo que trae plata:** la XP de oficio premia postularte, rendir exámenes, seguir contactos, arrancar y subir la tarifa, hace tu nivel (los dólares no) y vale doble en la restricción del día. Se juzga por esas acciones, no por los puntos (ver `juego.md`).
 - **Freno de fábrica:** pasarte de tus horas o trabajar de madrugada no suma.
 - **Progreso visible:** una meta, una barra y un ritmo necesario. Un solo aviso a la vez.
 - **Fricción mínima para lo que importa:** arrancar el timer y anotar algo tiene que tomar un toque.
@@ -61,7 +61,7 @@ Cada función tiene que ayudar a contestar al menos una:
 
 ## Menú: lo principal
 
-Inicio (resumen), Tareas (timer, sprint, backlog, registros), Finanzas (Plataformas y Pagos: la estructura de la plata) y Docs (la wiki). Estadísticas, Juego, Noticias y Contenido quedan fuera del menú por ahora: son *nice to have*. Vuelven si contestan mejor una pregunta de la tabla.
+Inicio (resumen), Tareas (timer, sprint, backlog, registros), Finanzas (Plataformas y Pagos: la estructura de la plata) y Docs (la wiki). El perfil se abre desde el avatar de arriba. Estadísticas, Noticias y Contenido quedan fuera del menú por ahora: son *nice to have*. Vuelven si contestan mejor una pregunta de la tabla.
 
 ## Diseño
 

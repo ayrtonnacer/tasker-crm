@@ -1,5 +1,7 @@
 'use client'
 
+import { DAILY_ODDS } from '@/lib/daily'
+import { TimeLeft } from '@/components/tracker/time-left'
 import { useState } from 'react'
 import { Check, Headphones, Lock } from 'lucide-react'
 import { ChestIcon, FlameIcon, GemIcon } from '@/components/tracker/game-icons'
@@ -10,6 +12,7 @@ import type { Day } from '@/lib/loot'
 import type { WeekDay } from '@/lib/streakweek'
 
 export type SeasonActions = {
+  onDaily: () => void
   onRepair: () => void
   onFreeWeek: (week: string) => void
   onWeekGoal: (n: number) => void
@@ -60,6 +63,21 @@ export function WeekStreakBlock({ streak, week, gems, loot, today, actions }: { 
   )
 }
 
+/** El premio del día: uno por entrar, con gemas al azar. Las chances están a la vista. */
+export function DailyPrize({ ready, onClaim }: { ready: boolean; onClaim: () => void }) {
+  return (
+    <div className={`daily-prize ${ready ? 'ready' : ''}`}>
+      <ChestIcon size={56} idle={ready} open={!ready} />
+      <span>
+        <b>{ready ? 'Tu premio de hoy' : 'Premio reclamado'}</b>
+        {ready ? <small>Entre 1 y 10 gemas, al azar</small> : <TimeLeft prefix="El próximo, en " />}
+        <details><summary>Qué puede salir</summary><ul>{DAILY_ODDS.map((o) => <li key={o.gems}><GemIcon size={14} />{o.gems} <small>{o.chance} %</small></li>)}</ul></details>
+      </span>
+      {ready && <button className="primary-button" onClick={onClaim}>Reclamar</button>}
+    </div>
+  )
+}
+
 /** Cofres de la semana: se sabe lo que traen y no vencen. */
 export function ChestList({ chests, onOpen }: { chests: Chest[]; onOpen: (c: Chest) => void }) {
   if (!chests.length) return null
@@ -76,7 +94,7 @@ export function ChestList({ chests, onOpen }: { chests: Chest[]; onOpen: (c: Che
   )
 }
 
-/** Premios ganados por el camino a la meta o el pase del mes: elegís cuál antojo te das, sin pagar gemas. */
+/** Premios ganados por el camino a la meta del mes: elegís cuál antojo te das, sin pagar gemas. */
 export function PickList({ picks, loot, onClaim }: { picks: Pick[]; loot: LootState; onClaim: (p: Pick, t: Treat) => void }) {
   if (!picks.length) return null
   const treats = activeTreats(loot)

@@ -88,8 +88,10 @@ describe('misiones del día', () => {
 describe('nivel', () => {
   it('sube con los dólares ganados', () => {
     expect(levelFor(0).n).toBe(1)
-    expect(levelFor(100).n).toBe(2)
-    expect(levelFor(400).title).toBe('Tasker')
+    expect(levelFor(50).n).toBe(2)
+    expect(levelFor(124).n).toBe(2)
+    expect(levelFor(125)).toMatchObject({ n: 3, title: 'Novato', from: 125, to: 225, pct: 0 })
+    expect(levelFor(350)).toMatchObject({ n: 5, title: 'Tasker' })
   })
 })
 

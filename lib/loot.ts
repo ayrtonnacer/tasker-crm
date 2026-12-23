@@ -1,6 +1,6 @@
 // Juego sobre el trabajo real: monedas, misiones del día, gemas, protectores de racha, logros y niveles.
 //
-// Regla de oro: 1 moneda = 1 dólar COBRADO (lo que entró al banco o a la cuenta). Sin azar, sin cofres, sin bonus.
+// Regla de oro: 1 moneda = 1 dólar COBRADO (lo que entró al banco o a la cuenta). Lo único al azar es el premio del día, en gemas (lib/daily.ts).
 // Las monedas no se gastan nunca ni se cambian por gemas: son la plata de verdad.
 //
 // Gemas = la moneda blanda de los buenos hábitos. Se ganan con las misiones del día (que apuntan a lo que hoy frena tus
@@ -253,8 +253,8 @@ export function metQuests(date: string, data: LootData, state: LootState): Quest
   return [...QUEST_DEFS.keys()].filter((id) => id !== 'meta' && QUEST_DEFS.get(id)!.measure(day) >= (id === 'larga' ? 30 : id === 'examen' ? 25 : 1))
 }
 
-/** Cuántas misiones cumpliste cada día (para el cofre de la semana, los récords y la medalla del mes). */
-export function metByDate(data: LootData, state: LootState): (date: string) => number {
+/** Cuántas misiones cumpliste cada día (para el cofre de la semana). */
+function metByDate(data: LootData, state: LootState): (date: string) => number {
   const days = byDate(data, state)
   return (date) => {
     const day = days.get(date)
@@ -266,19 +266,38 @@ export const chestsToOpen = (data: LootData, state: LootState, today: string): C
 
 // ---- nivel ----
 
+/** Los niveles llegan seguido; los títulos cuestan (con unas 500 XP por semana, Leyenda son unos 7 meses). */
 export const LEVEL_TITLES: { from: number; title: string }[] = [
-  { from: 1, title: 'Novato' }, { from: 3, title: 'Tasker' }, { from: 5, title: 'Pro' }, { from: 8, title: 'Veterano' }, { from: 12, title: 'Leyenda' },
+  { from: 1, title: 'Novato' }, { from: 5, title: 'Tasker' }, { from: 10, title: 'Pro' }, { from: 20, title: 'Veterano' }, { from: 35, title: 'Leyenda' },
 ]
-const XP_STEP = 100
 export type Level = { n: number; title: string; xp: number; from: number; to: number; pct: number }
 
-/** Nivel n arranca en 100·(n−1)² monedas (la XP son los dólares ganados en total). */
+/** XP total con la que arranca el nivel n: el 2 pide 50 y cada uno pide 25 más que el anterior. */
+export const levelStart = (n: number): number => 50 * (n - 1) + (25 * (n - 1) * (n - 2)) / 2
+
+/** El nivel sale de la XP (lo que hacés, ver lib/oficio.ts), nunca baja al cambiar de mes y no depende de cuánto cobraste. */
 export function levelFor(xp: number): Level {
-  const n = Math.floor(Math.sqrt(Math.max(0, xp) / XP_STEP)) + 1
-  const from = XP_STEP * (n - 1) ** 2
-  const to = XP_STEP * n ** 2
+  let n = 1
+  while (xp >= levelStart(n + 1)) n++
+  const from = levelStart(n)
+  const to = levelStart(n + 1)
   const title = [...LEVEL_TITLES].reverse().find((t) => n >= t.from)!.title
-  return { n, title, xp, from, to, pct: Math.round(((xp - from) / (to - from)) * 100) }
+  return { n, title, xp, from, to, pct: Math.round(((Math.max(0, xp) - from) / (to - from)) * 100) }
+}
+
+/**
+ * Anota los niveles nuevos, igual que los logros: la primera vez los que ya tenías quedan como 'ya' (no pagan gemas);
+ * después cada uno guarda su fecha, paga GEM_RULES.level y se festeja una sola vez. Devuelve el mismo objeto si no hay nada nuevo.
+ */
+export function unlockLevels(state: LootState, level: number, today: string): { state: LootState; fresh: number[] } {
+  const known = state.levels ?? {}
+  const fresh = Array.from({ length: level }, (_, i) => i + 1).filter((n) => !(n in known))
+  if (!fresh.length) return { state, fresh: [] }
+  // Un salto de 3 niveles o más no sale de trabajar hoy: es una importación o una sincronización.
+  const pays = !!state.levels && fresh.length <= 2
+  const levels = { ...known }
+  for (const n of fresh) levels[n] = pays ? today : 'ya'
+  return { state: { ...state, levels }, fresh: pays ? fresh : [] }
 }
 
 // ---- estado guardado ----
@@ -295,11 +314,12 @@ export function levelFor(xp: number): Level {
  *   Sin valor = todavía no se miraron.
  * - `v2From`: desde qué día rigen las misiones por restricción (los días anteriores se siguen pagando con las reglas viejas).
  * - `days`: las misiones que tocaron cada día. `starts`: días en que arrancaste algo del backlog.
- * - `v3From`: desde qué día rigen los premios de semana y de mes (cofre, vuelta, apuesta, pase).
+ * - `v3From`: desde qué día rigen los premios de semana y de mes (cofre, vuelta, apuesta, camino).
  * - `weekDays`: días activos que hacen una semana (`weekDaysAt`: cuándo lo cambiaste). `freeWeeks`: semanas libres.
  *   `repairs`: semanas reparadas con gemas. `chests`: cofres abiertos → gemas que trajeron. `bets`: apuestas.
  * - `owned`/`equipped`: cosméticos. `bundle`: tu tentación para buscar trabajo. `profileChecks`: revisiones de perfil.
  * - `badgeSet`: qué lista de logros ya se miró (para no pagar por viejo lo que se agregó después).
+ * - `daily`: premios del día reclamados → gemas. `levels`: niveles ya festejados → fecha ('ya' = ya lo tenías: no paga).
  * - `treats`: tus antojos (los borrados quedan con `gone`, para que no vuelvan desde otro dispositivo). `redeemed`: los
  *   que canjeaste, con el precio de ese momento.
  */
@@ -331,6 +351,8 @@ export type LootState = {
   bundle?: Bundle
   profileChecks?: string[]
   badgeSet?: number
+  daily?: Record<string, number>
+  levels?: Record<string, string>
 }
 /** Un premio de verdad que te das vos, con su precio en gemas. */
 export type Treat = { id: string; name: string; cost: number; gone?: boolean }
@@ -390,6 +412,8 @@ export function migrateLoot(raw: unknown): LootState {
   const bundle = r.bundle as Record<string, unknown> | undefined
   if (bundle && typeof bundle.name === 'string' && typeof bundle.at === 'string') out.bundle = { name: bundle.name, at: bundle.at, ...(typeof bundle.url === 'string' ? { url: bundle.url } : {}) }
   if (r.profileChecks) out.profileChecks = list(r.profileChecks)
+  if (r.daily) out.daily = Object.fromEntries(obj(r.daily).flatMap(([d, v]) => (num(v) !== undefined ? [[d, num(v)!]] : [])))
+  if (r.levels) out.levels = Object.fromEntries(obj(r.levels).filter((e): e is [string, string] => typeof e[1] === 'string'))
   if (num(r.badgeSet) !== undefined) out.badgeSet = num(r.badgeSet)
   return out
 }
@@ -450,6 +474,15 @@ export function mergeLoot(a: LootState, b: LootState): LootState {
     out.chests = { ...(a.chests ?? {}) }
     for (const [w, n] of Object.entries(b.chests ?? {})) out.chests[w] = Math.max(out.chests[w] ?? 0, n)
   }
+  if (a.daily || b.daily) {
+    out.daily = { ...(a.daily ?? {}) }
+    for (const [d, n] of Object.entries(b.daily ?? {})) out.daily[d] = Math.max(out.daily[d] ?? 0, n)
+  }
+  if (a.levels || b.levels) {
+    // 'ya' le gana a una fecha: un dispositivo que recién bajaba tus datos no puede cobrar niveles que ya tenías.
+    out.levels = { ...(a.levels ?? {}) }
+    for (const [n, v] of Object.entries(b.levels ?? {})) out.levels[n] = out.levels[n] === 'ya' || v === 'ya' ? 'ya' : minStr(out.levels[n], v)!
+  }
   if (a.bets || b.bets) out.bets = [...new Map([...(b.bets ?? []), ...(a.bets ?? [])].map((x) => [x.week, x])).values()].sort((x, y) => x.week.localeCompare(y.week))
   if (a.badgeSet !== undefined || b.badgeSet !== undefined) out.badgeSet = Math.max(a.badgeSet ?? 0, b.badgeSet ?? 0)
   return out
@@ -464,6 +497,7 @@ export const GEM_RULES = {
   review: 3, // la revisión semanal (una por semana)
   badge: 5, // cada logro nuevo
   majorBadge: 10, // los grandes
+  level: 5, // cada nivel nuevo
 } as const
 
 /** Los logros grandes: cuestan meses y pagan el doble. */
@@ -477,7 +511,7 @@ export const PROTECTOR_COST = 10
 /** Protectores que se pueden guardar a la vez. */
 export const MAX_PROTECTORS = 2
 
-export type GemBreakdown = { base: number; days: number; quests: number; bonus: number; payments: number; reviews: number; badges: number; returns: number; chests: number; bets: number; earned: number; spent: number; balance: number }
+export type GemBreakdown = { base: number; days: number; quests: number; bonus: number; payments: number; reviews: number; badges: number; returns: number; chests: number; bets: number; daily: number; levels: number; earned: number; spent: number; balance: number }
 
 /** Las gemas, por origen. Cuenta desde `gemsFrom`: antes de eso no se paga nada (así importar datos viejos no regala gemas). */
 export function gemBreakdown(data: LootData, state: LootState, today: string): GemBreakdown {
@@ -505,10 +539,12 @@ export function gemBreakdown(data: LootData, state: LootState, today: string): G
   const reviews = new Set(state.reviews.map(weekStart)).size * GEM_RULES.review
   const badges = Object.entries(state.badges ?? {}).filter(([, v]) => v !== 'ya').reduce((s, [id]) => s + (MAJOR_BADGES.has(id) ? GEM_RULES.majorBadge : GEM_RULES.badge), 0)
   const base = state.base ?? 0
+  const daily = Object.values(state.daily ?? {}).reduce((s, n) => s + n, 0)
+  const levels = Object.values(state.levels ?? {}).filter((v) => v !== 'ya').length * GEM_RULES.level
   const season = seasonGems(byDate(data, state), state, today)
-  const earned = base + days + quests + bonus + payments + reviews + badges + season.returns + season.chests + season.bets
+  const earned = base + days + quests + bonus + payments + reviews + badges + season.returns + season.chests + season.bets + daily + levels
   const spent = state.bought * PROTECTOR_COST + (state.redeemed ?? []).reduce((s, x) => s + x.cost, 0) + season.spent
-  return { base, days, quests, bonus, payments, reviews, badges, returns: season.returns, chests: season.chests, bets: season.bets, earned, spent, balance: Math.max(0, earned - spent) }
+  return { base, days, quests, bonus, payments, reviews, badges, returns: season.returns, chests: season.chests, bets: season.bets, daily, levels, earned, spent, balance: Math.max(0, earned - spent) }
 }
 
 // ---- protectores ----
@@ -583,7 +619,7 @@ export const addReview = (state: LootState, today: string): LootState => (state.
 // ---- resumen ----
 
 export type Wallet = { coins: number; dollars: number; gems: number; protectors: number }
-export type LootSummary = { wallet: Wallet; xp: number; level: Level; quests: Quest[]; gemsBy: GemBreakdown }
+export type LootSummary = { wallet: Wallet; quests: Quest[]; gemsBy: GemBreakdown }
 
 export function summarize(data: LootData, state: LootState, today: string): LootSummary {
   const dollars = collectedDollars(data.payments ?? [])
@@ -591,8 +627,6 @@ export function summarize(data: LootData, state: LootState, today: string): Loot
   const gemsBy = gemBreakdown(data, state, today)
   return {
     wallet: { coins, dollars, gems: gemsBy.balance, protectors: protectorsOwned(state) },
-    xp: coins,
-    level: levelFor(coins),
     quests: questStatus(today, data, state),
     gemsBy,
   }

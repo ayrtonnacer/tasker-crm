@@ -69,7 +69,7 @@ describe('cofre de la semana', () => {
   })
 })
 
-describe('camino del mes y pase', () => {
+describe('camino del mes', () => {
   const goal: Goal = { baseline: 0, pct: 0, months: 3, start: '2026-03', milestones: [], actions: [], fixed: 1000 }
   const paid: Payment[] = [{ id: 'x', projectId: null, label: 'x', amount: 300, date: '2026-03-03', paid: true }]
   it('el primer nodo llega cumplido y sólo lo cobrado cumple los demás', () => {
@@ -77,15 +77,18 @@ describe('camino del mes y pase', () => {
     expect(monthPath(1000, 300).filter((n) => n.done).map((n) => n.pct)).toEqual([0, 10, 25])
     expect(monthPath(0, 300)).toEqual([])
   })
-  it('cada nodo y cada 5 rangos dan un premio a elección, sin gastar gemas y una sola vez', () => {
-    const picks = pendingPicks(state(), goal, paid, new Map([['2026-03', 260]]), '2026-04-02')
-    expect(picks.map((p) => p.id)).toEqual(['camino:2026-03:10', 'camino:2026-03:25', 'pase:2026-03:5'])
+  it('cada nodo da un premio a elección, sin gastar gemas y una sola vez', () => {
+    const picks = pendingPicks(state(), goal, paid, '2026-04-02')
+    expect(picks.map((p) => p.id)).toEqual(['camino:2026-03:10', 'camino:2026-03:25'])
     const treat = { id: 't', name: 'Café', cost: 12 }
     const s = claimPick(state({ treats: [treat] }), picks[0], treat, '2026-04-02')!
     expect(claimPick(s, picks[0], treat, '2026-04-02')).toBeNull()
     expect(claimPick(s, picks[1] ?? picks[0], { ...treat, cost: 500 }, '2026-04-02')).toBeNull()
     expect(migrateLoot(JSON.parse(JSON.stringify(s))).redeemed).toEqual(s.redeemed)
     expect(gemBreakdown({}, s, '2026-04-02').spent).toBe(0)
+    // Lo elegido cuando había pase del mes se sigue leyendo.
+    const old = [{ id: 'pase:2026-03:5', name: 'Café', cost: 0, date: '2026-03-20' }]
+    expect(migrateLoot({ redeemed: old }).redeemed).toEqual(old)
   })
 })
 

@@ -5,13 +5,13 @@ import { CoinIcon, FlameIcon, GemIcon, ShieldIcon } from '@/components/tracker/g
 import { GemRules, ProtectorShop, TreatShop, type TreatActions } from '@/components/tracker/gem-shop'
 import { fmtShort } from '@/lib/game'
 import { MAX_PROTECTORS, type LootState, type LootSummary } from '@/lib/loot'
-import { ChestList, PickList, WeekStreakBlock, type SeasonActions } from '@/components/tracker/season-cards'
+import { ChestList, DailyPrize, PickList, WeekStreakBlock, type SeasonActions } from '@/components/tracker/season-cards'
 import type { Chest, Pick, WeeklyStreak } from '@/lib/season'
 import type { OnTheWay } from '@/lib/stack'
 import type { WeekDay } from '@/lib/streakweek'
 
 type Props = { streak: number; lit: boolean; best: number; week: WeekDay[]; summary: LootSummary; loot: LootState; way: OnTheWay; treats: TreatActions; onBuy: () => void; onOpen?: () => void
-  weekly: WeeklyStreak; activeWeek: WeekDay[]; chests: Chest[]; picks: Pick[]; today: string; season: SeasonActions }
+  weekly: WeeklyStreak; activeWeek: WeekDay[]; daily: boolean; chests: Chest[]; picks: Pick[]; today: string; season: SeasonActions }
 type Pop = 'racha' | 'monedas' | 'gemas' | null
 
 /** Cuando un número sube: devuelve cuánto subió durante ~1,5 s (para el "+N" flotante y el saltito del ícono). `max` evita festejar saltos que no hizo el usuario (ej. una sincronización). */
@@ -30,7 +30,7 @@ export function useGain(value: number, max = Infinity) {
 }
 
 /** Barra de arriba, simple como Duolingo: 🔥 racha, 🪙 monedas (dólares cobrados) y 💎 gemas (hábitos). Cada una abre su resumen. */
-export function GameHud({ streak, lit, best, week, summary, loot, way, treats, onBuy, onOpen, weekly, activeWeek, chests, picks, today, season }: Props) {
+export function GameHud({ streak, lit, best, week, summary, loot, way, treats, onBuy, onOpen, weekly, activeWeek, daily, chests, picks, today, season }: Props) {
   const [open, setOpen] = useState<Pop>(null)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -42,11 +42,10 @@ export function GameHud({ streak, lit, best, week, summary, loot, way, treats, o
   const toggle = (p: Exclude<Pop, null>) => setOpen((cur) => (cur === p ? null : p))
   const { coins, gems, protectors } = summary.wallet
   const coinGain = useGain(coins)
-  const gemGain = useGain(gems, 12)
+  const gemGain = useGain(gems, 25)
   const flameGain = useGain(weekly.current, 1)
   const [hover, setHover] = useState(false)
   const activeDays = week.filter((d) => d.active).length
-  const lvl = summary.level
   return (
     <div className="game-hud" ref={ref}>
       <button className={`hud-pill hud-streak ${lit ? 'lit' : ''}`} onClick={() => toggle('racha')} aria-expanded={open === 'racha'} aria-label={`Racha: ${weekly.current} ${weekly.current === 1 ? 'semana' : 'semanas'}`} title="Tu racha de semanas activas">
@@ -59,7 +58,7 @@ export function GameHud({ streak, lit, best, week, summary, loot, way, treats, o
       </button>
       <button className="hud-pill hud-gem" onClick={() => toggle('gemas')} aria-expanded={open === 'gemas'} aria-label={`Gemas: ${gems}`} title="Gemas: se ganan con tus buenos hábitos">
         <GemIcon size={20} idle className={gemGain ? 'gi-pop' : ''} /> <b className={gemGain ? 'bump' : ''}>{gems}</b>
-        {chests.length + picks.length > 0 && <span className="hud-dot" aria-label="Tenés premios para abrir" />}
+        {(daily || chests.length + picks.length > 0) && <span className="hud-dot" aria-label="Tenés premios para abrir" />}
         {gemGain && <i className="hud-plus gem" key={gemGain.key}>+{gemGain.n}</i>}
       </button>
 
@@ -80,22 +79,19 @@ export function GameHud({ streak, lit, best, week, summary, loot, way, treats, o
             <CoinIcon size={26} className="gi-ghost" />
             <span><b>US$ {fmtShort(Math.round(way.total))} en camino</b><small>{way.atRisk > 0 ? `US$ ${fmtShort(Math.round(way.atRisk))} esperan hace más de 60 días: reclamalos.` : 'Trabajado, sin cobrar todavía.'}</small></span>
           </div>}
-          <div className="level-mini" title={`US$ ${lvl.xp.toLocaleString('es-AR')} cobrados`}>
-            <span className="level-badge">{lvl.n}</span>
-            <span className="level-text"><b>{lvl.title}</b><span className="xp-track"><i style={{ width: `${lvl.pct}%` }} /></span><small>US$ {(lvl.to - lvl.xp).toLocaleString('es-AR')} para el nivel {lvl.n + 1}</small></span>
-          </div>
-          {onOpen && <button className="text-button pop-link" onClick={() => { setOpen(null); onOpen() }}>Ver Juego →</button>}
+          {onOpen && <button className="text-button pop-link" onClick={() => { setOpen(null); onOpen() }}>Ver tu perfil →</button>}
         </div>
       )}
       {open === 'gemas' && (
         <div className="streak-pop gem-pop" role="dialog" aria-label="Tus gemas">
           <div className="streak-pop-head"><span className="streak-big"><GemIcon size={28} idle /> <b>{gems}</b></span><small>Se ganan con las misiones del día (en Tareas) y se gastan en tus antojos o en protectores.</small></div>
+          {daily && <DailyPrize ready onClaim={season.onDaily} />}
           <ChestList chests={chests} onOpen={season.onOpenChest} />
           <PickList picks={picks} loot={loot} onClaim={season.onClaim} />
           <TreatShop gems={gems} loot={loot} {...treats} />
           <ProtectorShop gems={gems} owned={protectors} onBuy={onBuy} />
           <details className="missions-how"><summary>Cómo se ganan</summary><GemRules /></details>
-          {onOpen && <button className="text-button pop-link" onClick={() => { setOpen(null); onOpen() }}>Logros, apuesta y cosméticos →</button>}
+          {onOpen && <button className="text-button pop-link" onClick={() => { setOpen(null); onOpen() }}>Ver tu perfil e insignias →</button>}
         </div>
       )}
     </div>

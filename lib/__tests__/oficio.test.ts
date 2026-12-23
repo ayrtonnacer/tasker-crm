@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { withClientStatus, type Client, type Contact, type Payment, type PlanItem, type Project, type Task } from '../game'
 import { EMPTY_LOOT, GEM_RULES, activeTreats, addDays, addStart, addTreat, gemBreakdown, mergeLoot, metQuests, migrateLoot, planDay, planQuests, questStatus, redeemTreat, removeTreat, swapQuest, type LootState } from '../loot'
-import { leversOf, oficio, rankFor, xpByDay } from '../oficio'
+import { leversOf, oficio, xpByDay } from '../oficio'
 import { applicationDates, examDates } from '../pipeline'
 import { checkContact } from '../radar'
 import { onTheWay } from '../stack'
@@ -76,11 +76,10 @@ describe('XP de oficio', () => {
     expect(xpOf({}, s, noCap, '2026-03-03').revision).toBe(25)
     expect(xpOf({}, s).revision).toBeUndefined()
   })
-  it('el rango vuelve a empezar cada mes y tiene final', () => {
+  it('el nivel suma la XP de siempre: no vuelve a empezar cada mes', () => {
     const projects = [applied('a', '2026-02-27'), applied('b', '2026-03-02'), applied('c')]
-    expect(oficio({ projects }, v2(), noCap, D)).toMatchObject({ todayXp: 20, rank: { xp: 40, n: 1 } })
-    expect(rankFor(50)).toMatchObject({ n: 2, into: 0 })
-    expect(rankFor(5000)).toMatchObject({ n: 20, full: true, pct: 100 })
+    expect(oficio({ projects }, v2(), noCap, D)).toMatchObject({ todayXp: 20, xp: 60, level: { n: 2, from: 50, to: 125 } })
+    expect(oficio({}, v2(), noCap, D)).toMatchObject({ xp: 0, level: { n: 1, pct: 0 } })
   })
   it('las palancas de los últimos 7 días', () => {
     const data = { projects: [applied('a', '2026-02-25'), applied('b', '2026-02-26'), applied('c')] }

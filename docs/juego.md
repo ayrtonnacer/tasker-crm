@@ -6,9 +6,9 @@ Sale del informe "Tasker CRM como juego". La idea: premiar al instante las accio
 
 | Qué | Cómo quedó |
 |---|---|
-| Plata en camino | Lo trabajado y sin cobrar, en moneda fantasma y rayado en la barra del mes. Nunca cumple hitos ni suma nivel. |
+| Plata en camino | Lo trabajado y sin cobrar, en moneda fantasma y rayado en la barra del mes. Nunca cumple hitos. |
 | Misiones | Una de la restricción del día, una de arrancar, una de seguir o cuidar. Un cambio por día. |
-| XP de oficio | Tabla del informe, con doble para lo que ataca la restricción. 20 rangos de 50 XP por mes. |
+| XP de oficio | Tabla del informe, con doble para lo que ataca la restricción. Hace tu nivel (los rangos mensuales se sacaron). |
 | Antojos | Premios propios que se pagan con gemas. |
 | Frenos | Sin XP de foco ni de tareas al pasar tu meta diaria + 2 h, el techo semanal, o entre las 0 y las 6. Aviso a los 90 min. |
 | Medición | El informe del sprint compara postulaciones, exámenes y seguimientos de 7 días contra los 7 anteriores. |
@@ -30,12 +30,12 @@ Sale del informe "Tasker CRM como juego". La idea: premiar al instante las accio
 
 | Qué | Cómo quedó |
 |---|---|
-| Pase del mes | Rangos 5, 10, 15 y 20 dejan elegir un antojo. Lo no elegido no vence. |
+| Pase del mes | Se sacó junto con los rangos. Lo ya elegido se conserva. |
 | Apuesta de la semana | 10 gemas, lunes o martes; si cumplís vuelven 20. Es la única pérdida posible y es voluntaria. |
 | Modo podcast | Tu tentación aparece en el timer sólo si la tarea es de buscar trabajo. |
 | Cosméticos | 3 colores, 2 sonidos de cobro y 3 títulos. |
 
-La pestaña Juego (logros, apuesta, cosméticos) no está en el menú: se abre desde la gema de arriba.
+Todo esto vive en el Perfil, que se abre desde el avatar de arriba.
 
 ## Comparación con Clash Royale y Duolingo: hecha
 
@@ -43,11 +43,29 @@ La pestaña Juego (logros, apuesta, cosméticos) no está en el menú: se abre d
 |---|---|
 | Clash: un solo botón enorme (“Batalla”) con el premio al lado | Inicio abre con “Empezar” y la próxima tarea; debajo, las misiones y el cofre, que se abre ahí mismo. |
 | Duolingo: resumen al terminar la lección | “¡Tarea completa!” muestra la XP que sumó, las misiones y los días activos. Los festejos hacen cola. |
-| Duolingo: logros con niveles (“4 de 10”), forma y número | 39 logros en 16 medallas que suben de nivel. Se ve primero lo ganado y cuál tenés más cerca. |
-| Duolingo: récords personales | Mejor mes, día con más XP, semanas seguidas, días completos y postulaciones en una semana. |
-| Duolingo: medalla mensual | Bronce, plata y oro con 15, 30 y 45 misiones. Oro no pide todos los días. |
+| Duolingo: logros con niveles (“4 de 10”), forma y número | 39 logros en 16 insignias ilustradas que suben de nivel. Se ve primero lo ganado. |
+| Duolingo: récords y medalla mensual | Se probaron y se sacaron: de más. Quedan sólo las insignias. |
 
-**Lo que no se copió, a propósito:** ofertas y disfraces con cuenta regresiva, misiones tapadas (“se revelará en 1 día”), premios al azar, globos rojos en todas las pestañas, y ligas o rachas con amigos. Enganchan con la app y no con el trabajo. Tampoco hay récord de horas.
+**Lo que no se copió, a propósito:** ofertas y disfraces con cuenta regresiva, misiones tapadas (“se revelará en 1 día”), globos rojos en todas las pestañas, y ligas o rachas con amigos. Enganchan con la app y no con el trabajo. Tampoco hay récord de horas.
+
+## El sistema de puntos
+
+Una cosa, un papel. Si algo nuevo no entra en esta tabla, no entra.
+
+| Qué | Qué dice | De dónde sale | Se gasta |
+|---|---|---|---|
+| 🔥 Racha | Constancia | Semanas activas seguidas | No |
+| XP y nivel | Lo que hacés | Acciones que traen plata (`XP_RULES`) | No; el nivel nunca baja |
+| 🪙 Monedas | Lo que cobraste | 1 por dólar cobrado | No |
+| 💎 Gemas | Para gastar | Misiones, premio del día, cofre, niveles, insignias, revisión | Sí: antojos, protectores, cosméticos, apuesta |
+
+- **Nivel:** el 2 pide 50 XP y cada uno pide 25 más que el anterior. Paga 5 gemas. Antes salía de los dólares y se confundía con las monedas y con el rango. Títulos: Novato, Tasker (5), Pro (10), Veterano (20) y Leyenda (35).
+- **Premio del día** (`lib/daily.ts`): de 1 a 10 gemas al azar por entrar y reclamarlo (40, 30, 18, 9 y 3 % para 1, 2, 3, 5 y 10; promedio 2,3). Es lo único al azar: las chances están a la vista, da sólo gemas, no se compra y perder un día no rompe nada. Sale de la fecha, así que recargar no lo cambia.
+
+## Perfil e ilustraciones
+
+- **Perfil:** avatar propio (`Settings.avatar`), nivel, resumen, premios, insignias y tienda. **Compartir** arma una imagen en el dispositivo; no hay página pública. La plata queda afuera salvo que se marque.
+- **Estilo:** planas, dos tonos, sin contorno y con cara en los objetos; paleta de Brilliant. Todo es SVG con CSS: no hace falta Three.js, que suma peso y es para 3D. Los dibujos son propios, no copias de personajes de Duolingo.
 
 ## Diferencias con el informe
 
