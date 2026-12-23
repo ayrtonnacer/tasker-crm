@@ -61,7 +61,7 @@ Cada función tiene que ayudar a contestar al menos una:
 
 ## Menú: lo principal
 
-Inicio (resumen), Tareas (timer, sprint, backlog, registros), Finanzas (Plataformas y Pagos: la estructura de la plata) y Docs (la wiki). El perfil se abre desde el avatar de arriba. Estadísticas, Noticias y Contenido quedan fuera del menú por ahora: son *nice to have*. Vuelven si contestan mejor una pregunta de la tabla.
+Inicio (resumen), Tareas (timer, sprint, backlog, registros), Finanzas (Plataformas y Pagos: la estructura de la plata) y Docs (la wiki). El perfil se abre desde tu foto de arriba. Estadísticas, Noticias y Contenido quedan fuera del menú por ahora: son *nice to have*. Vuelven si contestan mejor una pregunta de la tabla.
 
 ## Diseño
 

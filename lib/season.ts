@@ -1,9 +1,9 @@
 // Lo que pasa a escala de semana y de mes: la racha semanal (con reparación y semanas libres), la vuelta después de unos
-// días, el cofre de la semana, el camino a la meta, la apuesta, los cosméticos, el modo podcast y el
+// días, el cofre de la semana, los cofres del mes, la apuesta, los cosméticos, el modo podcast y el
 // aviso de postulaciones sin respuesta. Sin azar, sin vencimientos y sin castigos: lo único que se puede perder es una
 // apuesta que hiciste vos. Casi todo se deriva de tus datos; lo que hay que recordar vive en `LootState` (lib/loot.ts).
 import { addDays, daysBetween, weekStart } from './dates'
-import { clientStatus, goalTarget, isPipeline, monthCollected, projectStatus, type Client, type Goal, type Payment, type Project } from './game'
+import { clientStatus, goalTarget, isPipeline, milestonesFor, monthCollected, projectStatus, type Client, type Goal, type Payment, type Project } from './game'
 import type { Day, LootState, Redeemed, Treat } from './loot'
 
 type Days = Map<string, Day>
@@ -155,28 +155,62 @@ export function pendingChests(days: Days, state: LootState, today: string, met: 
 export const openChest = (state: LootState, chest: Chest): LootState =>
   state.chests?.[chest.week] !== undefined ? state : { ...state, chests: { ...(state.chests ?? {}), [chest.week]: chest.gems } }
 
-// ---- camino a la meta: premios a elección ----
+// ---- cofres del mes: los micro objetivos y la meta ----
 
-/** Nodos del camino del mes, en % de la meta. El primero llega cumplido: ya tenés la meta armada. */
-export const PATH_NODES: { pct: number; label: string; cap?: number }[] = [
-  { pct: 0, label: 'Plan del mes armado' },
-  { pct: 10, label: '10 %', cap: 15 },
-  { pct: 25, label: '25 %', cap: 15 },
-  { pct: 50, label: '50 %', cap: 15 },
-  { pct: 75, label: '75 %', cap: 40 },
-  { pct: 100, label: 'Meta', cap: 120 },
-  { pct: 120, label: 'Excedente' }, // al ahorro o al colchón
-]
+/** Lo que reparten entre todos los micro objetivos del mes: tener más, no paga más. */
+export const MONTH_STEPS_GEMS = 45
+export const MONTH_GOAL_GEMS = 50
 
-export type PathNode = { pct: number; label: string; value: number; done: boolean; cap?: number }
+/** Un cofre de la barra del mes. `ready`: ya cobraste eso y todavía no lo abriste. */
+export type MonthChest = { id: string; month: string; value: number; goal: boolean; gems: number; done: boolean; opened: boolean; ready: boolean; label: string }
 
-export function monthPath(target: number, collected: number): PathNode[] {
+/** Los cofres de un mes: uno por micro objetivo y otro en la meta. Sólo los abre lo cobrado; se sabe de antemano qué traen. */
+export function monthChests(state: LootState, goal: Goal | null, payments: Payment[], month: string): MonthChest[] {
+  const target = goal && month >= goal.start ? goalTarget(goal, month) : 0
   if (!(target > 0)) return []
-  return PATH_NODES.map((n) => {
-    const value = Math.round(target * n.pct) / 100
-    return { ...n, value, done: collected >= value }
+  const collected = monthCollected(month, payments)
+  const live = !!state.v4From && month >= state.v4From.slice(0, 7)
+  const steps = [...new Set(milestonesFor(goal, target))].filter((v) => v < target)
+  return [...steps, target].map((value, i) => {
+    const isGoal = i === steps.length
+    const id = `${month}:${isGoal ? 'meta' : i + 1}`
+    const opened = state.monthChests?.[id] !== undefined
+    const done = collected >= value
+    const gems = state.monthChests?.[id] ?? (isGoal ? MONTH_GOAL_GEMS : Math.max(1, Math.floor(MONTH_STEPS_GEMS / steps.length)))
+    return { id, month, value, goal: isGoal, gems, done, opened, ready: live && done && !opened, label: isGoal ? 'Meta del mes' : `Micro objetivo ${i + 1}` }
   })
 }
+
+const monthsFrom = (from: string, today: string): string[] => {
+  const out: string[] = []
+  for (let m = from.slice(0, 7); m <= today.slice(0, 7); m = addDays(`${m}-28`, 7).slice(0, 7)) out.push(m)
+  return out
+}
+
+/** Los cofres del mes que ya te ganaste y no abriste, de cualquier mes: no vencen. */
+export const pendingMonthChests = (state: LootState, goal: Goal | null, payments: Payment[], today: string): MonthChest[] =>
+  state.v4From ? monthsFrom(state.v4From, today).flatMap((m) => monthChests(state, goal, payments, m)).filter((c) => c.ready) : []
+
+export const openMonthChest = (state: LootState, chest: MonthChest): LootState =>
+  !chest.ready || state.monthChests?.[chest.id] !== undefined ? state : { ...state, monthChests: { ...(state.monthChests ?? {}), [chest.id]: chest.gems } }
+
+const shortDay = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`
+
+/** Un cofre esperando que lo abras, de la semana o del mes: es lo que muestran Inicio, la gema y el Perfil. */
+export type WaitingChest = { id: string; short: string; title: string; detail: string; gems: number; open: (state: LootState) => LootState }
+
+export function waitingChests(weeks: Chest[], months: MonthChest[]): WaitingChest[] {
+  return [
+    ...months.map((c) => ({ id: c.id, short: c.goal ? 'Meta' : 'Mes', title: c.goal ? '¡Meta del mes!' : `Cofre del ${c.label.toLowerCase()}`, detail: `Cobraste US$ ${Math.round(c.value).toLocaleString('es-AR')} en el mes`, gems: c.gems, open: (s: LootState) => openMonthChest(s, c) })),
+    ...weeks.map((c) => ({ id: c.week, short: 'Semana', title: `Cofre de la semana del ${shortDay(c.week)}`, detail: [c.active ? `semana activa (${c.activeDays} días)` : '', c.quests ? `${c.quests} misiones` : ''].filter(Boolean).join(' · '), gems: c.gems, open: (s: LootState) => openChest(s, c) })),
+  ]
+}
+
+// ---- premios a elección del sistema anterior (camino del mes) ----
+
+// Hasta `v4From`, llegar a estos % de la meta daba un antojo a elección. Ahora hay un cofre por micro objetivo, pero lo que
+// ya te habías ganado se puede seguir eligiendo.
+const PATH_NODES = [{ pct: 10, cap: 15 }, { pct: 25, cap: 15 }, { pct: 50, cap: 15 }, { pct: 75, cap: 40 }, { pct: 100, cap: 120 }]
 
 /** Un premio ganado sin elegir: canjeás cualquier antojo de hasta `cap` gemas sin pagarlas. */
 export type Pick = { id: string; month: string; cap: number; label: string }
@@ -187,10 +221,13 @@ export function pendingPicks(state: LootState, goal: Goal | null, payments: Paym
   if (!state.v3From) return []
   const used = new Set((state.redeemed ?? []).map((r) => r.id))
   const out: Pick[] = []
-  for (let month = state.v3From.slice(0, 7); month <= today.slice(0, 7); month = addDays(`${month}-28`, 7).slice(0, 7)) {
+  const last = state.v4From && state.v4From < today ? state.v4From : today
+  const before = payments.filter((p) => !p.date || p.date <= last)
+  for (const month of monthsFrom(state.v3From, last)) {
     const target = goal && month >= goal.start ? goalTarget(goal, month) : 0
-    const collected = monthCollected(month, payments)
-    for (const n of monthPath(target, collected)) if (n.cap && n.done) out.push({ id: `camino:${month}:${n.pct}`, month, cap: n.cap, label: n.pct === 100 ? 'Meta del mes' : `${n.pct} % de la meta` })
+    if (!(target > 0)) continue
+    const collected = monthCollected(month, before)
+    for (const n of PATH_NODES) if (collected >= Math.round(target * n.pct) / 100) out.push({ id: `camino:${month}:${n.pct}`, month, cap: n.cap, label: n.pct === 100 ? 'Meta del mes' : `${n.pct} % de la meta` })
   }
   return out.filter((p) => !used.has(p.id))
 }
@@ -314,7 +351,7 @@ export function seasonGems(days: Days, state: LootState, today: string): { retur
   const owned = new Set(state.owned ?? [])
   return {
     returns: returnDays(days, state.v3From, today).length * RETURN_GEMS,
-    chests: Object.values(state.chests ?? {}).reduce((s, n) => s + n, 0),
+    chests: [...Object.values(state.chests ?? {}), ...Object.values(state.monthChests ?? {})].reduce((s, n) => s + n, 0),
     bets: bets.filter((b) => betState(days, b, today) === 'ganada').length * BET_PRIZE,
     spent: (state.repairs ?? []).length * REPAIR_COST + bets.length * BET_STAKE + COSMETICS.filter((c) => owned.has(c.id)).reduce((s, c) => s + c.cost, 0),
   }

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_AVATAR, readAvatar } from '../avatar'
 import { DAILY_ODDS, canClaimDaily, claimDaily, dailyPrize, timeLeftToday } from '../daily'
 import { EMPTY_LOOT, GEM_RULES, addDays, gemBreakdown, mergeLoot, migrateLoot, unlockLevels, type LootState } from '../loot'
 
@@ -45,9 +44,4 @@ describe('niveles', () => {
     expect(s.fresh).toEqual([])
     expect(gemBreakdown({}, s.state, D).levels).toBe(0)
   })
-})
-
-it('el avatar guardado con piezas que no existen vuelve a las de siempre', () => {
-  expect(readAvatar({ skin: 2, hair: 99, bg: 'x' })).toEqual({ ...DEFAULT_AVATAR, skin: 2 })
-  expect(readAvatar(undefined)).toEqual(DEFAULT_AVATAR)
 })

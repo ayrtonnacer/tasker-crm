@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Check, Headphones, Lock } from 'lucide-react'
 import { ChestIcon, FlameIcon, GemIcon } from '@/components/tracker/game-icons'
 import { activeTreats, type LootState, type Treat } from '@/lib/loot'
-import { BET_PRIZE, BET_STAKE, COSMETICS, REPAIR_COST, WEEK_DAY_OPTIONS, betLabel, betProgress, betState, freeWeekOptions, type Bet, type BetKind, type Chest, type CosmeticKind, type Pick, type WeeklyStreak } from '@/lib/season'
+import { BET_PRIZE, BET_STAKE, COSMETICS, REPAIR_COST, WEEK_DAY_OPTIONS, betLabel, betProgress, betState, freeWeekOptions, type Bet, type BetKind, type CosmeticKind, type Pick, type WaitingChest, type WeeklyStreak } from '@/lib/season'
 import { weekStart } from '@/lib/dates'
 import type { Day } from '@/lib/loot'
 import type { WeekDay } from '@/lib/streakweek'
@@ -16,7 +16,7 @@ export type SeasonActions = {
   onRepair: () => void
   onFreeWeek: (week: string) => void
   onWeekGoal: (n: number) => void
-  onOpenChest: (c: Chest) => void
+  onOpenChest: (c: WaitingChest) => void
   onClaim: (p: Pick, t: Treat) => void
   onBet: (kind: BetKind, target: number) => void
   onBuyCosmetic: (id: string) => void
@@ -78,23 +78,23 @@ export function DailyPrize({ ready, onClaim }: { ready: boolean; onClaim: () => 
   )
 }
 
-/** Cofres de la semana: se sabe lo que traen y no vencen. */
-export function ChestList({ chests, onOpen }: { chests: Chest[]; onOpen: (c: Chest) => void }) {
+/** Cofres de la semana y del mes: se sabe lo que traen y no vencen. */
+export function ChestList({ chests, onOpen }: { chests: WaitingChest[]; onOpen: (c: WaitingChest) => void }) {
   if (!chests.length) return null
-  // Uno por vez, el más viejo primero.
+  // Uno por vez: los demás esperan.
   const c = chests[0]
   return (
     <ul className="chests">
       <li>
         <ChestIcon size={40} idle />
-        <span><b>Cofre de la semana del {short(c.week)}</b><small>{[c.active ? `semana activa (${c.activeDays} días)` : '', c.quests ? `${c.quests} misiones` : '', chests.length > 1 ? `y ${chests.length - 1} más esperando` : ''].filter(Boolean).join(' · ')}</small></span>
+        <span><b>{c.title}</b><small>{[c.detail, chests.length > 1 ? `y ${chests.length - 1} más esperando` : ''].filter(Boolean).join(' · ')}</small></span>
         <button className="primary-button" onClick={() => onOpen(c)}>Abrir <GemIcon size={16} />{c.gems}</button>
       </li>
     </ul>
   )
 }
 
-/** Premios ganados por el camino a la meta del mes: elegís cuál antojo te das, sin pagar gemas. */
+/** Premios del sistema anterior que quedaron sin elegir: elegís cuál antojo te das, sin pagar gemas. */
 export function PickList({ picks, loot, onClaim }: { picks: Pick[]; loot: LootState; onClaim: (p: Pick, t: Treat) => void }) {
   if (!picks.length) return null
   const treats = activeTreats(loot)

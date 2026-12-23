@@ -9,7 +9,7 @@ import { STAGES, type Constraint } from '@/lib/constraint'
 import { sprintEnd } from '@/lib/sprint'
 import type { Levers } from '@/lib/oficio'
 import { ChestList } from '@/components/tracker/season-cards'
-import type { Chest } from '@/lib/season'
+import type { WaitingChest } from '@/lib/season'
 
 type Props = {
   /** El sprint que se muestra: el que termina (si toca la revisión) o el que está en curso. */
@@ -30,8 +30,8 @@ type Props = {
   onGo: (where: StepAction) => void
   onFinish: (summary: { todos: number }) => void
   onClose: () => void
-  chests: Chest[]
-  onOpenChest: (c: Chest) => void
+  chests: WaitingChest[]
+  onOpenChest: (c: WaitingChest) => void
 }
 
 const short = (day: string) => `${Number(day.slice(8, 10))}/${Number(day.slice(5, 7))}`

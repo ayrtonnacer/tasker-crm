@@ -217,7 +217,7 @@ export function PaymentsView({ clients, projects, payments, setPayments, today }
   return (
     <section className="view">
       <div className="view-heading">
-        <div><h2>Pagos</h2><p className="view-sub">La plata que de verdad te llegó. Con esto Tasker CRM compara lo cobrado contra lo que estimó por tus horas y te avisa si te pagaron de menos.</p></div>
+        <div><h2>Pagos</h2><p className="view-sub">La plata que de verdad te llegó. Si es menos que lo que trabajaste, te avisa.</p></div>
         <div className="heading-actions">
           <button className="ghost-button" onClick={() => setBulk(true)} disabled={clients.length === 0}><ClipboardPaste /> Carga masiva</button>
           <button className="primary-button" onClick={() => setForm({ clientId: defaultClientId(clients, payments) })} disabled={clients.length === 0}><Plus /> Registrar pago</button>

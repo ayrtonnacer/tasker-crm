@@ -6,12 +6,12 @@ import { GemRules, ProtectorShop, TreatShop, type TreatActions } from '@/compone
 import { fmtShort } from '@/lib/game'
 import { MAX_PROTECTORS, type LootState, type LootSummary } from '@/lib/loot'
 import { ChestList, DailyPrize, PickList, WeekStreakBlock, type SeasonActions } from '@/components/tracker/season-cards'
-import type { Chest, Pick, WeeklyStreak } from '@/lib/season'
+import type { WaitingChest, Pick, WeeklyStreak } from '@/lib/season'
 import type { OnTheWay } from '@/lib/stack'
 import type { WeekDay } from '@/lib/streakweek'
 
 type Props = { streak: number; lit: boolean; best: number; week: WeekDay[]; summary: LootSummary; loot: LootState; way: OnTheWay; treats: TreatActions; onBuy: () => void; onOpen?: () => void
-  weekly: WeeklyStreak; activeWeek: WeekDay[]; daily: boolean; chests: Chest[]; picks: Pick[]; today: string; season: SeasonActions }
+  weekly: WeeklyStreak; activeWeek: WeekDay[]; daily: boolean; chests: WaitingChest[]; picks: Pick[]; today: string; season: SeasonActions }
 type Pop = 'racha' | 'monedas' | 'gemas' | null
 
 /** Cuando un número sube: devuelve cuánto subió durante ~1,5 s (para el "+N" flotante y el saltito del ícono). `max` evita festejar saltos que no hizo el usuario (ej. una sincronización). */
@@ -67,7 +67,7 @@ export function GameHud({ streak, lit, best, week, summary, loot, way, treats, o
           <WeekStreakBlock streak={weekly} week={activeWeek} gems={gems} loot={loot} today={today} actions={season} />
           <p className="daily-line">Racha diaria: <b>{streak}</b> {streak === 1 ? 'día' : 'días'} (mejor: {best}). {lit ? '¡Hoy ya sumaste!' : streak > 0 ? `Registrá algo hoy para seguir. ${activeDays}/7 días con registro.` : ''}</p>
           <div className="pop-shields">
-            <span className="shop-slots" aria-hidden="true">{Array.from({ length: MAX_PROTECTORS }, (_, i) => <ShieldIcon key={i} size={22} className={i < protectors ? 'on' : 'off'} />)}</span>
+            <span className="shop-slots" aria-hidden="true">{Array.from({ length: MAX_PROTECTORS }, (_, i) => <ShieldIcon key={i} size={22} off={i >= protectors} />)}</span>
             <small>{protectors === 0 ? 'Sin protectores. Comprá uno con gemas: si un día no registrás, la racha sigue.' : `${protectors} ${protectors === 1 ? 'protector' : 'protectores'}: si un día no registrás, se usa uno y la racha sigue.`}</small>
           </div>
         </div>
@@ -76,7 +76,7 @@ export function GameHud({ streak, lit, best, week, summary, loot, way, treats, o
         <div className="streak-pop" role="dialog" aria-label="Tus monedas">
           <div className="streak-pop-head"><span className="streak-big"><CoinIcon size={28} spin idle /> <b>{coins.toLocaleString('es-AR')}</b></span><small>1 moneda = 1 dólar cobrado. Llegan cuando marcás un pago como cobrado; no se gastan.</small></div>
           {way.total > 0 && <div className="way-line" title="Lo que ya trabajaste y todavía no cobraste, de cualquier mes. Se vuelve moneda cuando marcás el pago como cobrado.">
-            <CoinIcon size={26} className="gi-ghost" />
+            <CoinIcon size={26} ghost />
             <span><b>US$ {fmtShort(Math.round(way.total))} en camino</b><small>{way.atRisk > 0 ? `US$ ${fmtShort(Math.round(way.atRisk))} esperan hace más de 60 días: reclamalos.` : 'Trabajado, sin cobrar todavía.'}</small></span>
           </div>}
           {onOpen && <button className="text-button pop-link" onClick={() => { setOpen(null); onOpen() }}>Ver tu perfil →</button>}
@@ -84,7 +84,7 @@ export function GameHud({ streak, lit, best, week, summary, loot, way, treats, o
       )}
       {open === 'gemas' && (
         <div className="streak-pop gem-pop" role="dialog" aria-label="Tus gemas">
-          <div className="streak-pop-head"><span className="streak-big"><GemIcon size={28} idle /> <b>{gems}</b></span><small>Se ganan con las misiones del día (en Tareas) y se gastan en tus antojos o en protectores.</small></div>
+          <div className="streak-pop-head"><span className="streak-big"><GemIcon size={28} idle /> <b>{gems}</b></span><small>Se ganan registrando tareas, con misiones y con cofres. Se gastan en tus antojos o en protectores.</small></div>
           {daily && <DailyPrize ready onClaim={season.onDaily} />}
           <ChestList chests={chests} onOpen={season.onOpenChest} />
           <PickList picks={picks} loot={loot} onClaim={season.onClaim} />

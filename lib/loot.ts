@@ -4,7 +4,7 @@
 // Las monedas no se gastan nunca ni se cambian por gemas: son la plata de verdad.
 //
 // Gemas = la moneda blanda de los buenos hábitos. Se ganan con las misiones del día (que apuntan a lo que hoy frena tus
-// ingresos, a arrancar y a seguir contactos), la revisión semanal y los logros. Se gastan en tus antojos (premios de
+// ingresos, a arrancar y a seguir contactos), por registrar tareas (con tope), los cofres, la revisión semanal y los logros. Se gastan en tus antojos (premios de
 // verdad que definís vos) y en protectores de racha (PROTECTOR_COST, hasta MAX_PROTECTORS guardados). Un día sin
 // registrar usa un protector solo y la racha sigue. No hay vidas ni castigos.
 //
@@ -28,16 +28,6 @@ export function collectedDollars(payments: Payment[]): number {
 
 /** Monedas de un monto: las enteras. US$ 12,90 son 12 monedas. */
 export const coinsOf = (dollars: number): number => Math.floor(Math.max(0, dollars) + 1e-9)
-
-// ---- metas del mes ----
-
-/** Hitos de la barra del mes: los micro objetivos y la meta. Son marcas, no pagan monedas. */
-export type Milestone = { value: number; goal: boolean }
-export function milestoneMarks(steps: number[], target: number): Milestone[] {
-  if (target <= 0) return []
-  const marks = [...steps.filter((s) => s < target), target]
-  return marks.map((value, i) => ({ value, goal: i === marks.length - 1 }))
-}
 
 // ---- datos que mira el juego ----
 
@@ -200,8 +190,8 @@ export function planQuests(date: string, ctx: PlanCtx): DayPlan {
 
 /** Fija las misiones de hoy la primera vez que se abre la app en el día: aunque la restricción cambie, no se mueven. */
 export function planDay(state: LootState, today: string, ctx: PlanCtx): LootState {
-  if (state.v2From && state.v3From && state.days?.[today]) return state
-  return { ...state, v2From: state.v2From ?? today, v3From: state.v3From ?? today, days: { ...(state.days ?? {}), [today]: state.days?.[today] ?? planQuests(today, ctx) } }
+  if (state.v2From && state.v3From && state.v4From && state.days?.[today]) return state
+  return { ...state, v2From: state.v2From ?? today, v3From: state.v3From ?? today, v4From: state.v4From ?? today, days: { ...(state.days ?? {}), [today]: state.days?.[today] ?? planQuests(today, ctx) } }
 }
 
 /** Cambia una misión de hoy por la que sigue en su lista (una vez por día, sin azar). `avoid`: las que ya cumpliste. Null si no se puede. */
@@ -314,7 +304,9 @@ export function unlockLevels(state: LootState, level: number, today: string): { 
  *   Sin valor = todavía no se miraron.
  * - `v2From`: desde qué día rigen las misiones por restricción (los días anteriores se siguen pagando con las reglas viejas).
  * - `days`: las misiones que tocaron cada día. `starts`: días en que arrancaste algo del backlog.
- * - `v3From`: desde qué día rigen los premios de semana y de mes (cofre, vuelta, apuesta, camino).
+ * - `v3From`: desde qué día rigen los premios de semana y de mes (cofre, vuelta, apuesta).
+ * - `v4From`: desde qué día registrar una tarea da gemas y los micro objetivos del mes tienen cofre. `monthChests`: los
+ *   abiertos ("2026-12:1", "2026-12:meta") → gemas que trajeron.
  * - `weekDays`: días activos que hacen una semana (`weekDaysAt`: cuándo lo cambiaste). `freeWeeks`: semanas libres.
  *   `repairs`: semanas reparadas con gemas. `chests`: cofres abiertos → gemas que trajeron. `bets`: apuestas.
  * - `owned`/`equipped`: cosméticos. `bundle`: tu tentación para buscar trabajo. `profileChecks`: revisiones de perfil.
@@ -339,6 +331,8 @@ export type LootState = {
   treats?: Treat[]
   redeemed?: Redeemed[]
   v3From?: string
+  v4From?: string
+  monthChests?: Record<string, number>
   weekDays?: number
   weekDaysAt?: string
   freeWeeks?: string[]
@@ -397,6 +391,8 @@ export function migrateLoot(raw: unknown): LootState {
   if (r.treats) out.treats = items(r.treats).map((x) => ({ id: x.id as string, name: x.name as string, cost: num(x.cost)!, ...(x.gone === true ? { gone: true } : {}) }))
   if (r.redeemed) out.redeemed = items(r.redeemed).filter((x) => typeof x.date === 'string').map((x) => ({ id: x.id as string, name: x.name as string, cost: num(x.cost)!, date: x.date as string }))
   if (typeof r.v3From === 'string') out.v3From = r.v3From
+  if (typeof r.v4From === 'string') out.v4From = r.v4From
+  if (r.monthChests) out.monthChests = Object.fromEntries(obj(r.monthChests).flatMap(([id, v]) => (num(v) !== undefined ? [[id, num(v)!]] : [])))
   if (WEEK_DAY_OPTIONS.includes(r.weekDays as number)) out.weekDays = r.weekDays as number
   if (typeof r.weekDaysAt === 'string') out.weekDaysAt = r.weekDaysAt
   if (r.freeWeeks) out.freeWeeks = list(r.freeWeeks)
@@ -461,6 +457,12 @@ export function mergeLoot(a: LootState, b: LootState): LootState {
   if (a.redeemed || b.redeemed) out.redeemed = [...new Map([...(a.redeemed ?? []), ...(b.redeemed ?? [])].map((x) => [x.id, x])).values()].sort((x, y) => x.date.localeCompare(y.date) || x.id.localeCompare(y.id))
   const v3From = minStr(a.v3From, b.v3From)
   if (v3From) out.v3From = v3From
+  const v4From = minStr(a.v4From, b.v4From)
+  if (v4From) out.v4From = v4From
+  if (a.monthChests || b.monthChests) {
+    out.monthChests = { ...(a.monthChests ?? {}) }
+    for (const [id, n] of Object.entries(b.monthChests ?? {})) out.monthChests[id] = Math.max(out.monthChests[id] ?? 0, n)
+  }
   // Lo que se elige: vale lo último que se cambió.
   const later = (x?: string, y?: string) => ((x ?? '') >= (y ?? '') ? a : b)
   const goal = later(a.weekDaysAt, b.weekDaysAt)
@@ -492,6 +494,7 @@ export function mergeLoot(a: LootState, b: LootState): LootState {
 
 /** Cuántas gemas da cada cosa. Es la tabla que se muestra en la app. */
 export const GEM_RULES = {
+  task: 1, // cada tarea registrada (hasta TASK_GEMS_PER_DAY por día)
   quest: 1, // cada misión del día cumplida (hasta 3 por día)
   allQuests: 2, // de regalo si cumplís las 3
   review: 3, // la revisión semanal (una por semana)
@@ -499,6 +502,17 @@ export const GEM_RULES = {
   majorBadge: 10, // los grandes
   level: 5, // cada nivel nuevo
 } as const
+
+/** Tope por día de las gemas por registrar: premia anotar lo que hiciste, no trabajar más ni partir una tarea en diez. */
+export const TASK_GEMS_PER_DAY = 3
+/** Menos que esto es un play sin querer: no paga. */
+export const TASK_MIN_SECONDS = 60
+
+/** Gemas por las tareas registradas en un día (desde `v4From`: lo anterior no se paga). */
+export function taskGems(date: string, tasks: Pick<Task, 'seconds'>[], state: LootState): number {
+  if (!state.v4From || date < state.v4From) return 0
+  return Math.min(TASK_GEMS_PER_DAY, tasks.filter((t) => t.seconds >= TASK_MIN_SECONDS).length) * GEM_RULES.task
+}
 
 /** Los logros grandes: cuestan meses y pagan el doble. */
 export const MAJOR_BADGES = new Set(['cobrado-10000', 'cobrado-25000', 'cobrado-50000', 'cobrado-100000', 'postulaciones-250', 'examenes-10', 'tarifa-50'])
@@ -511,11 +525,12 @@ export const PROTECTOR_COST = 10
 /** Protectores que se pueden guardar a la vez. */
 export const MAX_PROTECTORS = 2
 
-export type GemBreakdown = { base: number; days: number; quests: number; bonus: number; payments: number; reviews: number; badges: number; returns: number; chests: number; bets: number; daily: number; levels: number; earned: number; spent: number; balance: number }
+export type GemBreakdown = { base: number; tasks: number; days: number; quests: number; bonus: number; payments: number; reviews: number; badges: number; returns: number; chests: number; bets: number; daily: number; levels: number; earned: number; spent: number; balance: number }
 
 /** Las gemas, por origen. Cuenta desde `gemsFrom`: antes de eso no se paga nada (así importar datos viejos no regala gemas). */
 export function gemBreakdown(data: LootData, state: LootState, today: string): GemBreakdown {
   const from = state.gemsFrom
+  let tasks = 0
   let days = 0
   let quests = 0
   let payments = 0
@@ -524,6 +539,7 @@ export function gemBreakdown(data: LootData, state: LootState, today: string): G
     const ctx = { dailySeconds: data.dailySeconds }
     for (const [date, day] of byDate(data, state)) {
       if (date < from || date > today) continue
+      tasks += taskGems(date, day.tasks, state)
       const now = isV2(date, state) ? questsOfDay(date, day, ctx, state) : []
       const met = now.filter((q) => q.done).length
       const extra = met > 0 && met === now.length ? GEM_RULES.allQuests : 0
@@ -542,9 +558,9 @@ export function gemBreakdown(data: LootData, state: LootState, today: string): G
   const daily = Object.values(state.daily ?? {}).reduce((s, n) => s + n, 0)
   const levels = Object.values(state.levels ?? {}).filter((v) => v !== 'ya').length * GEM_RULES.level
   const season = seasonGems(byDate(data, state), state, today)
-  const earned = base + days + quests + bonus + payments + reviews + badges + season.returns + season.chests + season.bets + daily + levels
+  const earned = base + tasks + days + quests + bonus + payments + reviews + badges + season.returns + season.chests + season.bets + daily + levels
   const spent = state.bought * PROTECTOR_COST + (state.redeemed ?? []).reduce((s, x) => s + x.cost, 0) + season.spent
-  return { base, days, quests, bonus, payments, reviews, badges, returns: season.returns, chests: season.chests, bets: season.bets, daily, levels, earned, spent, balance: Math.max(0, earned - spent) }
+  return { base, tasks, days, quests, bonus, payments, reviews, badges, returns: season.returns, chests: season.chests, bets: season.bets, daily, levels, earned, spent, balance: Math.max(0, earned - spent) }
 }
 
 // ---- protectores ----

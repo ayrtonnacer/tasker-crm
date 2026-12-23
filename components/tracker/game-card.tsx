@@ -1,38 +1,35 @@
 'use client'
 
-import { BagIcon, CoinIcon } from '@/components/tracker/game-icons'
+import { ChestIcon, CoinIcon, GemIcon } from '@/components/tracker/game-icons'
 import { fmtMoney, fmtShort } from '@/lib/game'
-import type { Milestone } from '@/lib/loot'
 import { monthPace } from '@/lib/pace'
 import type { OnTheWay } from '@/lib/stack'
-import type { PathNode } from '@/lib/season'
+import type { MonthChest } from '@/lib/season'
 
 type Props = {
   today: string
   hourRate: number
   monthName: string
-  monthLive: number
   monthTarget: number
   barTarget: number
-  marks: Milestone[]
-  steps: number[]
-  todayGold: number
   collected: number | null
   monthEarned: number
   /** Trabajado y sin cobrar, de cualquier mes. */
   way: OnTheWay
   onDefineGoal: () => void
-  /** Camino del mes (vacío sin meta) y premios sin elegir. */
-  path: PathNode[]
-  picks: number
-  onPicks: () => void
+  /** Un cofre por micro objetivo y otro en la meta (vacío sin meta). */
+  chests: MonthChest[]
+  /** Abre uno (tocando el cofre) o todos los ganados (el botón). */
+  onOpenChests: (list: MonthChest[]) => void
 }
 
-/** Tarjeta del mes: lo cobrado con su barra de hitos y el camino a la meta. */
+/** Tarjeta del mes: lo cobrado, y la barra a la meta con un cofre en cada micro objetivo. */
 export function GameCard(p: Props) {
   const cobrado = p.collected ?? 0
   const pace = p.monthTarget > 0 ? monthPace(p.monthTarget, cobrado, p.today, p.hourRate) : null
   const pctOf = (n: number) => Math.min(100, (n / p.barTarget) * 100)
+  const ready = p.chests.filter((c) => c.ready)
+  const next = p.chests.find((c) => !c.done)
   const hours = pace && pace.hoursPerDay > 0 ? ` (≈ ${(Math.round(pace.hoursPerDay * 10) / 10).toString().replace('.', ',')} h)` : ''
   return (
     <section className="card game-card" aria-label="Tu mes">
@@ -41,25 +38,24 @@ export function GameCard(p: Props) {
           <div className="card-label"><span>Cobrado en {p.monthName}</span>{p.monthTarget ? <span>Meta US$ {fmtShort(p.monthTarget)}</span> : <button className="text-button" onClick={p.onDefineGoal}>Definir meta</button>}</div>
           <div className="hero-number">US$ {fmtMoney(cobrado)}</div>
           <div className="carrot-track">
-            {/* En camino: fantasma, atrás de lo cobrado. Sólo lo cobrado cumple un hito. */}
+            {/* En camino: fantasma, atrás de lo cobrado. Sólo lo cobrado abre un cofre. */}
             {p.way.total > 0 && <div className="carrot-ghost" style={{ width: `${pctOf(cobrado + p.way.total)}%` }} />}
             <div className="carrot-fill" style={{ width: `${pctOf(cobrado)}%` }} />
-            {p.marks.map((m, i) => {
-              const done = cobrado >= m.value
-              const name = m.goal ? 'Meta del mes' : `Micro objetivo ${i + 1}`
-              return <span key={m.value} className={`track-chest ${done ? 'done' : ''}`} style={{ left: `${Math.min(100, (m.value / p.barTarget) * 100)}%` }}><BagIcon size={20} /><em className="step-tip">{name}: US$ {fmtShort(m.value)}{done ? ' · cumplido' : ''}</em></span>
+            {p.chests.map((c) => {
+              const text = `${c.label}: US$ ${fmtShort(c.value)}${c.opened ? ' · abierto' : ` · ${c.gems} gemas`}`
+              const art = <ChestIcon size={p.chests.length > 6 ? 22 : c.goal ? 36 : 30} open={c.opened} off={!c.done} idle={c.ready} />
+              const props = { className: `track-chest ${pctOf(c.value) > 50 ? 'tip-left' : ''} ${c.ready ? 'ready' : ''}`, style: { left: `${pctOf(c.value)}%` } }
+              return c.ready
+                ? <button key={c.id} {...props} onClick={() => p.onOpenChests([c])} aria-label={`Abrir el cofre. ${text}`}>{art}<em className="step-tip">{text}</em></button>
+                : <span key={c.id} {...props} role="img" aria-label={text}>{art}<em className="step-tip">{text}</em></span>
             })}
           </div>
-          {p.path.length > 0 && (() => {
-            const next = p.path.find((n) => !n.done)
-            return <div className="month-path" aria-label="Camino del mes">
-              <ol>{p.path.map((n) => <li key={n.pct} className={n.done ? 'done' : ''} title={`${n.label}${n.pct ? ` · US$ ${fmtShort(n.value)}` : ''}${n.done ? ' · cumplido' : ''}`}><i />{n.pct === 0 ? 'Plan' : n.pct === 100 ? 'Meta' : `${n.pct}%`}</li>)}</ol>
-              <small><span>{next ? <>Próximo: <b>US$ {fmtShort(Math.ceil(next.value))}</b>{next.cap ? ' y elegís un premio' : ' · lo que pase la meta, al colchón'}</> : '¡Camino completo!'}</span>{p.picks > 0 && <button className="text-button" onClick={p.onPicks}>Elegir premio ({p.picks})</button>}</small>
-            </div>
-          })()}
+          {ready.length > 0
+            ? <button className="primary-button month-open" onClick={() => p.onOpenChests(ready)}>{ready.length === 1 ? 'Abrir el cofre' : `Abrir ${ready.length} cofres`} <GemIcon size={18} />+{ready.reduce((s, c) => s + c.gems, 0)}</button>
+            : next && <p className="month-next">Próximo cofre: cobrar <b>US$ {fmtShort(Math.ceil(next.value))}</b> <span><GemIcon size={16} />+{next.gems}</span></p>}
           <div className="card-foot">
             <span title="Horas × tarifa más cobros y bonus: lo que ya trabajaste, cobrado o no.">Estimado <b>US$ {fmtMoney(p.monthEarned)}</b></span>
-            <span className="way-foot" title="Lo que ya trabajaste y todavía no cobraste, de cualquier mes. Es un pronóstico: no cumple hitos hasta que lo cobres.">{p.way.total > 0 ? <><CoinIcon size={18} className="gi-ghost" /> En camino <b>US$ {fmtShort(Math.round(p.way.total))}</b></> : p.monthEarned > 0 ? 'Al día' : ''}</span>
+            <span className="way-foot" title="Lo que ya trabajaste y todavía no cobraste, de cualquier mes. Es un pronóstico: no abre cofres hasta que lo cobres.">{p.way.total > 0 ? <><CoinIcon size={18} ghost /> En camino <b>US$ {fmtShort(Math.round(p.way.total))}</b></> : p.monthEarned > 0 ? 'Al día' : ''}</span>
           </div>
           {pace && <div className="card-foot pace-line">{pace.done ? <span><b>¡Meta del mes cumplida!</b></span> : <><span>Para la meta: <b>US$ {fmtShort(Math.ceil(pace.perDay))}/día</b>{hours}</span><span>quedan {pace.daysLeft} día{pace.daysLeft === 1 ? '' : 's'}</span></>}</div>}
         </div>

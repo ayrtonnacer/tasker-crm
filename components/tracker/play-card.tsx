@@ -4,7 +4,7 @@ import { Check, ChevronRight, Play } from 'lucide-react'
 import { ChestIcon, GemIcon } from '@/components/tracker/game-icons'
 import { TimeLeft } from '@/components/tracker/time-left'
 import type { Quest } from '@/lib/loot'
-import type { Chest } from '@/lib/season'
+import type { WaitingChest } from '@/lib/season'
 
 type Props = {
   /** Lo que se ofrece empezar. Sin tarea, el botón lleva a elegir una. `null` = no mostrar el botón (ya hay una en curso). */
@@ -13,14 +13,14 @@ type Props = {
   onDone: () => void
   quests: Quest[]
   onMissions: () => void
-  chests: Chest[]
-  onOpenChest: (c: Chest) => void
+  chests: WaitingChest[]
+  onOpenChest: (c: WaitingChest) => void
   /** Todavía no reclamaste el premio de hoy. */
   daily: boolean
   onDaily: () => void
 }
 
-/** Lo primero de Inicio: un solo botón grande para arrancar, las misiones de hoy y el cofre (el premio del día y, si hay, el de la semana). */
+/** Lo primero de Inicio: un solo botón grande para arrancar, las misiones de hoy y el cofre (el premio del día y, si hay, el del mes o el de la semana). */
 export function PlayCard({ task, onStart, onDone, quests, onMissions, chests, onOpenChest, daily, onDaily }: Props) {
   const done = quests.filter((q) => q.done).length
   const next = quests.find((q) => !q.done)
@@ -44,7 +44,7 @@ export function PlayCard({ task, onStart, onDone, quests, onMissions, chests, on
         {daily
           ? <button className="play-chest" onClick={onDaily} aria-label="Reclamar tu premio de hoy"><ChestIcon size={48} idle /><b>Reclamar</b></button>
           : chests.length > 0
-            ? <button className="play-chest" onClick={() => onOpenChest(chests[0])} aria-label={`Abrir el cofre de la semana: ${chests[0].gems} gemas`}><ChestIcon size={48} idle /><b>Semana +{chests[0].gems}</b></button>
+            ? <button className="play-chest" onClick={() => onOpenChest(chests[0])} aria-label={`Abrir ${chests[0].title}: ${chests[0].gems} gemas`}><ChestIcon size={48} idle /><b>{chests[0].short} +{chests[0].gems}</b></button>
             : <span className="play-chest is-open" title="Tu próximo premio: mañana"><ChestIcon size={48} open /><TimeLeft /></span>}
       </div>
     </section>

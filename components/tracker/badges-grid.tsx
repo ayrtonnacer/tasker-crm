@@ -35,10 +35,10 @@ export function BadgesGrid({ badges, unlocked, dates, today }: Props) {
       <ul className="medal-grid">
         {list.map((m) => (
           <li key={m.id}>
-            <button className={`medal-tile ${m.tiers.some((t) => isFresh(t.id)) ? 'fresh' : ''}`} onClick={() => setOpen(m.id)}>
+            <button className="medal-tile" onClick={() => setOpen(m.id)}>
               <BadgeArt id={m.id} group={m.group} mark={m.mark} on={m.level > 0} size={96} />
               <b>{m.title}</b>
-              <small>{m.tiers.length > 1 ? `${m.level} de ${m.tiers.length}` : m.level ? 'Ganada' : 'Por ganar'}</small>
+              {m.tiers.some((t) => isFresh(t.id)) ? <small className="medal-new">Nueva</small> : <small>{m.tiers.length > 1 ? `${m.level} de ${m.tiers.length}` : m.level ? 'Ganada' : 'Por ganar'}</small>}
             </button>
           </li>
         ))}

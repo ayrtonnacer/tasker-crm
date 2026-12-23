@@ -3,7 +3,7 @@ import { badgeStatus, unlockBadges } from '../badges'
 import { DEFAULT_SETTINGS, type Goal, type Payment, type Project, type Task } from '../game'
 import { EMPTY_LOOT, GEM_RULES, addDays, byDate, chestsToOpen, gemBreakdown, mergeLoot, migrateLoot, planDay, type LootState } from '../loot'
 import { oficio } from '../oficio'
-import { BET_PRIZE, BET_STAKE, REPAIR_COST, buyCosmetic, claimPick, comingBack, equipped, monthPath, needsProfileCheck, openChest, pendingPicks, placeBet, repairStreak, returnDays, toggleFreeWeek, weeklyStreak } from '../season'
+import { BET_PRIZE, BET_STAKE, REPAIR_COST, buyCosmetic, claimPick, comingBack, equipped, MONTH_GOAL_GEMS, MONTH_STEPS_GEMS, monthChests, needsProfileCheck, openChest, openMonthChest, pendingMonthChests, pendingPicks, placeBet, repairStreak, returnDays, toggleFreeWeek, weeklyStreak } from '../season'
 
 let id = 0
 const task = (date: string, over: Partial<Task> = {}): Task => ({ id: ++id, name: 't', client: 'C', project: 'P', projectId: null, seconds: 1800, billable: false, rate: 0, amount: 0, currency: 'USD', color: '#000', tags: [], date, long: false, ...over })
@@ -69,13 +69,44 @@ describe('cofre de la semana', () => {
   })
 })
 
-describe('camino del mes', () => {
+describe('cofres del mes', () => {
+  const goal: Goal = { baseline: 0, pct: 0, months: 3, start: '2026-03', milestones: [], actions: [], fixed: 1000 }
+  const pay = (amount: number, date = '2026-03-03', paid = true): Payment => ({ id: `x${date}${amount}`, projectId: null, label: 'x', amount, date, paid })
+  const s4 = state({ v4From: '2026-03-02' })
+  it('uno por micro objetivo y otro en la meta; sólo los abre lo cobrado', () => {
+    const list = monthChests(s4, goal, [pay(500), pay(5000, '2026-03-04', false)], '2026-03')
+    expect(list.map((c) => [c.value, c.done, c.ready, c.gems])).toEqual([[250, true, true, 15], [500, true, true, 15], [750, false, false, 15], [1000, false, false, MONTH_GOAL_GEMS]])
+    expect(monthChests(s4, null, [pay(500)], '2026-03')).toEqual([])
+  })
+  it('se abre una vez, no vence y se guarda lo que trajo', () => {
+    const paid = [pay(300)]
+    const [chest] = pendingMonthChests(s4, goal, paid, '2026-05-10')
+    const opened = openMonthChest(s4, chest)
+    expect(gemBreakdown({}, opened, '2026-05-10').chests).toBe(15)
+    expect(openMonthChest(opened, chest)).toBe(opened)
+    expect(pendingMonthChests(opened, goal, paid, '2026-05-10')).toEqual([])
+    const synced = mergeLoot(migrateLoot(JSON.parse(JSON.stringify(opened))), s4)
+    expect(synced.monthChests).toEqual({ '2026-03:1': 15 })
+    // Cambiar los micro objetivos después no lo vuelve a cerrar ni cambia lo que trajo.
+    expect(monthChests(opened, { ...goal, milestones: [100, 200, 300, 400, 500] }, paid, '2026-03')[0]).toMatchObject({ opened: true, ready: false, gems: 15 })
+  })
+  it('poner más micro objetivos no paga más', () => {
+    const many = { ...goal, milestones: [100, 200, 300, 400, 500, 600, 700, 800, 900] }
+    const total = monthChests(s4, many, [pay(950)], '2026-03').filter((c) => !c.goal).reduce((n, c) => n + c.gems, 0)
+    expect(total).toBeLessThanOrEqual(MONTH_STEPS_GEMS)
+  })
+  it('los meses de antes de la regla no pagan', () => {
+    expect(pendingMonthChests(state({ v4From: '2026-04-02' }), goal, [pay(900)], '2026-04-03')).toEqual([])
+    expect(pendingMonthChests(state(), goal, [pay(900)], '2026-04-03')).toEqual([])
+  })
+})
+
+describe('premios a elección del sistema anterior', () => {
   const goal: Goal = { baseline: 0, pct: 0, months: 3, start: '2026-03', milestones: [], actions: [], fixed: 1000 }
   const paid: Payment[] = [{ id: 'x', projectId: null, label: 'x', amount: 300, date: '2026-03-03', paid: true }]
-  it('el primer nodo llega cumplido y sólo lo cobrado cumple los demás', () => {
-    expect(monthPath(1000, 0).filter((n) => n.done).map((n) => n.pct)).toEqual([0])
-    expect(monthPath(1000, 300).filter((n) => n.done).map((n) => n.pct)).toEqual([0, 10, 25])
-    expect(monthPath(0, 300)).toEqual([])
+  it('desde los cofres del mes no se suman nuevos, pero los ganados se pueden elegir', () => {
+    const later = [...paid, { ...paid[0], id: 'y', amount: 700, date: '2026-03-20' }]
+    expect(pendingPicks(state({ v4From: '2026-03-10' }), goal, later, '2026-05-02').map((p) => p.id)).toEqual(['camino:2026-03:10', 'camino:2026-03:25'])
   })
   it('cada nodo da un premio a elección, sin gastar gemas y una sola vez', () => {
     const picks = pendingPicks(state(), goal, paid, '2026-04-02')

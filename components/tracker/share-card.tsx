@@ -3,18 +3,17 @@
 import { useRef, useState } from 'react'
 import { useEscape } from '@/components/tracker/use-escape'
 import { Download, Share2, X } from 'lucide-react'
-import { AvatarArt } from '@/components/tracker/avatar'
 import { BadgeArt } from '@/components/tracker/badge-art'
-import type { Avatar } from '@/lib/avatar'
 import type { Medal } from '@/lib/badges'
 import type { Level } from '@/lib/loot'
+import { initialOf, isPhoto } from '@/lib/photo'
 
 const W = 1080
 const H = 1350
 const FONT = "ui-rounded, 'SF Pro Rounded', Nunito, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 
 /** Compartir el perfil: arma una imagen en el dispositivo (no se publica nada). La plata queda afuera salvo que la sumes. */
-export function ShareModal({ avatar, name, level, weeks, medals, onClose }: { avatar?: Avatar; name: string; level: Level; weeks: number; medals: Medal[]; onClose: () => void }) {
+export function ShareModal({ photo, name, level, weeks, medals, onClose }: { photo?: string; name: string; level: Level; weeks: number; medals: Medal[]; onClose: () => void }) {
   useEscape(onClose)
   const ref = useRef<SVGSVGElement>(null)
   const [withName, setWithName] = useState(true)
@@ -54,7 +53,9 @@ export function ShareModal({ avatar, name, level, weeks, medals, onClose }: { av
           <circle cx={90} cy={120} r={190} fill="#e6f27a" /><circle cx={1010} cy={420} r={150} fill="#e6f27a" />
           <clipPath id="share-avatar"><circle cx={W / 2} cy={250} r={165} /></clipPath>
           <circle cx={W / 2} cy={250} r={181} fill="#ffffff" />
-          <g clipPath="url(#share-avatar)"><AvatarArt avatar={avatar} size={330} x={W / 2 - 165} y={85} blink={false} /></g>
+          {isPhoto(photo)
+            ? <image href={photo} x={W / 2 - 165} y={85} width={330} height={330} preserveAspectRatio="xMidYMid slice" clipPath="url(#share-avatar)" />
+            : <><circle cx={W / 2} cy={250} r={165} fill="#111111" /><text x={W / 2} y={305} textAnchor="middle" fontSize={160} fontWeight={800} fill="#d9e82c">{withName && name ? initialOf(name) : level.n}</text></>}
           <text x={W / 2} y={515} textAnchor="middle" fontSize={68} fontWeight={800} fill="#111111">{withName && name ? name : level.title}</text>
           <text x={W / 2} y={575} textAnchor="middle" fontSize={38} fontWeight={600} fill="#4c5208">{`Nivel ${level.n}${withName && name ? ` · ${level.title}` : ''} · ${weeks} ${weeks === 1 ? 'semana activa' : 'semanas activas'}`}</text>
           <rect x={60} y={625} width={W - 120} height={620} rx={56} fill="#ffffff" />

@@ -3,12 +3,13 @@
 import { useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { GemIcon, ShieldIcon } from '@/components/tracker/game-icons'
-import { GEM_RULES, IDLE_GEMS, MAX_PROTECTORS, MAX_TREAT_COST, PROTECTOR_COST, TREAT_SIZES, activeTreats, type LootState, type Treat } from '@/lib/loot'
-import { ACTIVE_WEEK_GEMS, QUESTS_PER_CHEST_GEM, RETURN_GEMS } from '@/lib/season'
+import { GEM_RULES, IDLE_GEMS, MAX_PROTECTORS, MAX_TREAT_COST, PROTECTOR_COST, TASK_GEMS_PER_DAY, TREAT_SIZES, activeTreats, type LootState, type Treat } from '@/lib/loot'
+import { ACTIVE_WEEK_GEMS, MONTH_GOAL_GEMS, MONTH_STEPS_GEMS, QUESTS_PER_CHEST_GEM, RETURN_GEMS } from '@/lib/season'
 
-/** Cómo se ganan las gemas: la misma tabla en el popover de la gema y en el perfil. */
+/** Cómo se ganan las gemas, en el popover de la gema. En el Perfil está la tabla completa, con la XP (lib/points.ts). */
 export function GemRules() {
   const rows: [string, string][] = [
+    [`Registrar una tarea (hasta ${TASK_GEMS_PER_DAY} por día)`, `+${GEM_RULES.task}`],
     ['Cada misión del día cumplida', `+${GEM_RULES.quest}`],
     ['Las 3 misiones del día', `+${GEM_RULES.allQuests}`],
     ['La revisión del sprint', `+${GEM_RULES.review}`],
@@ -17,6 +18,8 @@ export function GemRules() {
     ['Cada insignia nueva (las grandes, el doble)', `+${GEM_RULES.badge}`],
     ['Cofre de una semana activa', `+${ACTIVE_WEEK_GEMS}`],
     [`Cada ${QUESTS_PER_CHEST_GEM} misiones de la semana (en el cofre)`, '+1'],
+    ['Los micro objetivos del mes, entre todos', `+${MONTH_STEPS_GEMS}`],
+    ['Llegar a la meta del mes', `+${MONTH_GOAL_GEMS}`],
     ['Volver después de unos días', `+${RETURN_GEMS}`],
   ]
   return (
@@ -41,7 +44,7 @@ export function ProtectorShop({ gems, owned, onBuy }: Props) {
       <span className="shop-text">
         <b>Protector de racha</b>
         <small>Si un día no registrás nada, se usa solo y la racha sigue. Tenés {owned} de {MAX_PROTECTORS}.</small>
-        <span className="shop-slots" aria-hidden="true">{Array.from({ length: MAX_PROTECTORS }, (_, i) => <ShieldIcon key={i} size={18} className={i < owned ? 'on' : 'off'} />)}</span>
+        <span className="shop-slots" aria-hidden="true">{Array.from({ length: MAX_PROTECTORS }, (_, i) => <ShieldIcon key={i} size={18} off={i >= owned} />)}</span>
       </span>
       <button className="shop-buy" onClick={onBuy} disabled={!!why} title={why || `Comprar por ${PROTECTOR_COST} gemas`}>
         {why ? <span>{why}</span> : <><span>Comprar</span><b><GemIcon size={16} />{PROTECTOR_COST}</b></>}

@@ -1,4 +1,3 @@
-import type { Avatar } from './avatar'
 
 export type Link = { label: string; url: string }
 
@@ -247,8 +246,8 @@ export type Settings = {
   maxWeeklyHours: number
   /** Tope anual de facturación en US$ (ej. el de tu categoría de monotributo pasado a dólares). 0 = no avisa. */
   taxCap: number
-  /** Tu avatar (ver lib/avatar.ts). Sin valor = el de siempre. */
-  avatar?: Avatar
+  /** Tu foto de perfil, chica y recortada (ver lib/photo.ts). Sin valor = tu inicial. */
+  photo?: string
 }
 /** rateFloor: US$/h por debajo de los que una plataforma no conviene (0 = sin piso). weeklyHours: horas por semana que querés trabajar (0 = sin meta). */
 export const DEFAULT_SETTINGS: Settings = { rateFloor: 15, weeklyHours: 30, minProcesses: 3, reviewDay: 0, newsFeeds: [], anthropicNews: true, fixedCosts: 0, maxWeeklyHours: 0, taxCap: 0 }

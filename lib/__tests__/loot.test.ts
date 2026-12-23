@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Payment, PlanItem, Signal, Task } from '../game'
-import { EMPTY_LOOT, GEM_RULES, MAX_PROTECTORS, PROTECTOR_COST, addDays, addReview, buyProtector, coinsOf, collectedDollars, gemBreakdown, levelFor, mergeLoot, migrateLoot, milestoneMarks, protectorsOwned, questStatus, questsFor, rng, settleDays, summarize, weekStart, type LootState } from '../loot'
+import { EMPTY_LOOT, GEM_RULES, MAX_PROTECTORS, PROTECTOR_COST, TASK_GEMS_PER_DAY, addDays, addReview, buyProtector, coinsOf, collectedDollars, gemBreakdown, levelFor, mergeLoot, migrateLoot, planDay, protectorsOwned, questStatus, questsFor, rng, settleDays, summarize, weekStart, type LootState } from '../loot'
 
 const task = (id: number, over: Partial<Task> = {}): Task => ({
   id, name: 't', client: 'C', project: 'P', projectId: null, seconds: 1800, billable: false, rate: 0, amount: 0, currency: 'USD', color: '#000', tags: [], date: '2026-03-02', long: false, ...over,
@@ -42,10 +42,22 @@ describe('monedas: 1 moneda = 1 dólar', () => {
   })
 })
 
-describe('metas del mes', () => {
-  it('son marcas sin monedas: los micro objetivos y la meta al final', () => {
-    expect(milestoneMarks([250, 500, 750], 1000)).toEqual([{ value: 250, goal: false }, { value: 500, goal: false }, { value: 750, goal: false }, { value: 1000, goal: true }])
-    expect(milestoneMarks([], 0)).toEqual([])
+describe('gemas por registrar', () => {
+  const run = (n: number, over: Partial<LootState>, seconds = 600) => gemBreakdown({ tasks: Array.from({ length: n }, () => ({ ...task(1), date: '2026-03-02', seconds })) }, started(over), '2026-03-02').tasks
+  it('una por tarea, con tope por día: anotar diez no paga más que tres', () => {
+    expect(run(1, { v4From: '2026-03-02' })).toBe(1)
+    expect(run(10, { v4From: '2026-03-02' })).toBe(TASK_GEMS_PER_DAY)
+  })
+  it('un play sin querer no paga, ni los días de antes de la regla', () => {
+    expect(run(3, { v4From: '2026-03-02' }, 20)).toBe(0)
+    expect(run(3, {})).toBe(0)
+    expect(run(3, { v4From: '2026-03-03' })).toBe(0)
+  })
+  it('la fecha de arranque se fija al abrir la app y al unir dispositivos vale la más vieja', () => {
+    const a = planDay(started({ v2From: '2026-03-01', v3From: '2026-03-01' }), '2026-03-05', {})
+    expect(a.v4From).toBe('2026-03-05')
+    expect(mergeLoot(a, planDay(a, '2026-03-09', {})).v4From).toBe('2026-03-05')
+    expect(migrateLoot(JSON.parse(JSON.stringify(a))).v4From).toBe('2026-03-05')
   })
 })
 

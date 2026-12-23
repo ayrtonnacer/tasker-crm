@@ -463,7 +463,7 @@ export function ClientsView({ clients, projects, tasks, payments, setClients, se
   return (
     <section className="view">
       <div className="view-heading">
-        <div><h2>Plataformas</h2><p className="view-sub">Cada plataforma (Outlier, LinkedIn, Upwork…) tiene su etapa y sus proyectos, cada uno con su tarifa por hora y sus links (Slack, Meet, manuales). En <b>Personal</b> va lo tuyo, sin plataforma: suma tiempo, no plata.</p></div>
+        <div><h2>Plataformas</h2><p className="view-sub">Dónde trabajás, en qué etapa está cada una y cuánto te paga. Lo tuyo va en <b>Personal</b>: suma tiempo, no plata.</p></div>
         <div className="heading-actions">
           <button className="ghost-button" onClick={() => setPayForm({ clientId: defaultClientId(clients, payments) })} disabled={clients.length === 0} title="Anotá lo que una plataforma te pagó (Airtm, PayPal…) para compararlo con tus horas"><Landmark /> Registrar pago</button>
           <button className="ghost-button" onClick={() => newProject('', PALETTE[projects.length % PALETTE.length])}><FolderPlus /> Nuevo proyecto</button>
